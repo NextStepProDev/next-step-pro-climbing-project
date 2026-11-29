@@ -22,7 +22,7 @@ export function EventPage() {
   const courseReturnTo = location.pathname + location.search
 
   const { data: event, isLoading, error } = useQuery({
-    queryKey: ['event', eventId],
+    queryKey: ['eventSummary', eventId],
     queryFn: () => calendarApi.getEventSummary(eventId!),
     enabled: !!eventId,
     // Detail-by-id: navigating event A -> B must not flash A's content while B

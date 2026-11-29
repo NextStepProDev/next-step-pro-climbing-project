@@ -22,6 +22,7 @@ import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.domain.user.UserRole;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 import pl.nextsteppro.climbing.infrastructure.mail.AuthMailService;
+import pl.nextsteppro.climbing.infrastructure.security.JwtAuthenticationFilter;
 import pl.nextsteppro.climbing.infrastructure.security.PasswordPolicyValidator;
 import pl.nextsteppro.climbing.infrastructure.storage.FileStorageService;
 
@@ -52,6 +53,7 @@ public class UserService {
     private final SessionTokens sessionTokens;
     private final PasswordAttempts passwordAttempts;
     private final ContactConversationErasure contactConversationErasure;
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     public UserService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
@@ -66,8 +68,10 @@ public class UserService {
                        PasswordPolicyValidator passwordPolicy,
                        SessionTokens sessionTokens,
                        PasswordAttempts passwordAttempts,
-                       ContactConversationErasure contactConversationErasure) {
+                       ContactConversationErasure contactConversationErasure,
+                       JwtAuthenticationFilter jwtAuthenticationFilter) {
         this.contactConversationErasure = contactConversationErasure;
+        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.sessionTokens = sessionTokens;
         this.passwordAttempts = passwordAttempts;
         this.userRepository = userRepository;
@@ -237,6 +241,11 @@ public class UserService {
         //    The DB cascades (ON DELETE CASCADE): cancelled reservations, waitlist entries, logs, stars.
         authTokenRepository.deleteAllByUserId(userId);
         userRepository.delete(user);
+
+        // 9. Drop the cached principal, as the admin-side deletion does. Without it the deleted
+        //    account stayed signed in for up to the filter's 60 s cache: requests authenticated as
+        //    a user the services could no longer find.
+        jwtAuthenticationFilter.evictUser(userId);
     }
 
     /**

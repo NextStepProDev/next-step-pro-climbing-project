@@ -5,7 +5,6 @@ import { Trans, useTranslation } from "react-i18next";
 import { PageHead } from "../components/ui/PageHead";
 import { format, startOfWeek, addWeeks, subWeeks, addDays, differenceInCalendarDays, startOfMonth, endOfMonth } from "date-fns";
 import { calendarApi, reservationApi, adminApi, adminSettlementsApi } from "../api/client";
-import { getAccessToken } from "../utils/tokenStorage";
 import { useAuth } from "../context/AuthContext";
 import { useNoteMarks } from "../components/admin/useNoteMarks";
 import { useUnassignedMarks } from "../components/admin/useUnassignedMarks";
@@ -190,7 +189,7 @@ export function CalendarPage() {
   // signup modal for that event directly (e.g. landing from EventPage CTA).
   const eventParam = searchParams.get("event");
   const { data: deepLinkEvent } = useQuery({
-    queryKey: ["event", eventParam],
+    queryKey: ["eventSummary", eventParam],
     queryFn: () => calendarApi.getEventSummary(eventParam!),
     enabled: !!eventParam,
     // Detail-by-id feeding the signup modal: opt out so a changed deep link
@@ -280,7 +279,7 @@ export function CalendarPage() {
     const eventId = created.event.id;
     queryClient
       .fetchQuery({
-        queryKey: ["event", eventId],
+        queryKey: ["eventSummary", eventId],
         queryFn: () => calendarApi.getEventSummary(eventId),
       })
       .then(setSelectedEvent)
@@ -441,22 +440,11 @@ export function CalendarPage() {
     notifyParticipantsMutation.mutate(slotId);
   }, [notifyParticipantsMutation]);
 
-  // Helper: fire raw fetch revert with keepalive (works during page unload)
   const fireRevertFetch = useCallback((pending: NonNullable<typeof pendingSlotMove>) => {
-    const token = getAccessToken();
-    void fetch(`/api/admin/slots/${pending.slotId}`, {
-      method: 'PUT',
-      keepalive: true,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({
-        date: pending.originalDate,
-        startTime: pending.originalStartTime,
-        endTime: pending.originalEndTime,
-        sendNotifications: false,
-      }),
+    adminApi.revertSlotMoveOnUnload(pending.slotId, {
+      date: pending.originalDate,
+      startTime: pending.originalStartTime,
+      endTime: pending.originalEndTime,
     });
   }, []);
 

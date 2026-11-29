@@ -2,6 +2,7 @@ package pl.nextsteppro.climbing.infrastructure.security;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -95,8 +96,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(authentication);
             log.debug("JWT authentication successful for user: {}", user.getId());
 
-        } catch (Exception e) {
+        } catch (JwtException | IllegalArgumentException e) {
+            // A token that parses but carries a bad subject: the caller's problem, not ours.
             log.debug("Failed to process JWT token: {}", e.getMessage());
+        } catch (RuntimeException e) {
+            // Still fail closed — the request goes on anonymous — but out loud. This branch is the
+            // user lookup failing (the database down, a pool exhausted), and at DEBUG it turned
+            // every signed-in request anonymous with nothing in the log to say why.
+            log.warn("JWT user lookup failed; continuing unauthenticated", e);
         }
 
         filterChain.doFilter(request, response);

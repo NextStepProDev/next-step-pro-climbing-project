@@ -26,3 +26,10 @@ export function keepablePendingBlocks<B extends PendingBlockLike>(blocks: B[]): 
   }
   return { kept, dropped }
 }
+
+/** Releases the blob: previews of device-picked images in a CMS editor's queue of new blocks. */
+export function revokePendingPreviews(blocks: readonly PendingBlockLike[]): void {
+  for (const block of blocks) {
+    if (block.type === 'IMAGE' && block.source === 'file' && block.preview) URL.revokeObjectURL(block.preview)
+  }
+}

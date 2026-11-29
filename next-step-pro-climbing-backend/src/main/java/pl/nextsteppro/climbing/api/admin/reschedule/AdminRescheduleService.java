@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
 import pl.nextsteppro.climbing.api.admin.AdminService;
 import pl.nextsteppro.climbing.api.reschedule.OtherParticipants;
@@ -113,7 +114,7 @@ public class AdminRescheduleService {
         String title = slot != null ? RescheduleService.titleOf(slot) : Objects.requireNonNull(event).getTitle();
         @Nullable String location = event != null ? event.getLocation() : null;
         User mailUser = AsyncMailEntities.loaded(requester);
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = userRepository.findById(adminId).orElseThrow(NotFound.user());
         String change = RescheduleService.change(r);
         AdminRescheduleRequestDto before = toDto(r, true);
 
@@ -143,7 +144,7 @@ public class AdminRescheduleService {
         String note = StoredText.trimAndCap(request.adminNote(), RescheduleRequest.MAX_ADMIN_NOTE_LENGTH);
         r.resolve(RescheduleRequestStatus.REJECTED, note);
 
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = userRepository.findById(adminId).orElseThrow(NotFound.user());
         activityLogService.logAdminRescheduleRejected(admin, r.getUser(), r.getTimeSlot(), r.getEvent(),
             RescheduleService.change(r));
 

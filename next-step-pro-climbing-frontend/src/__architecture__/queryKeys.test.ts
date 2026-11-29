@@ -14,8 +14,15 @@ import { join } from 'node:path'
 
 const SRC = join(__dirname, '..')
 
-/** `queryKey: ['root'...`, tagged with whether it sits inside an invalidateQueries call. */
-const QUERY_KEY = /(invalidateQueries\(\s*\{\s*)?queryKey:\s*\[\s*['"]([A-Za-z0-9_]+)['"]/g
+/**
+ * `queryKey: ['root'...`, tagged with whether it sits inside an invalidateQueries call. The
+ * hyphen matters: without it a root like `'event-summary'` was invisible to both checks below.
+ */
+const QUERY_KEY = /(invalidateQueries\(\s*\{\s*)?queryKey:\s*\[\s*['"]([A-Za-z0-9_-]+)['"]/g
+
+/** `queryKey: ['root', ...], queryFn: () => someApi.method(` inside one query options object. */
+const QUERY_WITH_FN =
+  /queryKey:\s*\[\s*['"]([A-Za-z0-9_-]+)['"][^\]]*\][^}]*?queryFn:\s*(?:async\s*)?\([^)]*\)\s*=>\s*(\w+Api\.\w+)\(/g
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = []
@@ -61,5 +68,33 @@ describe('react-query keys', () => {
       dead,
       `Dead invalidations do nothing and give false confidence that a screen refreshes:\n${dead.join('\n')}`,
     ).toEqual([])
+  })
+
+  /*
+   * One endpoint cached under several roots is the same silent no-op from the other side: a
+   * mutation invalidates the root it knows about and every other copy keeps serving stale data.
+   * `getEventSummary` lived under `eventSummary`, `event` and `event-summary` at once, so an
+   * admin changing participants refreshed the signup modal but not the event page.
+   */
+  it('caches each API method under exactly one key root', () => {
+    const rootsByMethod = new Map<string, Map<string, string[]>>()
+    for (const file of sourceFiles(SRC)) {
+      const source = readFileSync(file, 'utf-8')
+      const relative = file.slice(SRC.length + 1)
+      for (const [, root, method] of source.matchAll(QUERY_WITH_FN)) {
+        const roots = rootsByMethod.get(method) ?? new Map<string, string[]>()
+        roots.set(root, [...(roots.get(root) ?? []), relative])
+        rootsByMethod.set(method, roots)
+      }
+    }
+
+    expect(rootsByMethod.size, 'Parsed almost no queryFn calls — the gate broke').toBeGreaterThan(20)
+
+    const split = [...rootsByMethod.entries()]
+      .filter(([, roots]) => roots.size > 1)
+      .map(([method, roots]) =>
+        `${method} cached as ${[...roots.entries()].map(([root, files]) => `'${root}' (${[...new Set(files)].join(', ')})`).join(' and ')}`)
+
+    expect(split, `Pick one root per endpoint so every invalidation reaches every copy:\n${split.join('\n')}`).toEqual([])
   })
 })

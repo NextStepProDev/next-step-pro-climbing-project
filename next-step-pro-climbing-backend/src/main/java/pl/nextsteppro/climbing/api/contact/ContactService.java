@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.domain.StoredText;
 import pl.nextsteppro.climbing.domain.contact.ContactContextType;
 import pl.nextsteppro.climbing.domain.contact.ContactConversation;
@@ -178,7 +179,7 @@ public class ContactService {
     @Transactional
     public ConversationMessageDto sendInChat(UUID userId, @Nullable String rawBody, @Nullable String requestedLanguage,
                                              List<MultipartFile> attachments) {
-        User user = userRepository.findById(userId).orElseThrow();
+        User user = userRepository.findById(userId).orElseThrow(NotFound.user());
         String body = StoredText.trimAndCap(rawBody, ContactMessage.MAX_BODY_LENGTH);
         if (body == null && attachments.isEmpty()) {
             throw new LocalizedMessage.Rejected("contact.body.required");

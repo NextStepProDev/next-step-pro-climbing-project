@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
 
 /**
  * `fetchApi` is the only place allowed to call `fetch` directly.
@@ -12,12 +12,36 @@ import { join } from 'node:path'
  * is why the duplication survived several reviews — hence this gate rather than vigilance.
  */
 
-const API_DIR = join(__dirname, '..', 'api')
+const SRC = join(__dirname, '..')
+const API_DIR = join(SRC, 'api')
 
-function apiSourceFiles(): string[] {
-  return readdirSync(API_DIR)
-    .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
-    .map((name) => join(API_DIR, name))
+/**
+ * Every production source file, not only `api/`: the gate used to scan just that folder, so a
+ * page that hand-rolled its own request (CalendarPage's unload revert, with a hard-coded `/api`
+ * prefix and no token refresh) passed it untouched.
+ */
+function sourceFiles(dir: string): string[] {
+  const out: string[] = []
+  for (const entry of readdirSync(dir)) {
+    if (entry === 'node_modules' || entry === '__architecture__' || entry === 'test') continue
+    const full = join(dir, entry)
+    if (statSync(full).isDirectory()) {
+      out.push(...sourceFiles(full))
+    } else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) {
+      out.push(full)
+    }
+  }
+  return out
+}
+
+/**
+ * client.ts owns the real fetch inside fetchApi plus `revertSlotMoveOnUnload`, which must send
+ * synchronously during `beforeunload` (see its comment); auth.ts owns one for the refresh call,
+ * which cannot go through fetchApi without recursing through the refresh itself.
+ */
+const ALLOWANCE: Record<string, number> = {
+  'api/client.ts': 2,
+  'api/auth.ts': 1,
 }
 
 /** `fetch(` occurrences, ignoring comments so commentary about fetch never trips the gate. */
@@ -32,14 +56,14 @@ describe('api layer', () => {
   it('routes every request through fetchApi', () => {
     const offenders: string[] = []
 
-    for (const file of apiSourceFiles()) {
+    const files = sourceFiles(SRC)
+    expect(files.length, 'Found almost no source files — the gate broke').toBeGreaterThan(100)
+
+    for (const file of files) {
       const source = readFileSync(file, 'utf-8')
       const calls = countFetchCalls(source)
-      const name = file.split('/').pop()!
-
-      // client.ts owns the single real fetch inside fetchApi; auth.ts owns one for the refresh
-      // call, which cannot go through fetchApi without recursing through the refresh itself.
-      const allowance = name === 'client.ts' || name === 'auth.ts' ? 1 : 0
+      const name = relative(SRC, file)
+      const allowance = ALLOWANCE[name] ?? 0
 
       if (calls > allowance) {
         offenders.push(`${name}: ${calls} raw fetch() call(s), expected at most ${allowance}`)

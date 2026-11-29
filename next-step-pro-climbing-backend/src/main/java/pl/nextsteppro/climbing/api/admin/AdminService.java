@@ -201,7 +201,7 @@ public class AdminService {
             linkTrainingRequest(request.trainingRequestId(), slot, null);
         }
 
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         activityLogService.logAdminSlotCreated(admin, slot);
 
         return toTimeSlotAdminDto(slot);
@@ -290,7 +290,7 @@ public class AdminService {
             syncSlotInvites(slot, request.invitedUserIds());
         }
 
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         activityLogService.logAdminSlotUpdated(admin, slot);
 
         if (request.maxParticipants() != null && request.maxParticipants() > oldMaxParticipants) {
@@ -399,7 +399,7 @@ public class AdminService {
         slot.block(reason);
         timeSlotRepository.save(slot);
 
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         activityLogService.logAdminSlotBlocked(admin, slot, reason);
 
         // Mail only after the DB writes succeed, mirroring deleteTimeSlot.
@@ -421,7 +421,7 @@ public class AdminService {
         slot.unblock();
         timeSlotRepository.save(slot);
 
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         activityLogService.logAdminSlotUnblocked(admin, slot);
 
         // Blocking cancelled every reservation, so an unblocked slot is completely empty. Every
@@ -469,7 +469,7 @@ public class AdminService {
         reservationRepository.deleteByTimeSlotIds(List.of(slotId)); // clears cache
         timeSlotRepository.deleteById(slotId);
 
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         activityLogService.logAdminSlotDeleted(admin, slotDesc);
 
         // Send emails only after successful DB deletion
@@ -664,7 +664,7 @@ public class AdminService {
     @Transactional(readOnly = true)
     public AdminWaitlistsDto getAdminWaitlists(UUID adminId) {
         LocalDate today = LocalDate.now(WARSAW);
-        Instant newSince = userRepository.findById(adminId).orElseThrow().getAdminReservationsSeenAt();
+        Instant newSince = requireUser(adminId).getAdminReservationsSeenAt();
 
         Map<UUID, SlotWaitlistGroupDto> slotGroups = new LinkedHashMap<>();
         for (Waitlist w : waitlistRepository.findActiveForUpcomingSlots(today)) {
@@ -723,7 +723,7 @@ public class AdminService {
             linkTrainingRequest(request.trainingRequestId(), null, event);
         }
 
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         activityLogService.logAdminEventCreated(admin, event);
 
         return toEventAdminDto(event);
@@ -856,7 +856,7 @@ public class AdminService {
             clearInviteNotifications(reservedSeatRepository.findByEventIdWithUser(eventId));
         }
 
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         activityLogService.logAdminEventUpdated(admin, event);
 
         if (request.maxParticipants() != null && request.maxParticipants() > oldEventMaxParticipants) {
@@ -973,7 +973,7 @@ public class AdminService {
         eventWaitlistRepository.deleteByEventId(eventId);       // clears cache
         eventRepository.deleteById(eventId);
 
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         activityLogService.logAdminEventDeleted(admin, eventDesc);
 
         // Send emails only after all DB operations succeed
@@ -1007,7 +1007,7 @@ public class AdminService {
      */
     @Transactional(readOnly = true)
     public List<ReservationAdminDto> getAllUpcomingReservations(UUID adminId) {
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         Instant newSince = admin.getAdminReservationsSeenAt();
         LocalDate today = LocalDate.now(WARSAW);
         LocalTime now = LocalTime.now(WARSAW);
@@ -1094,7 +1094,7 @@ public class AdminService {
         userRepository.save(user);
         jwtAuthenticationFilter.evictUser(userId);
 
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         activityLogService.logAdminUserMakeAdmin(admin, user);
     }
 
@@ -1115,7 +1115,7 @@ public class AdminService {
         userRepository.save(user);
         jwtAuthenticationFilter.evictUser(userId);
 
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         activityLogService.logAdminUserAdminRemoved(admin, user);
     }
 
@@ -1131,7 +1131,7 @@ public class AdminService {
         user.setAthlete(isAthlete);
         userRepository.save(user);
 
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         activityLogService.logAdminUserAthleteToggled(admin, user, isAthlete);
     }
 
@@ -1170,7 +1170,7 @@ public class AdminService {
         authTokenRepository.deleteByUserIdAndTokenType(userId, TokenType.REFRESH_TOKEN);
         jwtAuthenticationFilter.evictUser(userId);
 
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         activityLogService.logAdminUserForceLogout(admin, user);
     }
 
@@ -1208,7 +1208,7 @@ public class AdminService {
         userRepository.delete(user);
         jwtAuthenticationFilter.evictUser(userId);
 
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         // Who it was is deliberately not recorded — see ActivityLogService.logAdminUserDeleted.
         activityLogService.logAdminUserDeleted(admin);
     }
@@ -1373,7 +1373,7 @@ public class AdminService {
      */
     @Transactional(readOnly = true)
     public AdminNotificationsDto getNotifications(UUID adminId) {
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         int pendingRequests = trainingRequestRepository.countByStatus(TrainingRequestStatus.PENDING);
         int newReservations = reservationRepository.countConfirmedCreatedAfter(admin.getAdminReservationsSeenAt());
         int newWaitlistEntries = waitlistRepository.countActiveCreatedAfter(admin.getAdminReservationsSeenAt())
@@ -1390,12 +1390,12 @@ public class AdminService {
     }
 
     public void markReservationsSeen(UUID adminId) {
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         admin.markAdminReservationsSeen();
     }
 
     public void markUsersSeen(UUID adminId) {
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = requireUser(adminId);
         admin.markAdminUsersSeen();
     }
 
@@ -1778,8 +1778,7 @@ public class AdminService {
         }
         reservation.setParticipants(newParticipants);
         reservationRepository.save(reservation);
-        User user = userRepository.findById(reservation.getUser().getId())
-            .orElseThrow(() -> new IllegalStateException(msg.get("error.not.found.user")));
+        User user = requireUser(reservation.getUser().getId());
         if (!BookingTimeValidator.isPast(slot.getDate(), slot.getEndTime())) {
             mailService.sendAdminParticipantReductionNotification(user, slot, oldParticipants, newParticipants);
         }
@@ -1826,8 +1825,7 @@ public class AdminService {
                 : msg.get("admin.slot.capacity.too.low", String.valueOf(available)));
         }
 
-        User user = userRepository.findById(userReservations.getFirst().getUser().getId())
-            .orElseThrow(() -> new IllegalStateException(msg.get("error.not.found.user")));
+        User user = requireUser(userReservations.getFirst().getUser().getId());
         for (Reservation reservation : userReservations) {
             reservation.setParticipants(newParticipants);
             reservationRepository.save(reservation);

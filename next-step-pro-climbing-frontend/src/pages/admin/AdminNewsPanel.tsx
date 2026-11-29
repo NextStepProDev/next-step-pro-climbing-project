@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useRevokePendingPreviewsOnUnmount } from '../../hooks/useRevokePendingPreviewsOnUnmount'
 import { useToast } from '../../context/ToastContext'
 import { getErrorMessage } from '../../utils/errors'
 import { dateTimeLocalChanged, toDateTimeLocalValue } from '../../utils/dateTimeLocal'
@@ -49,7 +50,7 @@ import clsx from 'clsx'
 import { useUnsavedChangesWarning } from '../../hooks/useUnsavedChangesWarning'
 import { useDraft } from '../../hooks/useDraft'
 import { DraftBanner } from '../../components/ui/DraftBanner'
-import { keepablePendingBlocks } from '../../utils/pendingBlockDraft'
+import { keepablePendingBlocks, revokePendingPreviews } from '../../utils/pendingBlockDraft'
 import { CMS_IMAGE_ACCEPT } from '../../utils/imageUtils'
 
 type View = 'list' | 'edit'
@@ -627,16 +628,7 @@ function EditView({
   // ---------- Pending new blocks ----------
   const [pendingBlocks, setPendingBlocks] = useState<PendingBlock[]>([])
 
-  // Cleanup blob URLs on unmount. Empty deps is intentional — we want a single
-  // cleanup registered at mount that captures pendingBlocks via closure on unmount.
-  useEffect(() => {
-    return () => {
-      pendingBlocks.forEach((b) => {
-        if (b.type === 'IMAGE' && b.source === 'file' && b.preview) URL.revokeObjectURL(b.preview)
-      })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  useRevokePendingPreviewsOnUnmount(pendingBlocks)
 
   // ---------- Dirty detection ----------
   const metaDirty = title !== detail.title || excerpt !== (detail.excerpt ?? '')
@@ -861,9 +853,7 @@ function EditView({
     })
     setBlockEdits(reset)
 
-    pendingBlocks.forEach((b) => {
-      if (b.type === 'IMAGE' && b.source === 'file' && b.preview) URL.revokeObjectURL(b.preview)
-    })
+    revokePendingPreviews(pendingBlocks)
     setPendingBlocks([])
   }
 

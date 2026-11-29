@@ -2,6 +2,7 @@ package pl.nextsteppro.climbing.api.trainingcalendar;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
 import pl.nextsteppro.climbing.domain.personaltraining.PersonalTraining;
 import pl.nextsteppro.climbing.domain.user.User;
@@ -186,7 +187,7 @@ public class AdminTrainingCalendarService {
     }
 
     private User admin(UUID adminId) {
-        return userRepository.findById(adminId).orElseThrow();
+        return userRepository.findById(adminId).orElseThrow(NotFound.user());
     }
 
     // A reference, not a load: the athlete was just validated by the operation itself, and the log
