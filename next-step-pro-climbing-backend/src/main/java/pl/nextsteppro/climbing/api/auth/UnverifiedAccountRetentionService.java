@@ -3,11 +3,11 @@ package pl.nextsteppro.climbing.api.auth;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.nextsteppro.climbing.api.reservation.UserSeatReleaseService;
 import pl.nextsteppro.climbing.api.trainingcalendar.CommentFileSupport;
+import pl.nextsteppro.climbing.config.EvictCalendarCaches;
 import pl.nextsteppro.climbing.domain.auth.AuthTokenRepository;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
@@ -93,12 +93,8 @@ public class UnverifiedAccountRetentionService {
     }
 
     @Transactional
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true),
-        @CacheEvict(value = "publicAscents", allEntries = true)
-    })
+    @EvictCalendarCaches
+    @CacheEvict(value = "publicAscents", allEntries = true)
     public int deleteExpired() {
         return deleteExpired(Instant.now());
     }
@@ -110,12 +106,8 @@ public class UnverifiedAccountRetentionService {
      * @return how many accounts were removed
      */
     @Transactional
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true),
-        @CacheEvict(value = "publicAscents", allEntries = true)
-    })
+    @EvictCalendarCaches
+    @CacheEvict(value = "publicAscents", allEntries = true)
     public int deleteExpired(Instant now) {
         List<User> expired = userRepository.findAllByEmailVerifiedFalseAndCreatedAtBefore(now.minus(RETENTION));
 

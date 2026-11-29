@@ -1,11 +1,10 @@
 package pl.nextsteppro.climbing.api.admin;
 
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
 import pl.nextsteppro.climbing.api.reservation.EventWaitlistService;
+import pl.nextsteppro.climbing.config.EvictCalendarCaches;
 import pl.nextsteppro.climbing.api.reservation.WaitlistService;
 import pl.nextsteppro.climbing.domain.event.Event;
 import pl.nextsteppro.climbing.domain.event.EventRepository;
@@ -84,11 +83,7 @@ public class GuestAssignmentService {
         this.msg = msg;
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void assignSlotGuest(UUID adminId, UUID slotId, UUID guestId, UUID userId) {
         // The same lock booking takes; a second click waits here and then finds the guest gone.
         TimeSlot slot = timeSlotRepository.findByIdForUpdate(slotId)
@@ -122,11 +117,7 @@ public class GuestAssignmentService {
         waitlistService.notifyAll(slotId);
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void assignEventGuest(UUID adminId, UUID eventId, UUID guestId, UUID userId) {
         Event event = eventRepository.findByIdForUpdate(eventId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));

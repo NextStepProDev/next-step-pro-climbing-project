@@ -20,8 +20,37 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SpringProxyAnnotationsTest {
 
-    private static final List<String> PROXIED_ANNOTATIONS =
+    private static final List<String> SPRING_PROXIED_ANNOTATIONS =
         List.of("@Transactional", "@Cacheable", "@CacheEvict", "@Caching", "@Async", "@PreAuthorize");
+
+    /** `public @interface Name` — an annotation declared in this codebase. */
+    private static final Pattern ANNOTATION_DECLARATION = Pattern.compile("@interface\\s+(\\w+)");
+
+    /**
+     * Spring's own names plus every annotation in this codebase that carries one of them
+     * ({@code @EvictCalendarCaches}). Derived, not listed: a meta-annotation is inert on a private
+     * method exactly like the annotation inside it, and a hand-kept list would miss the next one.
+     */
+    private static final List<String> PROXIED_ANNOTATIONS = proxiedAnnotations();
+
+    private static List<String> proxiedAnnotations() {
+        List<String> all = new ArrayList<>(SPRING_PROXIED_ANNOTATIONS);
+        for (Path file : SourceFiles.mainJavaFiles()) {
+            String source = SourceFiles.readWithoutComments(file);
+            var declaration = ANNOTATION_DECLARATION.matcher(source);
+            if (declaration.find() && SPRING_PROXIED_ANNOTATIONS.stream().anyMatch(source::contains)) {
+                all.add("@" + declaration.group(1));
+            }
+        }
+        return List.copyOf(all);
+    }
+
+    @Test
+    void shouldTreatTheProjectsOwnMetaAnnotationsAsProxied() {
+        // Without this the derivation could quietly find nothing and the gate would stay green.
+        assertTrue(PROXIED_ANNOTATIONS.contains("@EvictCalendarCaches"),
+            "Derived list lost @EvictCalendarCaches: " + PROXIED_ANNOTATIONS);
+    }
 
     /** A method declaration: modifiers then `name(`. Excludes control flow like `if (`. */
     private static final Pattern METHOD_DECLARATION = Pattern.compile(

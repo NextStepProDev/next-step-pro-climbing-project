@@ -2,9 +2,9 @@ package pl.nextsteppro.climbing.api.admin;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.config.EvictCalendarCaches;
 import pl.nextsteppro.climbing.domain.BookingTimeValidator;
 import pl.nextsteppro.climbing.domain.course.Course;
 import pl.nextsteppro.climbing.domain.course.CourseRepository;
@@ -158,11 +158,7 @@ public class AdminService {
         this.unassignedSessionCounter = unassignedSessionCounter;
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public TimeSlotAdminDto createTimeSlot(UUID adminId, CreateTimeSlotRequest request) {
         if (!request.endTime().isAfter(request.startTime())) {
             throw new IllegalArgumentException(msg.get("admin.slot.end.after.start"));
@@ -207,11 +203,7 @@ public class AdminService {
         return toTimeSlotAdminDto(slot);
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public SlotUpdateResultDto updateTimeSlot(UUID adminId, UUID slotId, UpdateTimeSlotRequest request) {
         return updateTimeSlot(adminId, slotId, request, null);
     }
@@ -225,11 +217,7 @@ public class AdminService {
      *
      * @return how many OTHER people were mailed about the change
      */
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public int rescheduleSlot(UUID adminId, UUID slotId, LocalDate date, LocalTime startTime, LocalTime endTime,
                               UUID requesterId) {
         var request = new UpdateTimeSlotRequest(date, startTime, endTime, null, null, null, null, true, null);
@@ -367,11 +355,7 @@ public class AdminService {
             toTimeSlotAdminDto(slot, confirmedSeats + guestSeats), notifiedCount, confirmedSeats > 0);
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void blockTimeSlot(UUID adminId, UUID slotId, @Nullable String reason) {
         TimeSlot slot = requireSlot(slotId);
 
@@ -410,11 +394,7 @@ public class AdminService {
         }
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void unblockTimeSlot(UUID adminId, UUID slotId) {
         TimeSlot slot = requireSlot(slotId);
 
@@ -433,11 +413,7 @@ public class AdminService {
         }
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void deleteTimeSlot(UUID adminId, UUID slotId) {
         TimeSlot slot = requireSlot(slotId);
 
@@ -685,11 +661,7 @@ public class AdminService {
         return new AdminWaitlistsDto(List.copyOf(slotGroups.values()), List.copyOf(eventGroups.values()));
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public EventAdminDto createEvent(UUID adminId, CreateEventRequest request) {
         EventType eventType = EventType.valueOf(request.eventType());
         Event event = new Event(
@@ -729,11 +701,7 @@ public class AdminService {
         return toEventAdminDto(event);
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public EventUpdateResultDto updateEvent(UUID adminId, UUID eventId, UpdateEventRequest request) {
         return updateEvent(adminId, eventId, request, null);
     }
@@ -743,11 +711,7 @@ public class AdminService {
      * {@code reconcileEventSlots}), minus the ordinary change mail for the requester.
      * Null hours mean "leave as they are" — the request service only sends hours an event already has.
      */
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public int rescheduleEvent(UUID adminId, UUID eventId, LocalDate startDate, LocalDate endDate,
                                @Nullable LocalTime startTime, @Nullable LocalTime endTime, UUID requesterId) {
         var request = new UpdateEventRequest(null, null, null, null, startDate, endDate, null, null,
@@ -921,11 +885,7 @@ public class AdminService {
         return new EventUpdateResultDto(toEventAdminDto(event), notifiedCount, hadParticipants);
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void deleteEvent(UUID adminId, UUID eventId) {
         Event event = requireEvent(eventId);
 
@@ -1174,15 +1134,11 @@ public class AdminService {
         activityLogService.logAdminUserForceLogout(admin, user);
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true),
-        // Their ascents cascade away with the row; the cached public feed would keep showing them
-        // for the rest of the TTL. Mirrors UserService.deleteAccount — the two deletion paths have
-        // drifted apart before (see UserSeatReleaseService).
-        @CacheEvict(value = "publicAscents", allEntries = true)
-    })
+    @EvictCalendarCaches
+    // Their ascents cascade away with the row; the cached public feed would keep showing them
+    // for the rest of the TTL. Mirrors UserService.deleteAccount — the two deletion paths have
+    // drifted apart before (see UserSeatReleaseService).
+    @CacheEvict(value = "publicAscents", allEntries = true)
     public void deleteUser(UUID adminId, UUID userId) {
         User user = requireUser(userId);
 
@@ -1637,11 +1593,7 @@ public class AdminService {
         return new EventParticipantsDto(eventId, event.getMaxParticipants(), participants, guestParticipants);
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void cancelReservationByAdmin(UUID reservationId) {
         Reservation reservation = reservationRepository.findById(reservationId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("reservation.not.found")));
@@ -1679,11 +1631,7 @@ public class AdminService {
      * and does not log a cancellation — this is tidying up past entries, not cancelling.
      * Allowed only for past slots (the UI exposes the action only in the archive).
      */
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void deleteReservationPermanently(UUID reservationId) {
         Reservation reservation = reservationRepository.findById(reservationId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("reservation.not.found")));
@@ -1699,11 +1647,7 @@ public class AdminService {
      * The event itself remains — only registrations on its slots are deleted. Allowed only
      * once the event has finished.
      */
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void deletePastEventReservations(UUID eventId) {
         Event event = requireEvent(eventId);
         if (!BookingTimeValidator.dayHasPassed(event.getEndDate())) {
@@ -1715,11 +1659,7 @@ public class AdminService {
         reservationRepository.deleteByTimeSlotIds(slotIds);
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void cancelEventParticipantByAdmin(UUID eventId, UUID userId) {
         Event event = requireEvent(eventId);
         List<TimeSlot> slots = timeSlotRepository.findByEventId(eventId);
@@ -1746,11 +1686,7 @@ public class AdminService {
         }
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void updateReservationParticipants(UUID reservationId, int newParticipants) {
         Reservation reservation = reservationRepository.findById(reservationId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("reservation.not.found")));
@@ -1793,11 +1729,7 @@ public class AdminService {
         }
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void updateEventReservationParticipants(UUID eventId, UUID userId, int newParticipants) {
         // Locked like the slot twin — a raise read against an unlocked capacity can overshoot.
         Event event = eventRepository.findByIdForUpdate(eventId)
@@ -1881,11 +1813,7 @@ public class AdminService {
 
     // ==================== Admin Add/Remove Participants ====================
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void addRegisteredParticipantToSlot(UUID slotId, AddRegisteredParticipantRequest request) {
         TimeSlot slot = requireSlotForUpdate(slotId);
         requireStandaloneSlot(slot);
@@ -1939,11 +1867,7 @@ public class AdminService {
         activityLogService.logReservationCreated(user, slot, request.participants());
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public GuestParticipantDto addGuestParticipantToSlot(UUID slotId, AddGuestParticipantRequest request) {
         TimeSlot slot = requireSlotForUpdate(slotId);
         requireStandaloneSlot(slot);
@@ -1971,11 +1895,7 @@ public class AdminService {
         return new GuestParticipantDto(guest.getId(), guest.getNote(), guest.getParticipants(), guest.getCreatedAt());
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void deleteGuestParticipantFromSlot(UUID slotId, UUID guestId) {
         GuestReservation guest = guestReservationRepository.findById(guestId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.guest")));
@@ -1991,11 +1911,7 @@ public class AdminService {
         });
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void addRegisteredParticipantToEvent(UUID eventId, AddRegisteredParticipantRequest request) {
         Event event = requireEventForUpdate(eventId);
 
@@ -2141,11 +2057,7 @@ public class AdminService {
         return TimeSlot.forEventDays(event).stream().map(timeSlotRepository::save).toList();
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public GuestParticipantDto addGuestParticipantToEvent(UUID eventId, AddGuestParticipantRequest request) {
         Event event = requireEventForUpdate(eventId);
 
@@ -2165,11 +2077,7 @@ public class AdminService {
         return new GuestParticipantDto(guest.getId(), guest.getNote(), guest.getParticipants(), guest.getCreatedAt());
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void deleteGuestParticipantFromEvent(UUID eventId, UUID guestId) {
         GuestReservation guest = guestReservationRepository.findById(guestId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.guest")));

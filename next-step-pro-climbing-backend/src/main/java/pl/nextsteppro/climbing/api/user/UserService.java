@@ -3,13 +3,13 @@ package pl.nextsteppro.climbing.api.user;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import pl.nextsteppro.climbing.api.auth.AuthDtos.AuthTokensResponse;
 import pl.nextsteppro.climbing.api.auth.SessionTokens;
+import pl.nextsteppro.climbing.config.EvictCalendarCaches;
 import pl.nextsteppro.climbing.api.contact.ContactConversationErasure;
 import pl.nextsteppro.climbing.api.reservation.UserSeatReleaseService;
 import pl.nextsteppro.climbing.api.trainingcalendar.CommentFileSupport;
@@ -188,16 +188,12 @@ public class UserService {
         }
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true),
-        // The ascents go with the account (ON DELETE CASCADE), but the public feed is cached for
-        // five minutes — without this the name of somebody who just erased their account keeps
-        // being served. Same reasoning as the opt-out switch: "you disappear within five minutes"
-        // is not an answer to a request for removal.
-        @CacheEvict(value = "publicAscents", allEntries = true)
-    })
+    @EvictCalendarCaches
+    // The ascents go with the account (ON DELETE CASCADE), but the public feed is cached for
+    // five minutes — without this the name of somebody who just erased their account keeps
+    // being served. Same reasoning as the opt-out switch: "you disappear within five minutes"
+    // is not an answer to a request for removal.
+    @CacheEvict(value = "publicAscents", allEntries = true)
     public void deleteAccount(UUID userId, @Nullable String password) {
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
