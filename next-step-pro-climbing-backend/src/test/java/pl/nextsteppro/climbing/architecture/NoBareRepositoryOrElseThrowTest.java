@@ -22,9 +22,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class NoBareRepositoryOrElseThrowTest {
 
-    /** {@code .findById(...)} / {@code .findByX(...)} followed directly by an argument-less orElseThrow. */
+    /**
+     * {@code .findById(...)} / {@code .findByX(...)} followed directly by an argument-less
+     * orElseThrow. The argument may hold one level of calls ({@code email.toLowerCase()},
+     * {@code UUID.fromString(raw)}) — forbidding parentheses there let the commonest shape through.
+     * The stream terminals {@code findFirst()} / {@code findAny()} are excluded: same prefix, but
+     * the {@code min} question, not a lookup.
+     */
     private static final Pattern BARE_LOOKUP =
-        Pattern.compile("\\.find\\w*\\([^()]*\\)\\s*\\.orElseThrow\\(\\s*\\)");
+        Pattern.compile("\\.find(?!(?:First|Any)\\(\\s*\\))\\w*\\((?:[^()]|\\([^()]*\\))*\\)\\s*\\.orElseThrow\\(\\s*\\)");
 
     @Test
     void shouldNameTheRefusalWhenARepositoryLookupFindsNothing() {
@@ -54,7 +60,15 @@ class NoBareRepositoryOrElseThrowTest {
         // A gate whose pattern silently matches nothing is green and guards nothing.
         assertTrue(BARE_LOOKUP.matcher("userRepository.findById(adminId).orElseThrow();").find());
         assertTrue(BARE_LOOKUP.matcher("repo.findByEmail(email)\n    .orElseThrow()").find());
+        // A call inside the argument is the common shape, not an edge: normalising or parsing the key.
+        assertTrue(BARE_LOOKUP.matcher("repo.findByEmail(email.toLowerCase()).orElseThrow()").find());
+        assertTrue(BARE_LOOKUP.matcher("repo.findById(UUID.fromString(raw)).orElseThrow()").find());
         assertFalse(BARE_LOOKUP.matcher("repo.findById(id).orElseThrow(NotFound.user())").find());
         assertFalse(BARE_LOOKUP.matcher("slots.stream().min(TimeSlot.CHRONOLOGICAL).orElseThrow()").find());
+        // Stream terminals share the `find` prefix but answer the same question as `min` above.
+        assertFalse(BARE_LOOKUP.matcher("slots.stream().findFirst().orElseThrow()").find());
+        assertFalse(BARE_LOOKUP.matcher("slots.stream().filter(TimeSlot::isActive).findAny().orElseThrow()").find());
+        // ...while a derived query that merely starts with "First" is still a repository lookup.
+        assertTrue(BARE_LOOKUP.matcher("repo.findFirstByUserIdOrderByCreatedAtDesc(id).orElseThrow()").find());
     }
 }
