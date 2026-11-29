@@ -39,6 +39,7 @@ import pl.nextsteppro.climbing.infrastructure.mail.MailService;
 import pl.nextsteppro.climbing.infrastructure.security.JwtAuthenticationFilter;
 import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
 import pl.nextsteppro.climbing.api.reservation.Occupancy;
+import pl.nextsteppro.climbing.api.reservation.SeatBooking;
 import pl.nextsteppro.climbing.api.reservation.EventWaitlistService;
 import pl.nextsteppro.climbing.api.reservation.UserSeatReleaseService;
 import pl.nextsteppro.climbing.api.trainingcalendar.CommentFileSupport;
@@ -81,6 +82,7 @@ public class AdminService {
     private final ReservationRepository reservationRepository;
     private final GuestReservationRepository guestReservationRepository;
     private final Occupancy occupancy;
+    private final SeatBooking seatBooking;
     private final UserRepository userRepository;
     private final AuthTokenRepository authTokenRepository;
     private final MailService mailService;
@@ -138,6 +140,7 @@ public class AdminService {
         this.reservationRepository = reservationRepository;
         this.guestReservationRepository = guestReservationRepository;
         this.occupancy = new Occupancy(reservationRepository, guestReservationRepository);
+        this.seatBooking = new SeatBooking(reservationRepository);
         this.userRepository = userRepository;
         this.authTokenRepository = authTokenRepository;
         this.mailService = mailService;
@@ -1833,21 +1836,8 @@ public class AdminService {
                 seatsUnavailableMessage(heldForOthers, available, request.participants()));
         }
 
-        Reservation existing = reservationRepository.findByUserIdAndTimeSlotId(user.getId(), slotId);
         String sanitizedComment = Reservation.sanitizeComment(request.comment());
-        Reservation reservation;
-        if (existing != null && existing.isCancelled()) {
-            existing.confirm();
-            existing.setParticipants(request.participants());
-            existing.setComment(sanitizedComment);
-            reservation = reservationRepository.save(existing);
-        } else {
-            reservation = new Reservation(user, slot);
-            reservation.setParticipants(request.participants());
-            reservation.setComment(sanitizedComment);
-            reservation.setCreatedByAdmin(true);
-            reservation = reservationRepository.save(reservation);
-        }
+        Reservation reservation = seatBooking.book(user, slot, request.participants(), sanitizedComment, true).reservation();
         // Booked now, so no longer waiting — see WaitlistService.forgetEntryOnceBooked.
         waitlistService.forgetEntryOnceBooked(user.getId(), slotId);
 
@@ -1951,21 +1941,7 @@ public class AdminService {
         } else {
             // No existing reservation — create new reservations on all slots
             String sanitizedComment = Reservation.sanitizeComment(request.comment());
-            for (TimeSlot slot : slots) {
-                Reservation existing = reservationRepository.findByUserIdAndTimeSlotId(user.getId(), slot.getId());
-                if (existing != null && existing.isCancelled()) {
-                    existing.confirm();
-                    existing.setParticipants(request.participants());
-                    existing.setComment(sanitizedComment);
-                    reservationRepository.save(existing);
-                } else if (existing == null) {
-                    Reservation reservation = new Reservation(user, slot);
-                    reservation.setParticipants(request.participants());
-                    reservation.setComment(sanitizedComment);
-                    reservation.setCreatedByAdmin(true);
-                    reservationRepository.save(reservation);
-                }
-            }
+            seatBooking.bookEveryDay(user, slots, request.participants(), sanitizedComment, true);
             if (!BookingTimeValidator.dayHasPassed(event.getEndDate())) {
                 mailService.sendEventReservationConfirmation(user, event, request.participants());
                 mailService.sendEventAdminNotification(user, event, request.participants(), sanitizedComment);

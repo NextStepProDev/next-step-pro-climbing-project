@@ -69,6 +69,9 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     @Nullable
     Reservation findByUserIdAndTimeSlotId(UUID userId, UUID timeSlotId);
 
+    /** Every row (any status) the user has on these slots — one query for all days of an event. */
+    List<Reservation> findByUserIdAndTimeSlotIdIn(UUID userId, Collection<UUID> timeSlotIds);
+
     // JOIN FETCH on the slot and its event: every caller of these two immediately dereferences both
     // (a reservation list is nothing but slot data), and both associations are LAZY. Without the
     // fetch the cost is N/16 extra round trips — batch_fetch_size hides it as a gentle slope rather

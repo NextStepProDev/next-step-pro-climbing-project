@@ -43,7 +43,12 @@ public class Reservation {
     @Column(name = "created_by_admin", nullable = false)
     private boolean createdByAdmin = false;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    /**
+     * When the seat was taken — the last time, see {@link #reactivate}. Every reader means that:
+     * the "new reservations" badge, the "new" marker in the admin list, the coach's per-athlete
+     * badge, the booking time on participant lists. Updatable for that reason.
+     */
+    @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
     @Column(name = "updated_at", nullable = false)
@@ -118,8 +123,24 @@ public class Reservation {
         this.status = ReservationStatus.CANCELLED_BY_ADMIN;
     }
 
-    public void confirm() {
+    /**
+     * Takes the seat again on the row a cancelled booking left behind. (user, slot) is unique, so
+     * booking again cannot insert a row — and the old row must then read as the new booking it is.
+     *
+     * <p>Seven booking paths used to do this by hand and each reset a different part: none renewed
+     * {@code createdAt}, so somebody who cancelled and booked again never lit the admin's "new
+     * reservations" dot; none reset {@code createdByAdmin}, so the dot also followed whoever made
+     * the first, cancelled booking; and the waitlist paths kept the old booking's comment.
+     */
+    public void reactivate(int participants, @Nullable String comment, boolean createdByAdmin) {
+        if (!isCancelled()) {
+            throw new IllegalStateException("Only a cancelled reservation can be taken again: " + id);
+        }
         this.status = ReservationStatus.CONFIRMED;
+        this.participants = participants;
+        this.comment = comment;
+        this.createdByAdmin = createdByAdmin;
+        this.createdAt = Instant.now();
     }
 
     public boolean isConfirmed() {

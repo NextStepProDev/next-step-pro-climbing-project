@@ -609,7 +609,7 @@ class ReservationServiceTest {
             .thenReturn(false);
         when(reservationRepository.countConfirmedByTimeSlotIds(anyList()))
             .thenReturn(List.of());
-        when(reservationRepository.findByUserIdAndTimeSlotId(eq(userId), any(UUID.class))).thenReturn(null);
+        when(reservationRepository.findByUserIdAndTimeSlotIdIn(eq(userId), anyCollection())).thenReturn(List.of());
         when(reservationRepository.save(any(Reservation.class))).thenAnswer(inv -> {
             Reservation r = inv.getArgument(0);
             setEntityIdViaReflection(r, UUID.randomUUID());
@@ -668,7 +668,7 @@ class ReservationServiceTest {
         when(reservationRepository.existsByUserIdAndTimeSlotIdAndStatus(eq(userId), any(UUID.class), eq(ReservationStatus.CONFIRMED)))
             .thenReturn(false);
         when(reservationRepository.countConfirmedByTimeSlotIds(anyList())).thenReturn(List.of());
-        when(reservationRepository.findByUserIdAndTimeSlotId(eq(userId), any(UUID.class))).thenReturn(null);
+        when(reservationRepository.findByUserIdAndTimeSlotIdIn(eq(userId), anyCollection())).thenReturn(List.of());
         when(reservationRepository.save(any(Reservation.class))).thenAnswer(inv -> {
             Reservation r = inv.getArgument(0);
             setEntityIdViaReflection(r, UUID.randomUUID());
@@ -780,7 +780,7 @@ class ReservationServiceTest {
         when(reservationRepository.existsByUserIdAndTimeSlotIdAndStatus(eq(userId), any(UUID.class), eq(ReservationStatus.CONFIRMED)))
             .thenReturn(false);
         when(reservationRepository.countConfirmedByTimeSlotIds(anyList())).thenReturn(List.of());
-        when(reservationRepository.findByUserIdAndTimeSlotId(eq(userId), any(UUID.class))).thenReturn(null);
+        when(reservationRepository.findByUserIdAndTimeSlotIdIn(eq(userId), anyCollection())).thenReturn(List.of());
         when(timeSlotRepository.save(any(TimeSlot.class))).thenAnswer(inv -> {
             TimeSlot slot = inv.getArgument(0);
             setEntityIdViaReflection(slot, UUID.randomUUID());
@@ -837,7 +837,7 @@ class ReservationServiceTest {
         Reservation reservation = new Reservation(testUser, eventSlot);
 
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(eventSlot));
-        when(reservationRepository.findByUserIdAndTimeSlotId(userId, eventSlot.getId())).thenReturn(reservation);
+        when(reservationRepository.findByUserIdAndTimeSlotIdIn(userId, List.of(eventSlot.getId()))).thenReturn(List.of(reservation));
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
         // Cancelling frees a seat rather than taking one, so it does not need the write lock.
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(testEvent));
@@ -893,7 +893,7 @@ class ReservationServiceTest {
         TimeSlot eventSlot = createEventSlot(eventId, LocalDate.now().plusDays(5));
 
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(eventSlot));
-        when(reservationRepository.findByUserIdAndTimeSlotId(userId, eventSlot.getId())).thenReturn(null);
+        when(reservationRepository.findByUserIdAndTimeSlotIdIn(userId, List.of(eventSlot.getId()))).thenReturn(List.of());
         when(msg.get("reservation.event.not.found.cancel")).thenReturn("No reservations to cancel");
 
         // When & Then

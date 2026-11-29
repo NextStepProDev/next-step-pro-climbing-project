@@ -579,7 +579,7 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
             () -> trainingCalendarService.editComment(coach.getId(), true, coachs.id(), "Odpocznij tydzień"));
 
         // Rebooking (the same row, confirmed again) reopens the thread, and the edit with it
-        booking.confirm();
+        booking.reactivate(booking.getParticipants(), booking.getComment(), false);
         reservationRepository.saveAndFlush(booking);
         assertEquals("Bolało bardzo",
             trainingCalendarService.editComment(athlete.getId(), false, mine.id(), "Bolało bardzo").body());

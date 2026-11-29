@@ -46,7 +46,8 @@ class TranslatedRefusalsTest {
         "domain/settlement/PaymentAllocator.java", "invariant of the allocator; callers only ask about charges they passed in",
         "domain/climbingascent/ClimbingAscent.java", "entity invariants; AscentService refuses the same input first, translated",
         "domain/climbingascent/ClimbingGrade.java", "comparing grades across scales is a programming error",
-        "domain/athleteweight/WeightTrendCalculator.java", "invariant of a pure calculator"
+        "domain/athleteweight/WeightTrendCalculator.java", "invariant of a pure calculator",
+        "domain/reservation/Reservation.java", "entity invariant; SeatBooking refuses a confirmed row first, translated"
     );
 
     @Test
