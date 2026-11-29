@@ -29,6 +29,7 @@ vi.mock('../admin/AdminPrivateNote', () => ({ AdminPrivateNote: () => null }))
 
 let summary: () => EventSummary = () => event()
 const cancelForEvent = vi.fn().mockResolvedValue(undefined)
+const joinEventWaitlist = vi.fn().mockResolvedValue(undefined)
 
 vi.mock('../../api/client', () => ({
   calendarApi: { getEventSummary: () => Promise.resolve(summary()) },
@@ -51,6 +52,7 @@ vi.mock('../../api/client', () => ({
     createForEvent: vi.fn(),
     updateEventParticipants: vi.fn(),
     cancelForEvent: (...args: unknown[]) => cancelForEvent(...args),
+    joinEventWaitlist: (...args: unknown[]) => joinEventWaitlist(...args),
   },
 }))
 
@@ -172,6 +174,26 @@ describe('EventSignupModal — signing out', () => {
 
     await user.click(screen.getByText('confirmCancel.confirm'))
     await waitFor(() => expect(cancelForEvent).toHaveBeenCalledWith('event-1'))
+    summary = () => event()
+  })
+})
+
+/* The slot modal refreshed the queue lists after joining its waitlist and this one did not, so the
+   navbar badge and "My reservations" stayed on the old state until the 5-minute stale time ran out. */
+describe('EventSignupModal — joining the waitlist', () => {
+  it('refreshes the event waitlist that the navbar badge and "My reservations" read', async () => {
+    const user = userEvent.setup()
+    const full = event({ maxParticipants: 1, currentParticipants: 1 })
+    summary = () => full
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    render(tree(full, true, vi.fn(), client))
+
+    await user.click(await screen.findByText('event.waitlist.join'))
+
+    await waitFor(() => expect(joinEventWaitlist).toHaveBeenCalledWith('event-1'))
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['reservations', 'event-waitlist'] }))
     summary = () => event()
   })
 })

@@ -70,6 +70,8 @@ class UserServiceTest {
     private PasswordAttempts passwordAttempts;
     @Mock
     private pl.nextsteppro.climbing.api.contact.ContactConversationErasure contactConversationErasure;
+    @Mock
+    private pl.nextsteppro.climbing.infrastructure.security.JwtAuthenticationFilter jwtAuthenticationFilter;
 
     private UserService userService;
     private User testUser;
@@ -91,7 +93,8 @@ class UserServiceTest {
             passwordPolicy,
             sessionTokens,
             passwordAttempts,
-            contactConversationErasure
+            contactConversationErasure,
+            jwtAuthenticationFilter
         );
 
         userId = UUID.randomUUID();
@@ -263,6 +266,8 @@ class UserServiceTest {
         verify(userSeatReleaseService).releaseSeatsAndNotifyWaitlists(userId);
         verify(authTokenRepository).deleteAllByUserId(userId);
         verify(userRepository).delete(testUser);
+        // The cached principal goes too, or the deleted account stays signed in for up to 60 s.
+        verify(jwtAuthenticationFilter).evictUser(userId);
     }
 
     @Test

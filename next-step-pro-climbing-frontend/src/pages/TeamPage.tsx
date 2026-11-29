@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useFocusTrap } from '../utils/useFocusTrap'
+import { useBodyScrollLock } from '../components/ui/scrollLock'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
@@ -105,6 +106,21 @@ function MemberModal({
 }) {
   const { t } = useTranslation('common')
   const trapRef = useFocusTrap(true)
+  // The card keeps its own frame (photo on top, close button over it) instead of `Modal`, so it
+  // owes the two things `Modal` does for every other dialog: the page behind must not scroll,
+  // and Escape must close it — it did neither, leaving the X as the only way out.
+  useBodyScrollLock(true)
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      // Same rule as Modal: Escape belongs to the topmost dialog, never one stacked underneath.
+      const dialogs = document.querySelectorAll('[role="dialog"]')
+      if (dialogs.length > 1 && dialogs[dialogs.length - 1] !== trapRef.current) return
+      onClose()
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [onClose, trapRef])
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"

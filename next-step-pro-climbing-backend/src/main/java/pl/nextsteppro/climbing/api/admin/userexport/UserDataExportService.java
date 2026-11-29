@@ -5,6 +5,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.HtmlUtils;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
 import pl.nextsteppro.climbing.domain.activitylog.ActivityLog;
 import pl.nextsteppro.climbing.domain.contact.ContactMessage;
@@ -186,7 +187,7 @@ public class UserDataExportService {
             contactMessages(user));
 
         // Logged after the reads, so the export's own entry is not part of the file it describes.
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = userRepository.findById(adminId).orElseThrow(NotFound.user());
         activityLogService.logAdminUserDataExported(admin, user);
         return Optional.of(dto);
     }

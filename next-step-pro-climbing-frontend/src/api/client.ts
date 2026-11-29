@@ -951,6 +951,28 @@ export const adminApi = {
       body: JSON.stringify(data),
     }),
 
+  /**
+   * Puts a dragged slot back where it was while the page is going away (unmount, refresh, tab
+   * close). The one deliberate raw fetch outside fetchApi: fetchApi awaits a token check (and
+   * possibly a refresh) before sending, and nothing awaited during `beforeunload` is guaranteed
+   * to run, whereas a `keepalive` request started synchronously outlives the page. No mails go
+   * out — the move was never confirmed, so nobody was told about it.
+   */
+  revertSlotMoveOnUnload: (slotId: string, original: { date: string; startTime: string; endTime: string }): void => {
+    const token = getAccessToken()
+    void fetch(`${API_BASE}/admin/slots/${slotId}`, {
+      method: 'PUT',
+      keepalive: true,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ ...original, sendNotifications: false }),
+    }).catch(() => {
+      // The page is gone; there is nobody left to tell.
+    })
+  },
+
   getSlotInvites: (slotId: string) =>
     fetchApi<InvitedUser[]>(`/admin/slots/${slotId}/invites`),
 

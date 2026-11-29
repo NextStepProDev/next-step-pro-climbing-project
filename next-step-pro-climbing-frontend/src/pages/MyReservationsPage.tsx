@@ -134,7 +134,7 @@ export function MyReservationsPage() {
   })
 
   const { data: eventSummary } = useQuery({
-    queryKey: ['event-summary', selectedEventId],
+    queryKey: ['eventSummary', selectedEventId],
     queryFn: () => calendarApi.getEventSummary(selectedEventId!),
     enabled: !!selectedEventId,
     // Detail-by-id feeding the event modal: opt out so opening a different

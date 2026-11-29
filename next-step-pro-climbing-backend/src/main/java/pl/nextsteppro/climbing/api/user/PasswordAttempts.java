@@ -3,6 +3,7 @@ package pl.nextsteppro.climbing.api.user;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
 
@@ -30,7 +31,7 @@ public class PasswordAttempts {
     /** @return the user as stored after counting, so the caller can read the lock it may have set */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public User recordFailure(UUID userId) {
-        User user = userRepository.findById(userId).orElseThrow();
+        User user = userRepository.findById(userId).orElseThrow(NotFound.user());
         user.incrementFailedLoginAttempts();
         return userRepository.save(user);
     }

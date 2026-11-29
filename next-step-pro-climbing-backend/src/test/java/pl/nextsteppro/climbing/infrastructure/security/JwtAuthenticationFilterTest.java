@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
@@ -177,6 +178,20 @@ class JwtAuthenticationFilterTest {
         doFilter(request("Bearer weird.token"));
 
         // Swallowed deliberately, but it must not leave a half-built authentication behind.
+        assertNull(currentAuth());
+        verify(filterChain).doFilter(any(), any());
+    }
+
+    @Test
+    void shouldStayFailClosedWhenTheUserLookupFails() throws Exception {
+        // The database being down is now logged at WARN instead of DEBUG — but the request must
+        // still go on anonymous, never half-authenticated and never as a 500 from the filter.
+        stubValidAccessToken("good.token");
+        when(userRepository.findById(userId))
+            .thenThrow(new DataAccessResourceFailureException("db down"));
+
+        doFilter(request("Bearer good.token"));
+
         assertNull(currentAuth());
         verify(filterChain).doFilter(any(), any());
     }

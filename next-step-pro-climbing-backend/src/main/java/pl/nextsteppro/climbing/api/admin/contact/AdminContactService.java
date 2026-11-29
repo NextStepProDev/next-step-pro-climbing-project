@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.api.contact.ContactFileSupport;
 import pl.nextsteppro.climbing.domain.StoredText;
 import pl.nextsteppro.climbing.domain.contact.ContactConversation;
@@ -135,7 +136,7 @@ public class AdminContactService {
             ReplyResultDto reply = reply(existing.getId(), adminId, body);
             return new StartConversationResultDto(existing.getId(), reply.message());
         }
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = userRepository.findById(adminId).orElseThrow(NotFound.user());
         Instant now = Instant.now();
         ContactConversation conversation = conversationRepository.save(ContactConversation.startedByStaff(person, now));
         ContactMessage first = messageRepository.save(
@@ -162,7 +163,7 @@ public class AdminContactService {
             if (conversation.getUser() == null) throw new LocalizedMessage.Rejected("contact.file.guest");
             files.checkLimits(conversationId, attachments);
         }
-        User admin = userRepository.findById(adminId).orElseThrow();
+        User admin = userRepository.findById(adminId).orElseThrow(NotFound.user());
 
         User owner = conversation.getUser();
         String language = owner != null

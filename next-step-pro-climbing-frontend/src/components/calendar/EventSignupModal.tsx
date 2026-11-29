@@ -155,6 +155,8 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['eventSummary', event?.id] })
       queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      // The navbar badge and "My reservations" list the queue; the slot modal refreshes its twin.
+      queryClient.invalidateQueries({ queryKey: ['reservations', 'event-waitlist'] })
     },
   })
 
@@ -163,6 +165,7 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['eventSummary', event?.id] })
       queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      queryClient.invalidateQueries({ queryKey: ['reservations', 'event-waitlist'] })
     },
   })
 
