@@ -32,7 +32,7 @@ export function CompleteProfileModal({ onCompleted, onClose }: Props) {
 
   const mutation = useMutation({
     mutationFn: () =>
-      authApi.updateProfile(firstName.trim(), lastName.trim(), phone.trim(), user?.nickname ?? ''),
+      authApi.updateProfile(firstName.trim(), lastName.trim(), phone.trim()),
     onSuccess: async () => {
       await refreshUser()
       onCompleted()
