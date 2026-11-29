@@ -4,13 +4,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
 import pl.nextsteppro.climbing.api.reservation.EventWaitlistService;
+import pl.nextsteppro.climbing.api.reservation.SeatBooking;
 import pl.nextsteppro.climbing.config.EvictCalendarCaches;
 import pl.nextsteppro.climbing.api.reservation.WaitlistService;
 import pl.nextsteppro.climbing.domain.event.Event;
 import pl.nextsteppro.climbing.domain.event.EventRepository;
 import pl.nextsteppro.climbing.domain.reservation.GuestReservation;
 import pl.nextsteppro.climbing.domain.reservation.GuestReservationRepository;
-import pl.nextsteppro.climbing.domain.reservation.Reservation;
 import pl.nextsteppro.climbing.domain.reservation.ReservationRepository;
 import pl.nextsteppro.climbing.domain.reservation.ReservationStatus;
 import pl.nextsteppro.climbing.domain.timeslot.TimeSlot;
@@ -53,6 +53,7 @@ public class GuestAssignmentService {
     private final TimeSlotRepository timeSlotRepository;
     private final EventRepository eventRepository;
     private final ReservationRepository reservationRepository;
+    private final SeatBooking seatBooking;
     private final GuestReservationRepository guestReservationRepository;
     private final UserRepository userRepository;
     private final WaitlistService waitlistService;
@@ -74,6 +75,7 @@ public class GuestAssignmentService {
         this.timeSlotRepository = timeSlotRepository;
         this.eventRepository = eventRepository;
         this.reservationRepository = reservationRepository;
+        this.seatBooking = new SeatBooking(reservationRepository);
         this.guestReservationRepository = guestReservationRepository;
         this.userRepository = userRepository;
         this.waitlistService = waitlistService;
@@ -106,7 +108,8 @@ public class GuestAssignmentService {
 
         moneyHandover.requireHandoverPossible(guestId, userId);
 
-        bookOnSlot(user, slot, guest.getParticipants());
+        // The admin's own action, so the "new reservations" dot stays dark; no comment, as before.
+        seatBooking.book(user, slot, guest.getParticipants(), null, true);
         waitlistService.forgetEntryOnceBooked(userId, slotId);
 
         moneyHandover.handOver(guestId, userId);
@@ -143,9 +146,7 @@ public class GuestAssignmentService {
         moneyHandover.requireHandoverPossible(guestId, userId);
 
         // Every day, as both signup paths do — an event booking is one row per day-slot.
-        for (TimeSlot slot : slots) {
-            bookOnSlot(user, slot, guest.getParticipants());
-        }
+        seatBooking.bookEveryDay(user, slots, guest.getParticipants(), null, true);
         eventWaitlistService.forgetEntryOnceBooked(userId, eventId);
 
         moneyHandover.handOver(guestId, userId);
@@ -163,22 +164,6 @@ public class GuestAssignmentService {
         if (guest.getEvent() != null) return guest.getEvent().getId().equals(eventId);
         TimeSlot slot = guest.getTimeSlot();
         return slot != null && slot.belongsToEvent() && slot.getEvent().getId().equals(eventId);
-    }
-
-    /** Reuses a cancelled row for the pair (user, slot) — the unique key allows only one. */
-    private void bookOnSlot(User user, TimeSlot slot, int participants) {
-        Reservation existing = reservationRepository.findByUserIdAndTimeSlotId(user.getId(), slot.getId());
-        if (existing != null) {
-            existing.confirm();
-            existing.setParticipants(participants);
-            reservationRepository.save(existing);
-            return;
-        }
-        Reservation reservation = new Reservation(user, slot);
-        reservation.setParticipants(participants);
-        // Keeps the "new reservations" dot dark: it is meant for what clients do, not the admin.
-        reservation.setCreatedByAdmin(true);
-        reservationRepository.save(reservation);
     }
 
     private GuestReservation requireGuest(UUID guestId) {

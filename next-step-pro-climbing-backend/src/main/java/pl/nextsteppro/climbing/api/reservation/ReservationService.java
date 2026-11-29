@@ -42,6 +42,7 @@ public class ReservationService {
 
     private final ReservationRepository reservationRepository;
     private final Occupancy occupancy;
+    private final SeatBooking seatBooking;
     private final TimeSlotRepository timeSlotRepository;
     private final UserRepository userRepository;
     private final EventRepository eventRepository;
@@ -75,6 +76,7 @@ public class ReservationService {
         this.waitlistHold = new WaitlistHold(waitlistRepository, eventWaitlistRepository);
         this.reservationRepository = reservationRepository;
         this.occupancy = new Occupancy(reservationRepository, guestReservationRepository);
+        this.seatBooking = new SeatBooking(reservationRepository);
         this.timeSlotRepository = timeSlotRepository;
         this.userRepository = userRepository;
         this.eventRepository = eventRepository;
@@ -153,34 +155,22 @@ public class ReservationService {
             throw new IllegalStateException(msg.get("reservation.spots.available", spotsLeft, participants));
         }
 
-        Reservation existing = reservationRepository.findByUserIdAndTimeSlotId(userId, slotId);
-        boolean isReactivation = existing != null && existing.isCancelled();
         String sanitizedComment = Reservation.sanitizeComment(comment);
-        Reservation reservation;
-        if (isReactivation) {
-            existing.confirm();
-            existing.setParticipants(participants);
-            existing.setComment(sanitizedComment);
-            reservation = existing;
-        } else {
-            reservation = new Reservation(user, slot);
-            reservation.setParticipants(participants);
-            reservation.setComment(sanitizedComment);
-        }
-        reservation = reservationRepository.save(reservation);
+        SeatBooking.Booked booked = seatBooking.book(user, slot, participants, sanitizedComment, false);
+        Reservation reservation = booked.reservation();
         waitlistService.forgetEntryOnceBooked(userId, slotId);
 
         String displayTitle = slot.getDisplayTitle();
         // The mail methods are @Async and read reservation.getUser()/getTimeSlot() on the mail
         // thread, where open-in-view=false leaves no session to initialise a lazy proxy. On the
-        // reactivation path `existing` came from a finder with no JOIN FETCH, so its user proxy is
+        // reactivation path the row came from a finder with no JOIN FETCH, so its user proxy is
         // still uninitialised here — same shape as the LazyInitializationException that silently
         // ate blockTimeSlot's cancellation mails. Force-load while still managed.
         reservation.touchForAsyncMail();
         mailService.sendReservationConfirmation(reservation, displayTitle);
         mailService.sendAdminNotification(reservation, displayTitle);
 
-        if (isReactivation) {
+        if (booked.reactivated()) {
             activityLogService.logReservationReactivated(user, slot, participants);
         } else {
             activityLogService.logReservationCreated(user, slot, participants);
@@ -476,23 +466,7 @@ public class ReservationService {
 
         String sanitizedComment = Reservation.sanitizeComment(comment);
 
-        int slotsReserved = 0;
-        for (TimeSlot slot : activeSlots) {
-            Reservation existing = reservationRepository.findByUserIdAndTimeSlotId(userId, slot.getId());
-            Reservation reservation;
-            if (existing != null && existing.isCancelled()) {
-                existing.confirm();
-                existing.setParticipants(participants);
-                existing.setComment(sanitizedComment);
-                reservation = existing;
-            } else {
-                reservation = new Reservation(user, slot);
-                reservation.setParticipants(participants);
-                reservation.setComment(sanitizedComment);
-            }
-            reservationRepository.save(reservation);
-            slotsReserved++;
-        }
+        int slotsReserved = seatBooking.bookEveryDay(user, activeSlots, participants, sanitizedComment, false);
 
         eventWaitlistService.forgetEntryOnceBooked(userId, eventId);
 
@@ -517,12 +491,12 @@ public class ReservationService {
         }
 
         List<UUID> cancelledSlotIds = new ArrayList<>();
-        for (TimeSlot slot : slots) {
-            Reservation reservation = reservationRepository.findByUserIdAndTimeSlotId(userId, slot.getId());
-            if (reservation != null && reservation.isConfirmed()) {
+        for (Reservation reservation : reservationRepository.findByUserIdAndTimeSlotIdIn(
+                userId, slots.stream().map(TimeSlot::getId).toList())) {
+            if (reservation.isConfirmed()) {
                 reservation.cancel();
                 reservationRepository.save(reservation);
-                cancelledSlotIds.add(slot.getId());
+                cancelledSlotIds.add(reservation.getTimeSlot().getId());
             }
         }
 

@@ -42,6 +42,7 @@ public class WaitlistService {
     private final TimeSlotRepository timeSlotRepository;
     private final ReservationRepository reservationRepository;
     private final Occupancy occupancy;
+    private final SeatBooking seatBooking;
     private final ReservedSeatRepository reservedSeatRepository;
     private final UserRepository userRepository;
     private final WaitlistMailService waitlistMailService;
@@ -61,6 +62,7 @@ public class WaitlistService {
         this.timeSlotRepository = timeSlotRepository;
         this.reservationRepository = reservationRepository;
         this.occupancy = new Occupancy(reservationRepository, guestReservationRepository);
+        this.seatBooking = new SeatBooking(reservationRepository);
         this.reservedSeatRepository = reservedSeatRepository;
         this.userRepository = userRepository;
         this.waitlistMailService = waitlistMailService;
@@ -255,16 +257,9 @@ public class WaitlistService {
 
         User user = entry.getUser();
 
-        Reservation existing = reservationRepository.findByUserIdAndTimeSlotId(userId, slot.getId());
-        Reservation reservation;
-        if (existing != null && existing.isCancelled()) {
-            existing.confirm();
-            existing.setParticipants(1);
-            reservation = existing;
-        } else {
-            reservation = new Reservation(user, slot);
-        }
-        reservationRepository.save(reservation);
+        // A waitlist offer is for one seat and carries no comment — a reused row must not keep the
+        // cancelled booking's group size or note.
+        Reservation reservation = seatBooking.book(user, slot, 1, null, false).reservation();
 
         waitlistRepository.delete(entry);
 

@@ -47,6 +47,7 @@ public class EventWaitlistService {
     private final ReservationRepository reservationRepository;
     private final ReservedSeatRepository reservedSeatRepository;
     private final Occupancy occupancy;
+    private final SeatBooking seatBooking;
     private final UserRepository userRepository;
     private final WaitlistMailService waitlistMailService;
     private final ActivityLogService activityLogService;
@@ -68,6 +69,7 @@ public class EventWaitlistService {
         this.reservationRepository = reservationRepository;
         this.reservedSeatRepository = reservedSeatRepository;
         this.occupancy = new Occupancy(reservationRepository, guestReservationRepository);
+        this.seatBooking = new SeatBooking(reservationRepository);
         this.userRepository = userRepository;
         this.waitlistMailService = waitlistMailService;
         this.activityLogService = activityLogService;
@@ -241,20 +243,8 @@ public class EventWaitlistService {
             throw new IllegalStateException(msg.get("reservation.event.no.active.slots"));
         }
 
-        int slotsReserved = 0;
-        for (TimeSlot slot : activeSlots) {
-            Reservation existing = reservationRepository.findByUserIdAndTimeSlotId(userId, slot.getId());
-            Reservation reservation;
-            if (existing != null && existing.isCancelled()) {
-                existing.confirm();
-                existing.setParticipants(1);
-                reservation = existing;
-            } else {
-                reservation = new Reservation(user, slot);
-            }
-            reservationRepository.save(reservation);
-            slotsReserved++;
-        }
+        // One seat, no comment — see the slot twin.
+        int slotsReserved = seatBooking.bookEveryDay(user, activeSlots, 1, null, false);
 
         eventWaitlistRepository.delete(entry);
 

@@ -501,7 +501,7 @@ class EventWaitlistServiceTest {
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.countConfirmedByTimeSlotIds(anyList()))
             .thenReturn(List.of(new SlotParticipantCount(slot.getId(), 9L))); // 9/10 spots taken
-        when(reservationRepository.findByUserIdAndTimeSlotId(userId, slot.getId())).thenReturn(null);
+        when(reservationRepository.findByUserIdAndTimeSlotIdIn(userId, List.of(slot.getId()))).thenReturn(List.of());
         when(eventWaitlistRepository.findByEventIdAndStatusWithUser(eventId, WaitlistStatus.PENDING_CONFIRMATION))
             .thenReturn(List.of());
         when(msg.get("reservation.event.confirmed")).thenReturn("Event reservation confirmed");
@@ -625,7 +625,7 @@ class EventWaitlistServiceTest {
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.countConfirmedByTimeSlotIds(anyList()))
             .thenReturn(List.of(new SlotParticipantCount(slot.getId(), 9L)));
-        when(reservationRepository.findByUserIdAndTimeSlotId(userId, slot.getId())).thenReturn(cancelledReservation);
+        when(reservationRepository.findByUserIdAndTimeSlotIdIn(userId, List.of(slot.getId()))).thenReturn(List.of(cancelledReservation));
         when(eventWaitlistRepository.findByEventIdAndStatusWithUser(eventId, WaitlistStatus.PENDING_CONFIRMATION))
             .thenReturn(List.of());
         when(msg.get("reservation.event.confirmed")).thenReturn("Confirmed");
@@ -661,7 +661,7 @@ class EventWaitlistServiceTest {
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.countConfirmedByTimeSlotIds(anyList()))
             .thenReturn(List.of(new SlotParticipantCount(slot.getId(), 9L)));
-        when(reservationRepository.findByUserIdAndTimeSlotId(userId, slot.getId())).thenReturn(null);
+        when(reservationRepository.findByUserIdAndTimeSlotIdIn(userId, List.of(slot.getId()))).thenReturn(List.of());
         when(eventWaitlistRepository.findByEventIdAndStatusWithUser(eventId, WaitlistStatus.PENDING_CONFIRMATION))
             .thenReturn(List.of(otherEntry));
         when(msg.get("reservation.event.confirmed")).thenReturn("Confirmed");
