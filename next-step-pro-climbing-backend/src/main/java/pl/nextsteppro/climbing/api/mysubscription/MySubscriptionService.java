@@ -12,7 +12,7 @@ import pl.nextsteppro.climbing.domain.settlement.SubscriptionRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -30,7 +30,6 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 class MySubscriptionService {
 
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
     /** How far back the card lists paid months; anything still owed is listed however old. */
     static final int HISTORY_MONTHS = 12;
 

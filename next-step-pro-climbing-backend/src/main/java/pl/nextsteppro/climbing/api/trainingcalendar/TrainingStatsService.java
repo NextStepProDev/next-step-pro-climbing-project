@@ -14,7 +14,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -38,9 +38,6 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class TrainingStatsService {
 
-    // Slot times are stored as local Poland time while the container runs UTC —
-    // "now" comparisons MUST use this zone (see CLAUDE.md gotcha).
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
     private static final int HEATMAP_DAYS = 365;
     private static final int AVG_WINDOW_MONTHS = 6;

@@ -14,7 +14,7 @@ import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.util.List;
 import java.util.NavigableMap;
 import java.util.UUID;
@@ -34,8 +34,6 @@ import java.util.UUID;
 @Transactional
 public class AthleteWeightService {
 
-    // Container runs UTC; "today" for a Polish athlete weighing in at 7am must be Warsaw's
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
     /**
      * How far back a reading may be backfilled. Deliberately a FIXED policy, not the range the

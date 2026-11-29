@@ -18,7 +18,7 @@ import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,8 +59,6 @@ import java.util.function.Function;
 @Transactional
 public class AscentService {
 
-    // Container runs UTC; "today" for a Polish climber has to be Warsaw's
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
     /** The one non-year value the year filter accepts. A closed set, like {@code WeightRange}. */
     static final String ALL_YEARS = "all";

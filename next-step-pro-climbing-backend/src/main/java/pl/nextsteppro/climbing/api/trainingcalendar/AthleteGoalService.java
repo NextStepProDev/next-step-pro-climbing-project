@@ -18,7 +18,7 @@ import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -39,8 +39,6 @@ import java.util.UUID;
 @Transactional
 public class AthleteGoalService {
 
-    // Same explicit zone as the rest of the training calendar (container runs UTC)
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
     private final AthleteGoalRepository goalRepository;
     private final AthleteWeightRepository weightRepository;

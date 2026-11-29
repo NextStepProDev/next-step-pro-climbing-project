@@ -25,7 +25,7 @@ import pl.nextsteppro.climbing.infrastructure.mail.WaitlistMailService;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
@@ -36,7 +36,6 @@ public class WaitlistService {
 
     private static final Logger log = LoggerFactory.getLogger(WaitlistService.class);
     private static final long CONFIRMATION_WINDOW_HOURS = 24;
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
     private final WaitlistRepository waitlistRepository;
     private final TimeSlotRepository timeSlotRepository;

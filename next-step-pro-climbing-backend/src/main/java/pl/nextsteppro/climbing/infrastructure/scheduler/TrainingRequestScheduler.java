@@ -11,14 +11,12 @@ import pl.nextsteppro.climbing.domain.trainingrequest.TrainingRequestRepository;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 
 @Component
 public class TrainingRequestScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(TrainingRequestScheduler.class);
-    // Daty propozycji to czas lokalny PL (kontener prod = UTC) — patrz BookingTimeValidator.
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
     private final TrainingRequestRepository trainingRequestRepository;
 

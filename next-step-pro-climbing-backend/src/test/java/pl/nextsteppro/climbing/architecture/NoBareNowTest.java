@@ -22,9 +22,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class NoBareNowTest {
 
-    /** LocalDate/LocalTime/LocalDateTime.now() with an empty argument list. */
-    private static final Pattern BARE_NOW =
-        Pattern.compile("\\b(LocalDate|LocalTime|LocalDateTime)\\.now\\(\\s*\\)");
+    /**
+     * A zone-dependent {@code now()} with an empty argument list, or one handed the JVM's zone
+     * ({@code systemDefault()} is the same bug spelled out). {@code YearMonth} and {@code Year} are
+     * here because "this month" flips a day early on the 1st at 00:30 Warsaw just the same.
+     */
+    private static final Pattern BARE_NOW = Pattern.compile(
+        "\\b(LocalDate|LocalTime|LocalDateTime|YearMonth|Year|ZonedDateTime|OffsetDateTime)\\.now\\(\\s*\\)"
+            + "|ZoneId\\.systemDefault\\(\\)");
+
+    /** The zone spelled out anywhere but in {@code AppTime}, where it is defined once. */
+    private static final Pattern ZONE_COPY = Pattern.compile("ZoneId\\.of\\(\\s*\"Europe/Warsaw\"\\s*\\)");
 
     /**
      * Deliberate exceptions. Keep this list tiny and justified — an entry here is a decision,
@@ -60,5 +68,29 @@ class NoBareNowTest {
             "has this already happened" questions.
 
             %s""".formatted(offenders.size(), String.join("\n", offenders)));
+    }
+
+    @Test
+    void shouldDefineTheWarsawZoneOnlyInAppTime() {
+        List<String> copies = new ArrayList<>();
+        for (Path file : SourceFiles.mainJavaFiles()) {
+            if (file.getFileName().toString().equals("AppTime.java")) continue;
+            Matcher matcher = ZONE_COPY.matcher(SourceFiles.readWithoutComments(file));
+            if (matcher.find()) copies.add(file.toString());
+        }
+        assertTrue(copies.isEmpty(),
+            "Use AppTime.WARSAW instead of another private copy of the zone:\n" + String.join("\n", copies));
+    }
+
+    @Test
+    void shouldRecogniseTheShapesItForbids() {
+        // A gate whose pattern quietly matches nothing is green and guards nothing.
+        for (String bare : List.of("LocalDate.now()", "YearMonth.now()", "Year.now( )", "ZonedDateTime.now()",
+                "LocalDate.now(ZoneId.systemDefault())")) {
+            assertTrue(BARE_NOW.matcher(bare).find(), bare);
+        }
+        assertTrue(!BARE_NOW.matcher("LocalDate.now(WARSAW)").find());
+        assertTrue(!BARE_NOW.matcher("Instant.now()").find(), "an instant carries no zone");
+        assertTrue(ZONE_COPY.matcher("private static final ZoneId WARSAW = ZoneId.of(\"Europe/Warsaw\");").find());
     }
 }

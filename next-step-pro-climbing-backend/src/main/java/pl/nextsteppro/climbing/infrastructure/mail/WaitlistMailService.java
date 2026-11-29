@@ -10,7 +10,7 @@ import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 
 import java.time.Instant;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.time.format.DateTimeFormatter;
 
 import static pl.nextsteppro.climbing.infrastructure.mail.MailHtml.esc;
@@ -19,7 +19,6 @@ import static pl.nextsteppro.climbing.infrastructure.mail.MailHtml.esc;
 public class WaitlistMailService {
 
     private static final DateTimeFormatter DEADLINE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
     private static final String ADMIN_LANG = "pl";
 
     private final MailDispatcher mailDispatcher;

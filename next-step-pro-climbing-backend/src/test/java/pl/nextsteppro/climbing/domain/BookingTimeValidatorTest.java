@@ -60,4 +60,16 @@ class BookingTimeValidatorTest {
     void shouldTreatTomorrowAsNotPassed() {
         assertFalse(BookingTimeValidator.dayHasPassed(TODAY.plusDays(1), TODAY));
     }
+
+    /*
+     * The calendar (what it shows) and the booking endpoint (what it accepts) both ask this one
+     * method. The calendar kept its own copy of the 12 h and disagreed at the very boundary:
+     * a term starting exactly 12 h from now showed as open and was then refused.
+     */
+    @Test
+    void shouldCloseBookingTwelveHoursBeforeTheStartAndNotAMomentLater() {
+        assertTrue(BookingTimeValidator.isWithinBookingWindow(NOW.plusHours(12).plusMinutes(1), NOW));
+        assertFalse(BookingTimeValidator.isWithinBookingWindow(NOW.plusHours(12), NOW), "the boundary itself is closed");
+        assertFalse(BookingTimeValidator.isWithinBookingWindow(NOW.plusHours(11), NOW));
+    }
 }

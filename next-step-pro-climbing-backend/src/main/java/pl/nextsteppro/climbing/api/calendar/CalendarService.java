@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.nextsteppro.climbing.api.reservation.Occupancy;
 import pl.nextsteppro.climbing.api.reservation.WaitlistHold;
+import pl.nextsteppro.climbing.domain.BookingTimeValidator;
 import pl.nextsteppro.climbing.domain.course.Course;
 import pl.nextsteppro.climbing.domain.event.Event;
 import pl.nextsteppro.climbing.domain.event.EventRepository;
@@ -33,6 +34,8 @@ import java.time.LocalTime;
 import java.time.YearMonth;
 import java.util.*;
 import java.util.stream.Collectors;
+
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 
 @Service
 @Transactional(readOnly = true)
@@ -258,7 +261,7 @@ public class CalendarService {
         );
         // The 12 h window does NOT apply to invitees — they can confirm their seat until the last moment.
         boolean enrollmentOpen = !event.getEventType().blocksEnrollment()
-            && (isReservedForUser || eventStart.isAfter(LocalDateTime.now(WARSAW).plusHours(BOOKING_CUTOFF_HOURS)));
+            && (isReservedForUser || BookingTimeValidator.isWithinBookingWindow(eventStart, LocalDateTime.now(WARSAW)));
 
         Course course = event.getCourse();
         String title = course != null ? course.getTitle() : event.getTitle();
@@ -388,7 +391,7 @@ public class CalendarService {
                     status = SlotStatus.PAST;
                 } else if (participants >= event.getMaxParticipants()) {
                     status = SlotStatus.FULL;
-                } else if (eventStart.isBefore(now.plusHours(BOOKING_CUTOFF_HOURS))) {
+                } else if (!BookingTimeValidator.isWithinBookingWindow(eventStart, now)) {
                     status = SlotStatus.BOOKING_CLOSED;
                 } else {
                     status = SlotStatus.AVAILABLE;
@@ -450,10 +453,10 @@ public class CalendarService {
         boolean hasUserReservation = false;
         boolean hasReservedSeats = false;
 
-        LocalDateTime cutoff = LocalDateTime.now(WARSAW).plusHours(BOOKING_CUTOFF_HOURS);
+        LocalDateTime now = LocalDateTime.now(WARSAW);
         for (TimeSlot slot : bookableSlots) {
             LocalDateTime slotDateTime = LocalDateTime.of(slot.getDate(), slot.getStartTime());
-            if (!slot.isBlocked() && slotDateTime.isAfter(cutoff)) {
+            if (!slot.isBlocked() && BookingTimeValidator.isWithinBookingWindow(slotDateTime, now)) {
                 int confirmed = countMap.getOrDefault(slot.getId(), 0);
                 // Seats held for invitees count as taken; the viewer's own invitation does not.
                 int reservedForOthers = inviteMap.getOrDefault(slot.getId(), 0)
@@ -511,10 +514,6 @@ public class CalendarService {
         return WaitlistHold.held(otherOffers, slot.getMaxParticipants() - confirmed - reservedForOthers);
     }
 
-    private static final int BOOKING_CUTOFF_HOURS = 12;
-    // Polish local time (prod container = UTC). See BookingTimeValidator — same correction for calendar views.
-    private static final java.time.ZoneId WARSAW = java.time.ZoneId.of("Europe/Warsaw");
-
     private SlotStatus determineSlotStatus(TimeSlot slot, int confirmedCount, int reservedSeats, boolean isReservedForUser) {
         LocalDateTime slotDateTime = LocalDateTime.of(slot.getDate(), slot.getStartTime());
         LocalDateTime now = LocalDateTime.now(WARSAW);
@@ -545,7 +544,7 @@ public class CalendarService {
             return SlotStatus.FULL;
         }
         // The 12 h window does NOT apply to invitees — their held seat can be taken until the last moment.
-        if (!isReservedForUser && slotDateTime.isBefore(now.plusHours(BOOKING_CUTOFF_HOURS))) {
+        if (!isReservedForUser && !BookingTimeValidator.isWithinBookingWindow(slotDateTime, now)) {
             return SlotStatus.BOOKING_CLOSED;
         }
         return SlotStatus.AVAILABLE;
@@ -559,7 +558,7 @@ public class CalendarService {
         );
         // The 12 h window does NOT apply to invitees — they can confirm their seat until the last moment.
         boolean enrollmentOpen = !event.getEventType().blocksEnrollment()
-            && (isReservedForUser || eventStart.isAfter(LocalDateTime.now(WARSAW).plusHours(BOOKING_CUTOFF_HOURS)));
+            && (isReservedForUser || BookingTimeValidator.isWithinBookingWindow(eventStart, LocalDateTime.now(WARSAW)));
         Course course = event.getCourse();
         String title = course != null ? course.getTitle() : event.getTitle();
         UUID courseId = course != null ? course.getId() : null;
