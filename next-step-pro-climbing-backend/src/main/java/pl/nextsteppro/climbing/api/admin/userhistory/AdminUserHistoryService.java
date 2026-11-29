@@ -28,7 +28,7 @@ import pl.nextsteppro.climbing.infrastructure.storage.FileUrls;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -51,7 +51,6 @@ import java.util.UUID;
 @Service
 public class AdminUserHistoryService {
 
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
     static final int DEFAULT_PAST_SIZE = 25;
     static final int MAX_PAST_SIZE = 100;
 

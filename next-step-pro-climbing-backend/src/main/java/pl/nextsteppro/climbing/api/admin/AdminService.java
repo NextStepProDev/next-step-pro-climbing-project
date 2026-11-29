@@ -6,6 +6,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.nextsteppro.climbing.config.EvictCalendarCaches;
 import pl.nextsteppro.climbing.domain.BookingTimeValidator;
+
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import pl.nextsteppro.climbing.domain.course.Course;
 import pl.nextsteppro.climbing.domain.course.CourseRepository;
 import pl.nextsteppro.climbing.domain.event.Event;
@@ -72,9 +74,6 @@ import java.util.stream.Collectors;
 @Transactional
 public class AdminService {
 
-    // Schedules are stored as local Poland time while the container runs UTC — see CLAUDE.md.
-    // Notification decisions must not flip around midnight, so they read "now" through this zone.
-    private static final java.time.ZoneId WARSAW = java.time.ZoneId.of("Europe/Warsaw");
 
     private final TimeSlotRepository timeSlotRepository;
     private final EventRepository eventRepository;

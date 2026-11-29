@@ -23,7 +23,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -69,7 +69,6 @@ import java.util.UUID;
 // without the admin package naming a single money type — the isolation gate stays the rule.
 class AdminSettlementStatsService implements UnassignedSessionCounter {
 
-    static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
     /** Twelve buckets, always — a chart that changes height with its data is hard to read across years. */
     static final int REVENUE_MONTHS = 12;

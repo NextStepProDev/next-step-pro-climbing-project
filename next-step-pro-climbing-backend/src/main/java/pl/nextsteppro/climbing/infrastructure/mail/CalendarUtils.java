@@ -1,6 +1,7 @@
 package pl.nextsteppro.climbing.infrastructure.mail;
 
 import org.jspecify.annotations.Nullable;
+import pl.nextsteppro.climbing.domain.AppTime;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -15,7 +16,7 @@ final class CalendarUtils {
 
     private static final DateTimeFormatter DATE_BASIC = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final DateTimeFormatter TIME_BASIC = DateTimeFormatter.ofPattern("HHmmss");
-    private static final String TIMEZONE = "Europe/Warsaw";
+    private static final String TIMEZONE = AppTime.WARSAW.getId();
     private static final DateTimeFormatter DTSTAMP =
         DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
 

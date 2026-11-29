@@ -23,7 +23,7 @@ import pl.nextsteppro.climbing.infrastructure.mail.RescheduleMailService;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,7 +37,6 @@ import java.util.UUID;
 @Transactional
 public class RescheduleService {
 
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
     private final RescheduleRequestRepository requestRepository;
     private final ReservationRepository reservationRepository;

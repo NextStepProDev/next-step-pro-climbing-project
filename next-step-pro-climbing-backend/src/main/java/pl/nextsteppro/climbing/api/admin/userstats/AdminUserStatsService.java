@@ -13,7 +13,7 @@ import pl.nextsteppro.climbing.domain.user.UserRole;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -49,7 +49,6 @@ import java.util.UUID;
 @Service
 public class AdminUserStatsService {
 
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
     /** How far back a booking still counts as "active". Also shipped to the client as a label. */
     static final int ACTIVE_WINDOW_DAYS = 90;

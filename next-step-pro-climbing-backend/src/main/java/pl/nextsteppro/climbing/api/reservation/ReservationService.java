@@ -30,15 +30,13 @@ import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.util.*;
 
 @Service
 @Transactional
 public class ReservationService {
 
-    // Polish local time (prod container = UTC) — consistent with BookingTimeValidator/CalendarService.
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
     private final ReservationRepository reservationRepository;
     private final Occupancy occupancy;

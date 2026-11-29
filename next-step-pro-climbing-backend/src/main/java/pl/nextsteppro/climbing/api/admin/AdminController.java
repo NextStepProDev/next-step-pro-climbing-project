@@ -19,7 +19,7 @@ import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
 import pl.nextsteppro.climbing.config.CurrentUserId;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.util.List;
 import java.util.UUID;
 
@@ -28,7 +28,6 @@ import java.util.UUID;
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminController {
 
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
     private final AdminService adminService;
     private final ActivityLogService activityLogService;

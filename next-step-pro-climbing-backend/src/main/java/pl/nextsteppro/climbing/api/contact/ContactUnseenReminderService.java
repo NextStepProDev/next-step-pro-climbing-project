@@ -10,7 +10,7 @@ import pl.nextsteppro.climbing.infrastructure.mail.ContactMailService;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.util.Objects;
 
 /**
@@ -45,7 +45,6 @@ public class ContactUnseenReminderService {
     public static final Duration MAX_AGE = Duration.ofDays(7);
     public static final LocalTime SEND_FROM = LocalTime.of(9, 0);
     public static final LocalTime SEND_UNTIL = LocalTime.of(20, 0);
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
     private final ContactConversationRepository conversationRepository;
     private final ContactMailService mailService;

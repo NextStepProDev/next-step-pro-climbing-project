@@ -39,7 +39,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -65,9 +65,6 @@ public class TrainingCalendarService {
     /** Range endpoint guard: a month view needs ~42 days; anything beyond 62 is a client bug. */
     static final int MAX_RANGE_DAYS = 62;
 
-    // Slot times are stored as local Poland time while the container runs UTC —
-    // "now" comparisons MUST use this zone (see CLAUDE.md gotcha).
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
     // Deletion log only survives until read; prune anything older on the next write
     private static final Duration DELETION_LOG_RETENTION = Duration.ofDays(60);

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import pl.nextsteppro.climbing.domain.AppTime;
 import pl.nextsteppro.climbing.domain.reservation.Reservation;
 import pl.nextsteppro.climbing.domain.timeslot.TimeSlot;
 import pl.nextsteppro.climbing.domain.user.User;
@@ -57,7 +58,7 @@ class AdminSubscriptionIntegrationTest extends BaseIntegrationTest {
     }
 
     private LocalDate monthsAgo(int months) {
-        return LocalDate.now(AdminSubscriptionService.WARSAW).withDayOfMonth(1).minusMonths(months);
+        return LocalDate.now(AppTime.WARSAW).withDayOfMonth(1).minusMonths(months);
     }
 
     private TimeSlot bookedSlot(LocalDate on) {
@@ -68,7 +69,7 @@ class AdminSubscriptionIntegrationTest extends BaseIntegrationTest {
     }
 
     private int unpricedCount() {
-        return stats.buildOverview("all", LocalDate.now(AdminSubscriptionService.WARSAW))
+        return stats.buildOverview("all", LocalDate.now(AppTime.WARSAW))
             .unpriced().count();
     }
 
@@ -87,7 +88,7 @@ class AdminSubscriptionIntegrationTest extends BaseIntegrationTest {
         // turning up tomorrow night.
         assertEquals(3, feeCount(), "Two past months and the current one");
         assertEquals(0, new BigDecimal("1200.00").compareTo(
-            stats.buildOverview("all", LocalDate.now(AdminSubscriptionService.WARSAW))
+            stats.buildOverview("all", LocalDate.now(AppTime.WARSAW))
                 .outstanding().total()));
     }
 
@@ -197,7 +198,7 @@ class AdminSubscriptionIntegrationTest extends BaseIntegrationTest {
             new BigDecimal("400"), monthsAgo(0), null));
 
         var outstanding = stats.buildOverview("all",
-            LocalDate.now(AdminSubscriptionService.WARSAW)).outstanding();
+            LocalDate.now(AppTime.WARSAW)).outstanding();
 
         // The whole reason a fee is a settlement and not its own table: it queues, groups and
         // settles with everything else that person owes.
@@ -217,7 +218,7 @@ class AdminSubscriptionIntegrationTest extends BaseIntegrationTest {
         subscriptions.create(client.getId(), new SaveSubscriptionRequest(
             new BigDecimal("400"), monthsAgo(0), null));
 
-        LocalDate sessionDay = LocalDate.now(AdminSubscriptionService.WARSAW).minusDays(2);
+        LocalDate sessionDay = LocalDate.now(AppTime.WARSAW).minusDays(2);
         TimeSlot extra = timeSlotRepository.saveAndFlush(
             new TimeSlot(sessionDay, LocalTime.of(18, 0), LocalTime.of(20, 0), 4));
         reservationRepository.saveAndFlush(new Reservation(client, extra));
@@ -226,13 +227,13 @@ class AdminSubscriptionIntegrationTest extends BaseIntegrationTest {
 
         var result = settlements.addPayment(new AddPaymentRequest(
             "user", client.getId(), new BigDecimal("550"),
-            LocalDate.now(AdminSubscriptionService.WARSAW), null, null));
+            LocalDate.now(AppTime.WARSAW), null, null));
 
         assertEquals(0, BigDecimal.ZERO.compareTo(result.debt()),
             "The retainer and the session, from one payment");
         assertEquals(0, BigDecimal.ZERO.compareTo(result.credit()));
         assertEquals(0, stats.buildOverview("all",
-            LocalDate.now(AdminSubscriptionService.WARSAW)).outstanding().count(),
+            LocalDate.now(AppTime.WARSAW)).outstanding().count(),
             "Nothing of hers is left open, fee or session");
     }
 
@@ -306,14 +307,14 @@ class AdminSubscriptionIntegrationTest extends BaseIntegrationTest {
 
         reservationRepository.saveAndFlush(new Reservation(saveOtherUser(), slot));
 
-        var unpriced = stats.buildOverview("all", LocalDate.now(AdminSubscriptionService.WARSAW)).unpriced();
+        var unpriced = stats.buildOverview("all", LocalDate.now(AppTime.WARSAW)).unpriced();
         assertEquals(1, unpriced.count());
         assertEquals(1, unpriced.sessions().get(0).payerCount(), "The newcomer, not the subscriber");
         assertEquals("shared", settlements.getSection("slot", slot.getId()).coveredBy().staleReason());
 
         // A guest is never the subscriber either, so a guest added later is listed the same way
         guests.saveAndFlush(new pl.nextsteppro.climbing.domain.reservation.GuestReservation(slot, "Tomek", 1));
-        assertEquals(2, stats.buildOverview("all", LocalDate.now(AdminSubscriptionService.WARSAW))
+        assertEquals(2, stats.buildOverview("all", LocalDate.now(AppTime.WARSAW))
             .unpriced().sessions().get(0).payerCount());
     }
 
@@ -611,7 +612,7 @@ class AdminSubscriptionIntegrationTest extends BaseIntegrationTest {
         // Pinned rather than left to the two clocks: the fee's created_at comes from the database's
         // now(), the session's from the JVM, and the test container's clock is not the JVM's.
         jdbc.update("UPDATE settlements SET created_at = now() + interval '1 hour' WHERE period_month IS NOT NULL");
-        TimeSlot next = bookedSlot(LocalDate.now(AdminSubscriptionService.WARSAW).minusDays(1));
+        TimeSlot next = bookedSlot(LocalDate.now(AppTime.WARSAW).minusDays(1));
 
         // The fee is the newest charge on the 1st of every month, so the session field offered the
         // retainer price — 400 where the person pays 150 a session.

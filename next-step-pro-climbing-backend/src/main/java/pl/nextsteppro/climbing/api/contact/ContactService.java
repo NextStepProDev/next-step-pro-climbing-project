@@ -24,7 +24,7 @@ import pl.nextsteppro.climbing.infrastructure.mail.ContactMailService;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
+import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -43,7 +43,6 @@ import java.util.UUID;
 public class ContactService {
 
     private static final Logger log = LoggerFactory.getLogger(ContactService.class);
-    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
     private static final Set<String> LANGUAGES = Set.of("pl", "en", "es");
     /** A calendar question is about a day somebody could be looking at, not any date at all. */
     private static final int CALENDAR_DAYS_BACK = 31;
