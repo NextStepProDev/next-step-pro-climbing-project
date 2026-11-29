@@ -309,13 +309,7 @@ public class MailService {
                 movedFrom.date().format(MailHtml.DATE),
                 movedFrom.startTime().format(MailHtml.TIME),
                 movedFrom.endTime().format(MailHtml.TIME)));
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -330,10 +324,7 @@ public class MailService {
                         <p style="margin-top: 20px; color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.invitation.greeting", lang, esc(user.getFirstName())),
             intro,
@@ -362,13 +353,7 @@ public class MailService {
               <div style="margin-bottom: 16px; padding: 10px 14px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; color: #334155; font-size: 14px; font-weight: bold;">%s</div>
               """.formatted(msg.getForLang("email.admin.training.request.window.badge", ADMIN_LANG))
             : "";
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         %s
@@ -386,10 +371,7 @@ public class MailService {
                             <a href="%s" style="display: inline-block; padding: 12px 28px; background: #334155; color: white; text-decoration: none; border-radius: 8px; font-size: 15px; font-weight: bold;">%s</a>
                         </div>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.admin.training.request.title", ADMIN_LANG),
             windowBadge,
@@ -415,13 +397,7 @@ public class MailService {
               <p style="margin: 0; color: #333;">%s</p>
               """.formatted(msg.getForLang("email.training.request.rejected.note", lang), esc(note))
             : "";
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -433,10 +409,7 @@ public class MailService {
                         <p style="margin-top: 20px; color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.training.request.rejected.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.training.request.rejected.body", lang),
@@ -519,13 +492,7 @@ public class MailService {
         String unsubscribeSection = unsubscribeText != null
             ? "<div style=\"margin-top: 24px; padding-top: 16px; border-top: 1px solid #e0e0e0; font-size: 12px; color: #888;\">%s</div>".formatted(unsubscribeText)
             : "";
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <div style="color: #333; line-height: 1.8;">%s</div>
@@ -534,10 +501,7 @@ public class MailService {
                     <div style="background: #1a1816; padding: 15px; text-align: center; font-size: 12px; color: #888;">
                         Next Step Pro Climbing
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(siteUrl, esc(subject), htmlBody, unsubscribeSection);
+            """).formatted(siteUrl, esc(subject), htmlBody, unsubscribeSection);
     }
 
 
@@ -561,13 +525,7 @@ public class MailService {
             ? "<p style=\"margin: 0 0 6px 0;\"><strong>%s</strong> %s</p>".formatted(
                 msg.getForLang("email.slot.title.label", lang), esc(displayTitle))
             : "";
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -581,10 +539,7 @@ public class MailService {
                         <p style="margin-top: 20px; color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.slot.modified.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.slot.modified.body", lang),
@@ -599,13 +554,7 @@ public class MailService {
     }
 
     private String buildEventModificationBody(String lang, User user, Event event, java.util.List<FieldChange> changes) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -617,10 +566,7 @@ public class MailService {
                         <p style="margin-top: 20px; color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.event.modified.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.event.modified.body", lang),
@@ -644,13 +590,7 @@ public class MailService {
                 msg.getForLang("email.slot.title.label", lang), esc(displayTitle))
             : "";
         String calendarSection = MailHtml.calendarSection(msg, lang, googleCalendarUrl);
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -664,10 +604,7 @@ public class MailService {
                         <p style="margin-top: 20px; color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.reservation.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.reservation.body", lang),
@@ -694,13 +631,7 @@ public class MailService {
         String titleLine = displayTitle != null
             ? "<p><strong>%s</strong> %s</p>".formatted(msg.getForLang("email.slot.title.label", ADMIN_LANG), esc(displayTitle))
             : "";
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <div style="background: #f5f5f5; padding: 20px; border-radius: 8px;">
@@ -714,10 +645,7 @@ public class MailService {
                             %s
                         </div>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.admin.new.reservation", ADMIN_LANG),
             msg.getForLang("email.admin.client", ADMIN_LANG), esc(user.getFullName()),
@@ -736,13 +664,7 @@ public class MailService {
             ? "<p style=\"margin: 0 0 8px 0;\"><strong>%s</strong> %s</p>".formatted(
                 msg.getForLang("email.admin.cancel.slot.label", lang), esc(slot.getDisplayTitle()))
             : "";
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -754,10 +676,7 @@ public class MailService {
                         <p style="margin-top: 20px; color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.cancellation.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.cancellation.body", lang),
@@ -773,13 +692,7 @@ public class MailService {
         String participantsLine = "<p><strong>%s</strong> %d</p>".formatted(
             msg.getForLang("email.reservation.participants", lang), participants);
         String calendarSection = MailHtml.calendarSection(msg, lang, googleCalendarUrl);
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -792,10 +705,7 @@ public class MailService {
                         <p style="margin-top: 20px; color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.event.reservation.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.event.reservation.body", lang),
@@ -813,13 +723,7 @@ public class MailService {
         String commentLine = (comment != null && !comment.isBlank())
             ? "<p><strong>%s</strong> %s</p>".formatted(msg.getForLang("email.admin.comment", ADMIN_LANG), comment)
             : "";
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <div style="background: #f5f5f5; padding: 20px; border-radius: 8px;">
@@ -832,10 +736,7 @@ public class MailService {
                             %s
                         </div>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.admin.event.title", ADMIN_LANG),
             msg.getForLang("email.admin.client", ADMIN_LANG), esc(user.getFullName()),
@@ -853,13 +754,7 @@ public class MailService {
             ? "<p style=\"margin: 0 0 8px 0;\"><strong>%s</strong> %s</p>".formatted(
                 msg.getForLang("email.admin.cancel.slot.label", lang), esc(slot.getDisplayTitle()))
             : "";
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -871,10 +766,7 @@ public class MailService {
                         <p style="margin-top: 20px; color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.admin.cancel.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.admin.cancel.body", lang),
@@ -887,13 +779,7 @@ public class MailService {
     }
 
     private String buildAdminEventCancellationBody(String lang, User user, Event event) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -904,10 +790,7 @@ public class MailService {
                         <p style="margin-top: 20px; color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.admin.event.cancel.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.admin.event.cancel.body", lang),
@@ -919,13 +802,7 @@ public class MailService {
     }
 
     private String buildAdminEventParticipantRemovedBody(String lang, User user, Event event) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -936,10 +813,7 @@ public class MailService {
                         <p style="margin-top: 20px; color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.admin.event.participant.removed.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.admin.event.participant.removed.body", lang, esc(event.getTitle())),
@@ -951,23 +825,14 @@ public class MailService {
     }
 
     private String buildAdminParticipantReductionBody(String lang, User user, String displayLabel, int oldParticipants, int newParticipants) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
                         <p style="margin-top: 20px; color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.admin.participants.reduced.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.admin.participants.reduced.body", lang, esc(displayLabel), String.valueOf(oldParticipants), String.valueOf(newParticipants)),
@@ -977,23 +842,14 @@ public class MailService {
     }
 
     private String buildReservationUpdateBody(String lang, User user, String displayLabel, int oldParticipants, int newParticipants) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
                         <p style="margin-top: 20px; color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.reservation.updated.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.reservation.updated.body", lang, esc(displayLabel), String.valueOf(oldParticipants), String.valueOf(newParticipants)),
@@ -1007,13 +863,7 @@ public class MailService {
             ? "<p><strong>%s</strong> %s</p>".formatted(
                 msg.getForLang("email.admin.cancel.slot.label", ADMIN_LANG), esc(slot.getDisplayTitle()))
             : "";
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #e11d48; margin-top: 0;">%s</h2>
                         <div style="background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 20px; border-radius: 8px;">
@@ -1025,10 +875,7 @@ public class MailService {
                             <p><strong>%s</strong> %s - %s</p>
                         </div>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.user.cancel.admin.title", ADMIN_LANG),
             msg.getForLang("email.admin.client", ADMIN_LANG), esc(user.getFullName()),
@@ -1041,13 +888,7 @@ public class MailService {
     }
 
     private String buildUserEventCancellationAdminBody(User user, Event event) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #e11d48; margin-top: 0;">%s</h2>
                         <div style="background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 20px; border-radius: 8px;">
@@ -1058,10 +899,7 @@ public class MailService {
                             <p><strong>%s</strong> %s - %s</p>
                         </div>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.user.event.cancel.admin.title", ADMIN_LANG),
             msg.getForLang("email.admin.client", ADMIN_LANG), esc(user.getFullName()),
@@ -1073,13 +911,7 @@ public class MailService {
     }
 
     private String buildEventCancellationBody(String lang, User user, Event event) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -1090,10 +922,7 @@ public class MailService {
                         <p style="margin-top: 20px; color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.event.cancellation.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.event.cancellation.body", lang),
