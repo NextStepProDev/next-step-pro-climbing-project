@@ -1,11 +1,10 @@
 package pl.nextsteppro.climbing.api.reservation;
 
 import org.jspecify.annotations.Nullable;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.config.EvictCalendarCaches;
 import pl.nextsteppro.climbing.domain.BookingTimeValidator;
 import pl.nextsteppro.climbing.domain.event.Event;
 import pl.nextsteppro.climbing.domain.event.EventRepository;
@@ -89,11 +88,7 @@ public class ReservationService {
         this.reservedSeatRepository = reservedSeatRepository;
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public ReservationResultDto createReservation(UUID slotId, UUID userId, @Nullable String comment, int participants) {
         if (participants < 1) {
             throw new IllegalArgumentException(msg.get("reservation.min.participants"));
@@ -201,11 +196,7 @@ public class ReservationService {
         );
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void cancelReservation(UUID reservationId, UUID userId) {
         Reservation reservation = reservationRepository.findById(reservationId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("reservation.not.found")));
@@ -418,11 +409,7 @@ public class ReservationService {
         return new MyReservationsDto(standaloneSlots, eventDtos);
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public EventReservationResultDto createEventReservation(UUID eventId, UUID userId, @Nullable String comment, int participants) {
         if (participants < 1) {
             throw new IllegalArgumentException(msg.get("reservation.min.participants"));
@@ -520,11 +507,7 @@ public class ReservationService {
         return new EventReservationResultDto(eventId, true, msg.get("reservation.event.confirmed"), slotsReserved);
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void cancelEventReservation(UUID eventId, UUID userId) {
         List<TimeSlot> slots = timeSlotRepository.findByEventId(eventId);
         if (slots.isEmpty()) {
@@ -568,11 +551,7 @@ public class ReservationService {
         }
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public ReservationResultDto updateSlotParticipants(UUID reservationId, UUID userId, int participants) {
         if (participants < 1) {
             throw new IllegalArgumentException(msg.get("reservation.min.participants"));
@@ -626,11 +605,7 @@ public class ReservationService {
         return new ReservationResultDto(reservation.getId(), true, msg.get("reservation.updated"));
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public EventReservationResultDto updateEventParticipants(UUID eventId, UUID userId, int participants) {
         if (participants < 1) {
             throw new IllegalArgumentException(msg.get("reservation.min.participants"));

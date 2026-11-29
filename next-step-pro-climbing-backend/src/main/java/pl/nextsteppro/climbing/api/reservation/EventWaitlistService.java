@@ -2,11 +2,10 @@ package pl.nextsteppro.climbing.api.reservation;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
+import pl.nextsteppro.climbing.config.EvictCalendarCaches;
 import pl.nextsteppro.climbing.domain.event.Event;
 import pl.nextsteppro.climbing.domain.event.EventRepository;
 import pl.nextsteppro.climbing.domain.reservation.GuestReservationRepository;
@@ -133,11 +132,7 @@ public class EventWaitlistService {
     }
 
     // Declining an open offer gives the seat it held back — the cached anonymous calendar must see it.
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public void leaveEventWaitlist(UUID eventId, UUID userId) {
         EventWaitlist entry = eventWaitlistRepository.findByUserIdAndEventId(userId, eventId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("waitlist.not.found")));
@@ -178,11 +173,7 @@ public class EventWaitlistService {
         }
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = "calendarMonth", allEntries = true),
-        @CacheEvict(value = "calendarWeek", allEntries = true),
-        @CacheEvict(value = "calendarDay", allEntries = true)
-    })
+    @EvictCalendarCaches
     public EventReservationResultDto confirmEventOffer(UUID waitlistId, UUID userId) {
         EventWaitlist entry = eventWaitlistRepository.findById(waitlistId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("waitlist.not.found")));

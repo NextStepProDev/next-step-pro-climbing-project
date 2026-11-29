@@ -5,11 +5,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import pl.nextsteppro.climbing.api.admin.course.AdminCourseDtos.*;
+import pl.nextsteppro.climbing.config.EvictCalendarCaches;
 import pl.nextsteppro.climbing.domain.course.*;
 import pl.nextsteppro.climbing.domain.event.Event;
 import pl.nextsteppro.climbing.domain.event.EventRepository;
@@ -142,12 +142,9 @@ public class AdminCourseService {
         courseRepository.saveAll(toSave);
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = {"courseList", "courseDetail"}, allEntries = true),
-        // calendarDay too: getDayView embeds the course title via toEventSummary just like the
-        // month and week views, so leaving it out left the old title showing in the day view.
-        @CacheEvict(value = {"calendarMonth", "calendarWeek", "calendarDay"}, allEntries = true)
-    })
+    @CacheEvict(value = {"courseList", "courseDetail"}, allEntries = true)
+    // The calendar too: every view embeds the course title via toEventSummary.
+    @EvictCalendarCaches
     public CourseAdminDto updateCourseMeta(UUID id, UpdateCourseMetaRequest request) {
         Course course = findCourse(id);
 
@@ -162,12 +159,10 @@ public class AdminCourseService {
         return toAdminDto(course);
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = {"courseList", "courseDetail"}, allEntries = true),
-        // EventSummaryDto.coursePublished is derived from the course and baked into the calendar
-        // caches, so unpublishing left the calendar linking event tiles to a now-404 course page.
-        @CacheEvict(value = {"calendarMonth", "calendarWeek", "calendarDay"}, allEntries = true)
-    })
+    @CacheEvict(value = {"courseList", "courseDetail"}, allEntries = true)
+    // EventSummaryDto.coursePublished is derived from the course and baked into the calendar
+    // caches, so unpublishing left the calendar linking event tiles to a now-404 course page.
+    @EvictCalendarCaches
     public CourseAdminDto setPublished(UUID id, boolean publish) {
         Course course = findCourse(id);
 
@@ -190,12 +185,10 @@ public class AdminCourseService {
         return toAdminDto(course);
     }
 
-    @Caching(evict = {
-        @CacheEvict(value = {"courseList", "courseDetail"}, allEntries = true),
-        // Deleting unlinks every event from the course, changing title/courseId/coursePublished
-        // in the cached calendar DTOs — without this the deleted course's title lingered on them.
-        @CacheEvict(value = {"calendarMonth", "calendarWeek", "calendarDay"}, allEntries = true)
-    })
+    @CacheEvict(value = {"courseList", "courseDetail"}, allEntries = true)
+    // Deleting unlinks every event from the course, changing title/courseId/coursePublished
+    // in the cached calendar DTOs — without this the deleted course's title lingered on them.
+    @EvictCalendarCaches
     public void deleteCourse(UUID id) {
         Course course = findCourse(id);
 
