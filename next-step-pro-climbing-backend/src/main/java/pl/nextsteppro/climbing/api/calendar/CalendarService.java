@@ -300,8 +300,7 @@ public class CalendarService {
         TimeSlot slot = timeSlotRepository.findById(slotId)
             .orElseThrow(() -> new LocalizedMessage.Rejected("error.not.found.slot"));
 
-        int confirmedCount = reservationRepository.countConfirmedByTimeSlotId(slotId)
-            + guestReservationRepository.sumParticipantsByTimeSlotId(slotId);
+        int confirmedCount = occupancy.ofSlot(slotId);
         int reservedSeats = reservedSeatRepository.countPendingBySlotId(slotId);
 
         boolean isUserRegistered = false;

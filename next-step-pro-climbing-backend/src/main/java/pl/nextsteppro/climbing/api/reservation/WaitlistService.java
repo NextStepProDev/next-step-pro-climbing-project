@@ -41,7 +41,7 @@ public class WaitlistService {
     private final WaitlistRepository waitlistRepository;
     private final TimeSlotRepository timeSlotRepository;
     private final ReservationRepository reservationRepository;
-    private final GuestReservationRepository guestReservationRepository;
+    private final Occupancy occupancy;
     private final ReservedSeatRepository reservedSeatRepository;
     private final UserRepository userRepository;
     private final WaitlistMailService waitlistMailService;
@@ -60,7 +60,7 @@ public class WaitlistService {
         this.waitlistRepository = waitlistRepository;
         this.timeSlotRepository = timeSlotRepository;
         this.reservationRepository = reservationRepository;
-        this.guestReservationRepository = guestReservationRepository;
+        this.occupancy = new Occupancy(reservationRepository, guestReservationRepository);
         this.reservedSeatRepository = reservedSeatRepository;
         this.userRepository = userRepository;
         this.waitlistMailService = waitlistMailService;
@@ -119,8 +119,7 @@ public class WaitlistService {
         // a slot full only due to a pending invitation would look like it has a free seat and
         // the queue join would be rejected (one's own invitation does not block, so we subtract
         // only other people's).
-        int confirmedCount = reservationRepository.countConfirmedByTimeSlotId(slotId)
-            + guestReservationRepository.sumParticipantsByTimeSlotId(slotId);
+        int confirmedCount = occupancy.ofSlot(slotId);
         int pendingCount = waitlistRepository.countPendingConfirmationBySlotId(slotId);
         int reservedForOthers = reservedSeatRepository.countPendingBySlotIdExcludingUser(slotId, userId);
         int effectiveSpotsLeft = slot.getMaxParticipants() - confirmedCount - pendingCount - reservedForOthers;
@@ -182,8 +181,7 @@ public class WaitlistService {
         if (wasPending) {
             TimeSlot slot = timeSlotRepository.findById(slotId).orElse(null);
             if (slot != null) {
-                int confirmed = reservationRepository.countConfirmedByTimeSlotId(slotId)
-                    + guestReservationRepository.sumParticipantsByTimeSlotId(slotId);
+                int confirmed = occupancy.ofSlot(slotId);
                 int pending = waitlistRepository.countPendingConfirmationBySlotId(slotId);
                 int reserved = reservedSeatRepository.countPendingBySlotId(slotId);
                 if (confirmed + pending + reserved < slot.getMaxParticipants()) {
@@ -243,8 +241,7 @@ public class WaitlistService {
             return new ReservationResultDto(booked.getId(), true, msg.get("reservation.confirmed"));
         }
 
-        int confirmedCount = reservationRepository.countConfirmedByTimeSlotId(slotId)
-            + guestReservationRepository.sumParticipantsByTimeSlotId(slotId);
+        int confirmedCount = occupancy.ofSlot(slotId);
         // Seats held for other invitees still block — otherwise two queued people offered at
         // once (e.g. when the admin removed one of several invitations) could confirm past the
         // limit. The confirmer's own invitation does not block (they may take their held seat).

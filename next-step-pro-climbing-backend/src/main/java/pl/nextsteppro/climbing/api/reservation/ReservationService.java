@@ -41,7 +41,6 @@ public class ReservationService {
     private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
     private final ReservationRepository reservationRepository;
-    private final GuestReservationRepository guestReservationRepository;
     private final Occupancy occupancy;
     private final TimeSlotRepository timeSlotRepository;
     private final UserRepository userRepository;
@@ -75,7 +74,6 @@ public class ReservationService {
         this.trainingRequestRepository = trainingRequestRepository;
         this.waitlistHold = new WaitlistHold(waitlistRepository, eventWaitlistRepository);
         this.reservationRepository = reservationRepository;
-        this.guestReservationRepository = guestReservationRepository;
         this.occupancy = new Occupancy(reservationRepository, guestReservationRepository);
         this.timeSlotRepository = timeSlotRepository;
         this.userRepository = userRepository;
@@ -137,8 +135,7 @@ public class ReservationService {
             throw new IllegalStateException(msg.get("reservation.already.exists"));
         }
 
-        int currentCount = reservationRepository.countConfirmedByTimeSlotId(slotId)
-            + guestReservationRepository.sumParticipantsByTimeSlotId(slotId);
+        int currentCount = occupancy.ofSlot(slotId);
         // Seats held for OTHER invitees are unavailable to this user; their own invitation
         // (if any) is not subtracted, so they can take their held seat.
         int reservedForOthers = reservedSeatRepository.countPendingBySlotIdExcludingUser(slotId, userId);

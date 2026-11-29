@@ -69,6 +69,15 @@ class OccupancyTest {
         assertEquals(java.util.Map.of(booked, 5, guestsOnly, 1), occupancy.perSlot(List.of(booked, guestsOnly)));
     }
 
+    @Test
+    void shouldCountGuestsOnASingleSlotToo() {
+        UUID slotId = UUID.randomUUID();
+        when(reservations.countConfirmedByTimeSlotId(slotId)).thenReturn(3);
+        when(guests.sumParticipantsByTimeSlotId(slotId)).thenReturn(2);
+
+        assertEquals(5, occupancy.ofSlot(slotId));
+    }
+
     private static TimeSlot slot() {
         TimeSlot slot = new TimeSlot(LocalDate.of(2026, 10, 1), LocalTime.of(10, 0), LocalTime.of(12, 0), 10);
         try {
