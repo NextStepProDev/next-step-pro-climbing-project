@@ -1,8 +1,5 @@
 package pl.nextsteppro.climbing.infrastructure.mail;
 
-import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import pl.nextsteppro.climbing.config.AdminEmailConfig;
@@ -10,12 +7,11 @@ import pl.nextsteppro.climbing.config.AppConfig;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 
-import java.util.List;
+import static pl.nextsteppro.climbing.infrastructure.mail.MailHtml.esc;
 
 @Service
 public class AuthMailService {
 
-    private static final Logger log = LoggerFactory.getLogger(AuthMailService.class);
     private static final String ADMIN_LANG = "pl";
 
     private final MailDispatcher mailDispatcher;
@@ -110,28 +106,10 @@ public class AuthMailService {
         mailDispatcher.sendHtml(to, subject, body);
     }
 
-    private List<String> resolveAdminEmails() {
-        var emails = adminEmailConfig.getAdminEmails();
-        if (!emails.isEmpty()) {
-            return List.copyOf(emails);
-        }
-        String fallback = appConfig.getMail().getFrom();
-        if (fallback != null && !fallback.isBlank()) {
-            log.warn("ADMIN_EMAIL is empty, falling back to MAIL_FROM: '{}'", fallback);
-            return List.of(fallback.trim());
-        }
-        log.error("Cannot send admin notification: no admin email configured (ADMIN_EMAIL and MAIL_FROM are both empty)");
-        return List.of();
-    }
-
     private void sendToAdmins(String subject, String body) {
-        for (String adminEmail : resolveAdminEmails()) {
+        for (String adminEmail : AdminRecipients.resolve(adminEmailConfig, appConfig)) {
             sendEmail(adminEmail, subject, body);
         }
-    }
-
-    private static String esc(@Nullable String value) {
-        return value == null ? "" : org.springframework.web.util.HtmlUtils.htmlEscape(value);
     }
 
     private String buildAccountSelfDeletedAdminBody(User user, int affectedReservations) {

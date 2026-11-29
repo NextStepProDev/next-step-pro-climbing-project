@@ -1,20 +1,16 @@
 package pl.nextsteppro.climbing.infrastructure.mail;
 
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.web.util.HtmlUtils;
 import pl.nextsteppro.climbing.config.AdminEmailConfig;
 import pl.nextsteppro.climbing.config.AppConfig;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.UUID;
+
+import static pl.nextsteppro.climbing.infrastructure.mail.MailHtml.esc;
 
 /**
  * Mails of the "write to us" conversation: the team hears about a new message, the person hears
@@ -30,9 +26,7 @@ import java.util.UUID;
 @Service
 public class ContactMailService {
 
-    private static final Logger log = LoggerFactory.getLogger(ContactMailService.class);
     private static final String ADMIN_LANG = "pl";
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     /** What an inbound message was about, as plain values (see the class note). */
     public record Context(String type, @Nullable UUID courseId, @Nullable String courseTitle,
@@ -94,7 +88,7 @@ public class ContactMailService {
             siteUrl + "/admin/messages?conversation=" + conversationId,
             esc(msg.getForLang("email.contact.admin.cta", ADMIN_LANG))
         ));
-        for (String to : resolveAdminEmails()) {
+        for (String to : AdminRecipients.resolve(adminEmailConfig, appConfig)) {
             mailDispatcher.sendHtmlWithReplyTo(to, subject, html, senderEmail);
         }
     }
@@ -156,7 +150,7 @@ public class ContactMailService {
         return switch (context.type()) {
             case "COURSE" -> msg.getForLang("email.contact.tag.course", ADMIN_LANG, nullToEmpty(context.courseTitle()));
             case "CALENDAR" -> context.day() != null
-                ? msg.getForLang("email.contact.tag.calendar", ADMIN_LANG, context.day().format(DATE_FORMAT))
+                ? msg.getForLang("email.contact.tag.calendar", ADMIN_LANG, context.day().format(MailHtml.DATE))
                 : msg.getForLang("email.contact.tag.calendarAny", ADMIN_LANG);
             default -> msg.getForLang("email.contact.tag.general", ADMIN_LANG);
         };
@@ -181,7 +175,7 @@ public class ContactMailService {
                             esc(msg.getForLang("email.contact.about.calendarAny", ADMIN_LANG)));
                 }
                 String linked = "<a href=\"%s\" style=\"color: #334155;\">%s</a>"
-                    .formatted(siteUrl + "/calendar?date=" + day, day.format(DATE_FORMAT));
+                    .formatted(siteUrl + "/calendar?date=" + day, day.format(MailHtml.DATE));
                 yield "<p style=\"margin: 0;\"><strong>%s</strong> %s %s</p>".formatted(label,
                     esc(msg.getForLang("email.contact.about.calendar", ADMIN_LANG)), linked);
             }
@@ -215,24 +209,7 @@ public class ContactMailService {
             """.formatted(siteUrl, content);
     }
 
-    private List<String> resolveAdminEmails() {
-        var emails = adminEmailConfig.getAdminEmails();
-        if (!emails.isEmpty()) {
-            return List.copyOf(emails);
-        }
-        String fallback = appConfig.getMail().getFrom();
-        if (fallback != null && !fallback.isBlank()) {
-            return List.of(fallback.trim());
-        }
-        log.error("Cannot forward a contact message: no admin email configured");
-        return List.of();
-    }
-
     private static String nullToEmpty(@Nullable String value) {
         return value == null ? "" : value;
-    }
-
-    private static String esc(@Nullable String value) {
-        return value == null ? "" : HtmlUtils.htmlEscape(value, StandardCharsets.UTF_8.name());
     }
 }
