@@ -24,7 +24,9 @@ import java.nio.charset.StandardCharsets;
 @Component
 public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
 
-    @Value("${app.site-url:http://localhost:5173}")
+    // No default here on purpose: application.yml always sets app.site-url (production, or
+    // localhost under the dev profile), and this one read localhost while AppConfig said production.
+    @Value("${app.site-url}")
     private String frontendUrl;
 
     private final OAuthExchangeCodes exchangeCodes;

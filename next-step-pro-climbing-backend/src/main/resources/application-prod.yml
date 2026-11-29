@@ -10,6 +10,13 @@ spring:
           starttls:
             enable: true
 
+app:
+  storage:
+    # The volume is mounted at /app/uploads (docker-compose.prod.yml). The base default, ./uploads,
+    # only lands there because the image's WORKDIR happens to be /app — say the path instead of
+    # relying on that.
+    root: ${STORAGE_ROOT:/app/uploads}
+
 logging:
   level:
     pl.nextsteppro: INFO

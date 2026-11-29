@@ -67,7 +67,7 @@ public class LocalFileStorageService implements FileStorageService {
     private final Path rootPath;
     private final ImageOptimizer imageOptimizer;
 
-    public LocalFileStorageService(@Value("${app.storage.root:/app/uploads}") String rootPath,
+    public LocalFileStorageService(@Value("${app.storage.root}") String rootPath,
                                    ImageOptimizer imageOptimizer) {
         this.rootPath = Paths.get(rootPath);
         this.imageOptimizer = imageOptimizer;

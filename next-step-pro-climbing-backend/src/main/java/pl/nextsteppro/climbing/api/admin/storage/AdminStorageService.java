@@ -51,7 +51,7 @@ public class AdminStorageService {
     private final FileUrlReferences fileUrlReferences;
 
     public AdminStorageService(
-            @Value("${app.storage.root:/app/uploads}") String rootPath,
+            @Value("${app.storage.root}") String rootPath,
             PhotoRepository photoRepository,
             NewsRepository newsRepository,
             NewsContentBlockRepository newsBlockRepository,

@@ -32,7 +32,6 @@ spring:
     hibernate:
       ddl-auto: none
     open-in-view: false
-    defer-datasource-initialization: true
     properties:
       hibernate:
         format_sql: ${HIBERNATE_FORMAT_SQL:false}
