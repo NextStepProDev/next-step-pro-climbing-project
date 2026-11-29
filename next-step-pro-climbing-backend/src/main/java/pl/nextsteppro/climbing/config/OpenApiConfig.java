@@ -18,10 +18,10 @@ import java.util.List;
 @Configuration
 public class OpenApiConfig {
 
-    @Value("${app.base-url:http://localhost:8080}")
+    @Value("${app.base-url}")
     private String baseUrl;
 
-    @Value("${app.version:dev}")
+    @Value("${app.version}")
     private String appVersion;
 
     @Bean

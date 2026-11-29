@@ -66,9 +66,9 @@ public abstract class BaseIntegrationTest {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
-        registry.add("spring.jpa.hibernate.ddl-auto", () -> "none");
-        registry.add("spring.flyway.enabled", () -> "true");
-        registry.add("spring.flyway.clean-on-validation-error", () -> "true");
+        // ddl-auto and flyway.enabled come from application-test.yml. A clean-on-validation-error
+        // line used to sit here too: the Flyway in use (12) has no such option, so it was silently
+        // ignored while reading as if a failed validation would wipe the test schema.
     }
 
     @Autowired
