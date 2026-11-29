@@ -116,13 +116,7 @@ public class AuthMailService {
         String reservationsLine = affectedReservations > 0
             ? msg.getForLang("email.admin.account.deleted.reservations", ADMIN_LANG, affectedReservations)
             : msg.getForLang("email.admin.account.deleted.reservations.none", ADMIN_LANG);
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #e11d48; margin-top: 0;">%s</h2>
                         <p style="font-size: 16px; line-height: 1.6;">%s</p>
@@ -133,10 +127,7 @@ public class AuthMailService {
                             <p style="margin-bottom: 0;">%s</p>
                         </div>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.admin.account.deleted.title", ADMIN_LANG),
             msg.getForLang("email.admin.account.deleted.body", ADMIN_LANG),
@@ -148,13 +139,7 @@ public class AuthMailService {
     }
 
     private String buildWelcomeEmailBody(String lang, String firstName) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; background-color: #1a1816; color: #e0e0e0; padding: 20px;">
-                <div style="max-width: 600px; margin: 0 auto; background-color: #312e2b; border-radius: 12px; overflow: hidden;">
-                    <div style="text-align: center; padding: 24px 30px 0;">
-                        <a href="%s" style="display: inline-block; text-decoration: none;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 80px; display: block;" /></a>
-                    </div>
+        return MailHtml.darkPage("""
                     <div style="padding: 20px 30px 30px;">
                     <h1 style="color: #94a3b8; margin-bottom: 20px;">%s</h1>
                     <p style="font-size: 16px; line-height: 1.6;">
@@ -169,10 +154,7 @@ public class AuthMailService {
                         %s
                     </p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.welcome.greeting", lang, esc(firstName)),
             msg.getForLang("email.welcome.body", lang),
@@ -183,13 +165,7 @@ public class AuthMailService {
     }
 
     private String buildAccountDeletedEmailBody(String lang, String firstName) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; background-color: #1a1816; color: #e0e0e0; padding: 20px;">
-                <div style="max-width: 600px; margin: 0 auto; background-color: #312e2b; border-radius: 12px; overflow: hidden;">
-                    <div style="text-align: center; padding: 24px 30px 0;">
-                        <a href="%s" style="display: inline-block; text-decoration: none;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 80px; display: block;" /></a>
-                    </div>
+        return MailHtml.darkPage("""
                     <div style="padding: 20px 30px 30px;">
                     <h1 style="color: #94a3b8; margin-bottom: 20px;">%s</h1>
                     <p style="font-size: 16px; line-height: 1.6;">
@@ -204,10 +180,7 @@ public class AuthMailService {
                         %s
                     </p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.account.deleted.greeting", lang, esc(firstName)),
             msg.getForLang("email.account.deleted.body", lang),
@@ -226,13 +199,7 @@ public class AuthMailService {
     }
 
     private String buildVerificationReminderBody(String lang, String firstName, String verificationUrl) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; background-color: #1a1816; color: #e0e0e0; padding: 20px;">
-                <div style="max-width: 600px; margin: 0 auto; background-color: #312e2b; border-radius: 12px; overflow: hidden;">
-                    <div style="text-align: center; padding: 24px 30px 0;">
-                        <a href="%s" style="display: inline-block; text-decoration: none;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 80px; display: block;" /></a>
-                    </div>
+        return MailHtml.darkPage("""
                     <div style="padding: 20px 30px 30px;">
                     <h1 style="color: #94a3b8; margin-bottom: 20px;">%s</h1>
                     <p style="font-size: 16px; line-height: 1.6;">
@@ -263,10 +230,7 @@ public class AuthMailService {
                         %s
                     </p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.verification.reminder.greeting", lang, esc(firstName)),
             msg.getForLang("email.verification.reminder.body", lang),
@@ -280,13 +244,7 @@ public class AuthMailService {
     }
 
     private String buildVerificationEmailBody(String lang, String firstName, String verificationUrl) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; background-color: #1a1816; color: #e0e0e0; padding: 20px;">
-                <div style="max-width: 600px; margin: 0 auto; background-color: #312e2b; border-radius: 12px; overflow: hidden;">
-                    <div style="text-align: center; padding: 24px 30px 0;">
-                        <a href="%s" style="display: inline-block; text-decoration: none;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 80px; display: block;" /></a>
-                    </div>
+        return MailHtml.darkPage("""
                     <div style="padding: 20px 30px 30px;">
                     <h1 style="color: #94a3b8; margin-bottom: 20px;">%s</h1>
                     <p style="font-size: 16px; line-height: 1.6;">
@@ -320,10 +278,7 @@ public class AuthMailService {
                         %s
                     </p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.verification.greeting", lang, esc(firstName)),
             msg.getForLang("email.verification.body", lang),
@@ -338,13 +293,7 @@ public class AuthMailService {
     }
 
     private String buildPasswordResetEmailBody(String lang, String firstName, String resetUrl) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; background-color: #1a1816; color: #e0e0e0; padding: 20px;">
-                <div style="max-width: 600px; margin: 0 auto; background-color: #312e2b; border-radius: 12px; overflow: hidden;">
-                    <div style="text-align: center; padding: 24px 30px 0;">
-                        <a href="%s" style="display: inline-block; text-decoration: none;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 80px; display: block;" /></a>
-                    </div>
+        return MailHtml.darkPage("""
                     <div style="padding: 20px 30px 30px;">
                     <h1 style="color: #94a3b8; margin-bottom: 20px;">%s</h1>
                     <p style="font-size: 16px; line-height: 1.6;">
@@ -378,10 +327,7 @@ public class AuthMailService {
                         %s
                     </p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.reset.greeting", lang, esc(firstName)),
             msg.getForLang("email.reset.body", lang),
@@ -396,13 +342,7 @@ public class AuthMailService {
     }
 
     private String buildPasswordChangedEmailBody(String lang, String firstName) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; background-color: #1a1816; color: #e0e0e0; padding: 20px;">
-                <div style="max-width: 600px; margin: 0 auto; background-color: #312e2b; border-radius: 12px; overflow: hidden;">
-                    <div style="text-align: center; padding: 24px 30px 0;">
-                        <a href="%s" style="display: inline-block; text-decoration: none;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 80px; display: block;" /></a>
-                    </div>
+        return MailHtml.darkPage("""
                     <div style="padding: 20px 30px 30px;">
                     <h1 style="color: #94a3b8; margin-bottom: 20px;">%s</h1>
                     <p style="font-size: 16px; line-height: 1.6;">
@@ -417,10 +357,7 @@ public class AuthMailService {
                         %s
                     </p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.password.changed.greeting", lang, esc(firstName)),
             msg.getForLang("email.password.changed.body", lang),

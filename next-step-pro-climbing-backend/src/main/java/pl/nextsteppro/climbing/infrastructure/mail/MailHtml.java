@@ -34,6 +34,50 @@ public final class MailHtml {
         return value == null ? "" : HtmlUtils.htmlEscape(value, StandardCharsets.UTF_8.name());
     }
 
+    /*
+     * The two page shells. Every template used to carry its own copy, and the copies had drifted:
+     * the waitlist mails kept an older header (an 80 px logo, no `border: 0`, so Outlook drew a
+     * link border round it; no `line-height: 0; font-size: 0`, so some clients left a gap under
+     * it) and the account mails lacked the body margin reset the newsletter had.
+     *
+     * Both return a TEMPLATE, not a page: the logo link is the first `%s`, so a caller keeps
+     * `.formatted(siteUrl, ...)` exactly as it was — the argument list cannot shift by one, which
+     * `formatted` would accept without a word (extra arguments are ignored).
+     */
+    private static final String LIGHT_OPEN = """
+        <html>
+        <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
+            <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
+                <div style="background: #1a1816; padding: 20px; text-align: center;">
+                    <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
+                </div>
+        """;
+
+    private static final String DARK_OPEN = """
+        <html>
+        <body style="font-family: Arial, sans-serif; background-color: #1a1816; color: #e0e0e0; padding: 20px; margin: 0;">
+            <div style="max-width: 600px; margin: 0 auto; background-color: #312e2b; border-radius: 12px; overflow: hidden;">
+                <div style="text-align: center; padding: 24px 30px 0;">
+                    <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 80px; display: block; border: 0;" /></a>
+                </div>
+        """;
+
+    private static final String CLOSE = """
+            </div>
+        </body>
+        </html>
+        """;
+
+    /** The white card the booking and admin mails use. {@code inner} is a template; see above. */
+    public static String lightPage(String inner) {
+        return LIGHT_OPEN + inner + CLOSE;
+    }
+
+    /** The dark card of the account mails and the newsletter. {@code inner} is a template. */
+    public static String darkPage(String inner) {
+        return DARK_OPEN + inner + CLOSE;
+    }
+
     /** The "add to calendar" box under a booking mail: a Google Calendar link plus the ICS hint. */
     public static String calendarSection(MessageService msg, String lang, String googleCalendarUrl) {
         return """

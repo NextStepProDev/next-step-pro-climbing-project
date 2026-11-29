@@ -193,20 +193,11 @@ public class ContactMailService {
     }
 
     private String page(String content) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none; cursor: pointer; line-height: 0; font-size: 0;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 100px; display: block; border: 0;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
             %s
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(siteUrl, content);
+            """).formatted(siteUrl, content);
     }
 
     private static String nullToEmpty(@Nullable String value) {

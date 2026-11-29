@@ -66,13 +66,7 @@ public class WaitlistMailService {
     }
 
     private String buildOfferNotificationBody(String lang, User user, TimeSlot slot, String deadline) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 80px; display: block;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -87,10 +81,7 @@ public class WaitlistMailService {
                         <p style="color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.waitlist.offer.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.waitlist.offer.body", lang),
@@ -104,13 +95,7 @@ public class WaitlistMailService {
     }
 
     private String buildConfirmedBody(String lang, User user, TimeSlot slot, String googleCalendarUrl) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 80px; display: block;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -122,10 +107,7 @@ public class WaitlistMailService {
                         <p style="margin-top: 20px; color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.waitlist.confirmed.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.waitlist.confirmed.body", lang),
@@ -167,13 +149,7 @@ public class WaitlistMailService {
         if (!event.getStartDate().equals(event.getEndDate())) {
             dates += " - " + event.getEndDate().format(MailHtml.DATE);
         }
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 80px; display: block;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -188,10 +164,7 @@ public class WaitlistMailService {
                         <p style="color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.waitlist.offer.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.event.waitlist.offer.body", lang),
@@ -209,13 +182,7 @@ public class WaitlistMailService {
         if (!event.getStartDate().equals(event.getEndDate())) {
             dates += " - " + event.getEndDate().format(MailHtml.DATE);
         }
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 80px; display: block;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -227,10 +194,7 @@ public class WaitlistMailService {
                         <p style="margin-top: 20px; color: #333;">%s</p>
                         <p style="color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.waitlist.confirmed.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.event.waitlist.confirmed.body", lang),
@@ -265,13 +229,7 @@ public class WaitlistMailService {
     }
 
     private String buildJoinedBody(String lang, User user, TimeSlot slot) {
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 80px; display: block;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -281,10 +239,7 @@ public class WaitlistMailService {
                         </div>
                         <p style="margin-top: 20px; color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.waitlist.joined.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.waitlist.joined.body", lang),
@@ -299,13 +254,7 @@ public class WaitlistMailService {
         if (!event.getStartDate().equals(event.getEndDate())) {
             dates += " - " + event.getEndDate().format(MailHtml.DATE);
         }
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 80px; display: block;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -315,10 +264,7 @@ public class WaitlistMailService {
                         </div>
                         <p style="margin-top: 20px; color: #666; font-size: 14px;">%s</p>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.event.waitlist.joined.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.event.waitlist.joined.body", lang),
@@ -348,13 +294,7 @@ public class WaitlistMailService {
         String titleLine = slot.getDisplayTitle() != null
             ? "<p><strong>%s</strong> %s</p>".formatted(msg.getForLang("email.slot.title.label", ADMIN_LANG), esc(slot.getDisplayTitle()))
             : "";
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 80px; display: block;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -367,10 +307,7 @@ public class WaitlistMailService {
                             <p><strong>%s</strong> %s - %s</p>
                         </div>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.admin.waitlist.confirmed.title", ADMIN_LANG),
             msg.getForLang("email.admin.waitlist.confirmed.body", ADMIN_LANG),
@@ -388,13 +325,7 @@ public class WaitlistMailService {
         if (!event.getStartDate().equals(event.getEndDate())) {
             dates += " - " + event.getEndDate().format(MailHtml.DATE);
         }
-        return """
-            <html>
-            <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
-                <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden;">
-                    <div style="background: #1a1816; padding: 20px; text-align: center;">
-                        <a href="%s" style="display: inline-block; text-decoration: none;"><img src="cid:logo" alt="Next Step Pro Climbing" style="height: 80px; display: block;" /></a>
-                    </div>
+        return MailHtml.lightPage("""
                     <div style="padding: 30px;">
                         <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
                         <p style="color: #333;">%s</p>
@@ -406,10 +337,7 @@ public class WaitlistMailService {
                             <p><strong>%s</strong> %s</p>
                         </div>
                     </div>
-                </div>
-            </body>
-            </html>
-            """.formatted(
+            """).formatted(
             siteUrl,
             msg.getForLang("email.admin.event.waitlist.confirmed.title", ADMIN_LANG),
             msg.getForLang("email.admin.waitlist.confirmed.body", ADMIN_LANG),
