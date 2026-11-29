@@ -5,7 +5,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.web.util.HtmlUtils;
 import pl.nextsteppro.climbing.config.AdminEmailConfig;
 import pl.nextsteppro.climbing.config.AppConfig;
 import pl.nextsteppro.climbing.domain.event.Event;
@@ -16,8 +15,9 @@ import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.api.user.UserService;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 import jakarta.annotation.PostConstruct;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
+
+import static pl.nextsteppro.climbing.infrastructure.mail.MailHtml.esc;
 
 @Service
 public class MailService {
@@ -25,8 +25,6 @@ public class MailService {
     public record FieldChange(String labelKey, String oldValue, String newValue) {}
 
     private static final Logger log = LoggerFactory.getLogger(MailService.class);
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
     private static final String ADMIN_LANG = "pl";
 
     private final MailDispatcher mailDispatcher;
@@ -90,7 +88,7 @@ public class MailService {
         String lang = user.getPreferredLanguage();
         TimeSlot slot = reservation.getTimeSlot();
 
-        String subject = msg.getForLang("email.cancellation.subject", lang, slot.getDate().format(DATE_FORMAT));
+        String subject = msg.getForLang("email.cancellation.subject", lang, slot.getDate().format(MailHtml.DATE));
         String body = buildCancellationBody(lang, user, slot);
 
         sendEmail(user.getEmail(), subject, body, null);
@@ -150,8 +148,8 @@ public class MailService {
         TimeSlot slot = reservation.getTimeSlot();
         String subject = msg.getForLang("email.user.cancel.admin.subject", ADMIN_LANG,
             user.getFullName(),
-            slot.getDate().format(DATE_FORMAT),
-            slot.getStartTime().format(TIME_FORMAT));
+            slot.getDate().format(MailHtml.DATE),
+            slot.getStartTime().format(MailHtml.TIME));
         String body = buildUserCancellationAdminBody(user, slot);
         sendToAdmins(subject, body);
     }
@@ -175,22 +173,8 @@ public class MailService {
         sendEmail(user.getEmail(), subject, body, null);
     }
 
-    private List<String> resolveAdminEmails() {
-        var emails = adminEmailConfig.getAdminEmails();
-        if (!emails.isEmpty()) {
-            return List.copyOf(emails);
-        }
-        String fallback = appConfig.getMail().getFrom();
-        if (fallback != null && !fallback.isBlank()) {
-            log.warn("ADMIN_EMAIL is empty, falling back to MAIL_FROM: '{}'", fallback);
-            return List.of(fallback.trim());
-        }
-        log.error("Cannot send admin notification: no admin email configured (ADMIN_EMAIL and MAIL_FROM are both empty)");
-        return List.of();
-    }
-
     private void sendToAdmins(String subject, String body) {
-        for (String adminEmail : resolveAdminEmails()) {
+        for (String adminEmail : AdminRecipients.resolve(adminEmailConfig, appConfig)) {
             sendEmail(adminEmail, subject, body, null);
         }
     }
@@ -279,8 +263,8 @@ public class MailService {
             displayTitle != null
                 ? "<p><strong>%s</strong> %s</p>".formatted(msg.getForLang("email.slot.title.label", lang), esc(displayTitle))
                 : "",
-            msg.getForLang("email.reservation.date", lang), slot.getDate().format(DATE_FORMAT),
-            msg.getForLang("email.reservation.time", lang), slot.getStartTime().format(TIME_FORMAT), slot.getEndTime().format(TIME_FORMAT)
+            msg.getForLang("email.reservation.date", lang), slot.getDate().format(MailHtml.DATE),
+            msg.getForLang("email.reservation.time", lang), slot.getStartTime().format(MailHtml.TIME), slot.getEndTime().format(MailHtml.TIME)
         );
         String body = buildInvitationBody(lang, user, msg.getForLang("email.invitation.slot.body", lang), movedFrom, detailsBox, bookUrl, googleUrl);
         sendEmail(user.getEmail(), subject, body, ics);
@@ -303,7 +287,7 @@ public class MailService {
                             %s
             """.formatted(
             msg.getForLang("email.event.reservation.event", lang), esc(event.getTitle()),
-            msg.getForLang("email.event.reservation.dates", lang), event.getStartDate().format(DATE_FORMAT), event.getEndDate().format(DATE_FORMAT),
+            msg.getForLang("email.event.reservation.dates", lang), event.getStartDate().format(MailHtml.DATE), event.getEndDate().format(MailHtml.DATE),
             locationLine
         );
         String body = buildInvitationBody(lang, user, msg.getForLang("email.invitation.event.body", lang), movedFrom, detailsBox, bookUrl, googleUrl);
@@ -322,9 +306,9 @@ public class MailService {
                             %s
                         </div>
             """.formatted(msg.getForLang("email.invitation.moved", lang,
-                movedFrom.date().format(DATE_FORMAT),
-                movedFrom.startTime().format(TIME_FORMAT),
-                movedFrom.endTime().format(TIME_FORMAT)));
+                movedFrom.date().format(MailHtml.DATE),
+                movedFrom.startTime().format(MailHtml.TIME),
+                movedFrom.endTime().format(MailHtml.TIME)));
         return """
             <html>
             <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
@@ -357,7 +341,7 @@ public class MailService {
             detailsBox,
             bookUrl,
             msg.getForLang("email.invitation.cta", lang),
-            buildCalendarSection(lang, googleCalendarUrl),
+            MailHtml.calendarSection(msg, lang, googleCalendarUrl),
             msg.getForLang("email.see.you", lang),
             msg.getForLang("email.reservation.team", lang)
         );
@@ -412,8 +396,8 @@ public class MailService {
             msg.getForLang("email.admin.client", ADMIN_LANG), esc(user.getFullName()),
             msg.getForLang("email.admin.email", ADMIN_LANG), esc(user.getEmail()),
             msg.getForLang("email.admin.phone", ADMIN_LANG), esc(user.getPhone()),
-            msg.getForLang("email.admin.date", ADMIN_LANG), date.format(DATE_FORMAT),
-            msg.getForLang("email.admin.time", ADMIN_LANG), startTime.format(TIME_FORMAT), endTime.format(TIME_FORMAT),
+            msg.getForLang("email.admin.date", ADMIN_LANG), date.format(MailHtml.DATE),
+            msg.getForLang("email.admin.time", ADMIN_LANG), startTime.format(MailHtml.TIME), endTime.format(MailHtml.TIME),
             msg.getForLang("email.admin.participants", ADMIN_LANG), participants,
             courseLine,
             commentLine,
@@ -456,8 +440,8 @@ public class MailService {
             siteUrl,
             msg.getForLang("email.training.request.rejected.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.training.request.rejected.body", lang),
-            msg.getForLang("email.reservation.date", lang), date.format(DATE_FORMAT),
-            msg.getForLang("email.reservation.time", lang), startTime.format(TIME_FORMAT), endTime.format(TIME_FORMAT),
+            msg.getForLang("email.reservation.date", lang), date.format(MailHtml.DATE),
+            msg.getForLang("email.reservation.time", lang), startTime.format(MailHtml.TIME), endTime.format(MailHtml.TIME),
             noteSection,
             msg.getForLang("email.training.request.rejected.closing", lang),
             msg.getForLang("email.reservation.team", lang)
@@ -487,7 +471,7 @@ public class MailService {
         if (!user.isEmailNotificationsEnabled()) return;
         String lang = user.getPreferredLanguage();
         String subject = msg.getForLang("email.admin.participants.reduced.subject", lang);
-        String displayLabel = event.getTitle() + " (" + event.getStartDate().format(DATE_FORMAT) + " - " + event.getEndDate().format(DATE_FORMAT) + ")";
+        String displayLabel = event.getTitle() + " (" + event.getStartDate().format(MailHtml.DATE) + " - " + event.getEndDate().format(MailHtml.DATE) + ")";
         String body = buildAdminParticipantReductionBody(lang, user, displayLabel, oldParticipants, newParticipants);
         sendEmail(user.getEmail(), subject, body, null);
     }
@@ -507,7 +491,7 @@ public class MailService {
         if (!user.isEmailNotificationsEnabled()) return;
         String lang = user.getPreferredLanguage();
         String subject = msg.getForLang("email.reservation.updated.subject", lang);
-        String displayLabel = event.getTitle() + " (" + event.getStartDate().format(DATE_FORMAT) + " - " + event.getEndDate().format(DATE_FORMAT) + ")";
+        String displayLabel = event.getTitle() + " (" + event.getStartDate().format(MailHtml.DATE) + " - " + event.getEndDate().format(MailHtml.DATE) + ")";
         String body = buildReservationUpdateBody(lang, user, displayLabel, oldParticipants, newParticipants);
         sendEmail(user.getEmail(), subject, body, null);
     }
@@ -556,28 +540,6 @@ public class MailService {
             """.formatted(siteUrl, esc(subject), htmlBody, unsubscribeSection);
     }
 
-    /**
-     * Escapes user-controlled values (e.g. first/last name) before inserting them into the
-     * HTML email body — prevents HTML injection. NOTE: use only in the HTML body,
-     * NOT in the email subject (the subject is plain text — entities would not decode, e.g. &oacute;).
-     */
-    private static String esc(@Nullable String value) {
-        return value == null ? "" : HtmlUtils.htmlEscape(value);
-    }
-
-    private String buildCalendarSection(String lang, String googleCalendarUrl) {
-        return """
-                        <div style="margin-top: 16px; padding: 14px 20px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; text-align: center;">
-                            <p style="margin: 0 0 8px 0; font-size: 14px; color: #334155; font-weight: bold;">%s</p>
-                            <a href="%s" target="_blank" style="display: inline-block; padding: 8px 20px; background: #334155; color: white; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">📅 Google Calendar</a>
-                            <p style="margin: 10px 0 0 0; font-size: 12px; color: #64748b;">%s</p>
-                        </div>
-            """.formatted(
-            msg.getForLang("email.calendar.title", lang),
-            googleCalendarUrl,
-            msg.getForLang("email.calendar.ics.hint", lang)
-        );
-    }
 
     private String buildChangesHtml(String lang, java.util.List<FieldChange> changes) {
         StringBuilder sb = new StringBuilder();
@@ -627,8 +589,8 @@ public class MailService {
             msg.getForLang("email.slot.modified.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.slot.modified.body", lang),
             titleLine,
-            msg.getForLang("email.reservation.date", lang), slot.getDate().format(DATE_FORMAT),
-            msg.getForLang("email.reservation.time", lang), slot.getStartTime().format(TIME_FORMAT), slot.getEndTime().format(TIME_FORMAT),
+            msg.getForLang("email.reservation.date", lang), slot.getDate().format(MailHtml.DATE),
+            msg.getForLang("email.reservation.time", lang), slot.getStartTime().format(MailHtml.TIME), slot.getEndTime().format(MailHtml.TIME),
             msg.getForLang("email.slot.modified.changes.label", lang),
             buildChangesHtml(lang, changes),
             msg.getForLang("email.slot.modified.sorry", lang),
@@ -681,7 +643,7 @@ public class MailService {
             ? "<p><strong>%s</strong> %s</p>".formatted(
                 msg.getForLang("email.slot.title.label", lang), esc(displayTitle))
             : "";
-        String calendarSection = buildCalendarSection(lang, googleCalendarUrl);
+        String calendarSection = MailHtml.calendarSection(msg, lang, googleCalendarUrl);
         return """
             <html>
             <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
@@ -711,10 +673,10 @@ public class MailService {
             msg.getForLang("email.reservation.body", lang),
             titleLine,
             msg.getForLang("email.reservation.date", lang),
-            slot.getDate().format(DATE_FORMAT),
+            slot.getDate().format(MailHtml.DATE),
             msg.getForLang("email.reservation.time", lang),
-            slot.getStartTime().format(TIME_FORMAT),
-            slot.getEndTime().format(TIME_FORMAT),
+            slot.getStartTime().format(MailHtml.TIME),
+            slot.getEndTime().format(MailHtml.TIME),
             participantsLine,
             calendarSection,
             msg.getForLang("email.reservation.see.you", lang),
@@ -762,8 +724,8 @@ public class MailService {
             msg.getForLang("email.admin.email", ADMIN_LANG), esc(user.getEmail()),
             msg.getForLang("email.admin.phone", ADMIN_LANG), esc(user.getPhone()),
             titleLine,
-            msg.getForLang("email.admin.date", ADMIN_LANG), slot.getDate().format(DATE_FORMAT),
-            msg.getForLang("email.admin.time", ADMIN_LANG), slot.getStartTime().format(TIME_FORMAT), slot.getEndTime().format(TIME_FORMAT),
+            msg.getForLang("email.admin.date", ADMIN_LANG), slot.getDate().format(MailHtml.DATE),
+            msg.getForLang("email.admin.time", ADMIN_LANG), slot.getStartTime().format(MailHtml.TIME), slot.getEndTime().format(MailHtml.TIME),
             participantsLine,
             commentLine
         );
@@ -800,8 +762,8 @@ public class MailService {
             msg.getForLang("email.cancellation.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.cancellation.body", lang),
             titleLine,
-            msg.getForLang("email.reservation.date", lang), slot.getDate().format(DATE_FORMAT),
-            msg.getForLang("email.reservation.time", lang), slot.getStartTime().format(TIME_FORMAT), slot.getEndTime().format(TIME_FORMAT),
+            msg.getForLang("email.reservation.date", lang), slot.getDate().format(MailHtml.DATE),
+            msg.getForLang("email.reservation.time", lang), slot.getStartTime().format(MailHtml.TIME), slot.getEndTime().format(MailHtml.TIME),
             msg.getForLang("email.cancellation.hope", lang),
             msg.getForLang("email.reservation.team", lang)
         );
@@ -810,7 +772,7 @@ public class MailService {
     private String buildEventReservationConfirmationBody(String lang, User user, Event event, int participants, String googleCalendarUrl) {
         String participantsLine = "<p><strong>%s</strong> %d</p>".formatted(
             msg.getForLang("email.reservation.participants", lang), participants);
-        String calendarSection = buildCalendarSection(lang, googleCalendarUrl);
+        String calendarSection = MailHtml.calendarSection(msg, lang, googleCalendarUrl);
         return """
             <html>
             <body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5;">
@@ -838,7 +800,7 @@ public class MailService {
             msg.getForLang("email.event.reservation.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.event.reservation.body", lang),
             msg.getForLang("email.event.reservation.event", lang), esc(event.getTitle()),
-            msg.getForLang("email.event.reservation.dates", lang), event.getStartDate().format(DATE_FORMAT), event.getEndDate().format(DATE_FORMAT),
+            msg.getForLang("email.event.reservation.dates", lang), event.getStartDate().format(MailHtml.DATE), event.getEndDate().format(MailHtml.DATE),
             participantsLine,
             calendarSection,
             msg.getForLang("email.see.you", lang),
@@ -880,7 +842,7 @@ public class MailService {
             msg.getForLang("email.admin.email", ADMIN_LANG), esc(user.getEmail()),
             msg.getForLang("email.admin.phone", ADMIN_LANG), esc(user.getPhone()),
             msg.getForLang("email.admin.event.event", ADMIN_LANG), esc(event.getTitle()),
-            msg.getForLang("email.admin.event.dates", ADMIN_LANG), event.getStartDate().format(DATE_FORMAT), event.getEndDate().format(DATE_FORMAT),
+            msg.getForLang("email.admin.event.dates", ADMIN_LANG), event.getStartDate().format(MailHtml.DATE), event.getEndDate().format(MailHtml.DATE),
             msg.getForLang("email.admin.participants", ADMIN_LANG), participants,
             commentLine
         );
@@ -917,8 +879,8 @@ public class MailService {
             msg.getForLang("email.admin.cancel.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.admin.cancel.body", lang),
             titleLine,
-            msg.getForLang("email.reservation.date", lang), slot.getDate().format(DATE_FORMAT),
-            msg.getForLang("email.reservation.time", lang), slot.getStartTime().format(TIME_FORMAT), slot.getEndTime().format(TIME_FORMAT),
+            msg.getForLang("email.reservation.date", lang), slot.getDate().format(MailHtml.DATE),
+            msg.getForLang("email.reservation.time", lang), slot.getStartTime().format(MailHtml.TIME), slot.getEndTime().format(MailHtml.TIME),
             msg.getForLang("email.admin.cancel.sorry", lang),
             msg.getForLang("email.reservation.team", lang)
         );
@@ -950,7 +912,7 @@ public class MailService {
             msg.getForLang("email.admin.event.cancel.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.admin.event.cancel.body", lang),
             msg.getForLang("email.event.reservation.event", lang), esc(event.getTitle()),
-            msg.getForLang("email.event.reservation.dates", lang), event.getStartDate().format(DATE_FORMAT), event.getEndDate().format(DATE_FORMAT),
+            msg.getForLang("email.event.reservation.dates", lang), event.getStartDate().format(MailHtml.DATE), event.getEndDate().format(MailHtml.DATE),
             msg.getForLang("email.admin.cancel.sorry", lang),
             msg.getForLang("email.reservation.team", lang)
         );
@@ -982,7 +944,7 @@ public class MailService {
             msg.getForLang("email.admin.event.participant.removed.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.admin.event.participant.removed.body", lang, esc(event.getTitle())),
             msg.getForLang("email.event.reservation.event", lang), esc(event.getTitle()),
-            msg.getForLang("email.event.reservation.dates", lang), event.getStartDate().format(DATE_FORMAT), event.getEndDate().format(DATE_FORMAT),
+            msg.getForLang("email.event.reservation.dates", lang), event.getStartDate().format(MailHtml.DATE), event.getEndDate().format(MailHtml.DATE),
             msg.getForLang("email.admin.event.participant.removed.sorry", lang),
             msg.getForLang("email.reservation.team", lang)
         );
@@ -1073,8 +1035,8 @@ public class MailService {
             msg.getForLang("email.admin.email", ADMIN_LANG), esc(user.getEmail()),
             msg.getForLang("email.admin.phone", ADMIN_LANG), esc(user.getPhone()),
             titleLine,
-            msg.getForLang("email.admin.date", ADMIN_LANG), slot.getDate().format(DATE_FORMAT),
-            msg.getForLang("email.admin.time", ADMIN_LANG), slot.getStartTime().format(TIME_FORMAT), slot.getEndTime().format(TIME_FORMAT)
+            msg.getForLang("email.admin.date", ADMIN_LANG), slot.getDate().format(MailHtml.DATE),
+            msg.getForLang("email.admin.time", ADMIN_LANG), slot.getStartTime().format(MailHtml.TIME), slot.getEndTime().format(MailHtml.TIME)
         );
     }
 
@@ -1106,7 +1068,7 @@ public class MailService {
             msg.getForLang("email.admin.email", ADMIN_LANG), esc(user.getEmail()),
             msg.getForLang("email.admin.phone", ADMIN_LANG), esc(user.getPhone()),
             msg.getForLang("email.admin.event.event", ADMIN_LANG), esc(event.getTitle()),
-            msg.getForLang("email.admin.event.dates", ADMIN_LANG), event.getStartDate().format(DATE_FORMAT), event.getEndDate().format(DATE_FORMAT)
+            msg.getForLang("email.admin.event.dates", ADMIN_LANG), event.getStartDate().format(MailHtml.DATE), event.getEndDate().format(MailHtml.DATE)
         );
     }
 
@@ -1136,13 +1098,13 @@ public class MailService {
             msg.getForLang("email.event.cancellation.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.event.cancellation.body", lang),
             msg.getForLang("email.event.reservation.event", lang), esc(event.getTitle()),
-            msg.getForLang("email.event.reservation.dates", lang), event.getStartDate().format(DATE_FORMAT), event.getEndDate().format(DATE_FORMAT),
+            msg.getForLang("email.event.reservation.dates", lang), event.getStartDate().format(MailHtml.DATE), event.getEndDate().format(MailHtml.DATE),
             msg.getForLang("email.event.cancellation.hope", lang),
             msg.getForLang("email.reservation.team", lang)
         );
     }
 
     private String formatTimeSlotDisplay(TimeSlot slot) {
-        return slot.getDate().format(DATE_FORMAT) + " " + slot.getStartTime().format(TIME_FORMAT) + " - " + slot.getEndTime().format(TIME_FORMAT);
+        return slot.getDate().format(MailHtml.DATE) + " " + slot.getStartTime().format(MailHtml.TIME) + " - " + slot.getEndTime().format(MailHtml.TIME);
     }
 }

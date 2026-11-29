@@ -1,7 +1,5 @@
 package pl.nextsteppro.climbing.infrastructure.mail;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import pl.nextsteppro.climbing.config.AdminEmailConfig;
@@ -14,14 +12,12 @@ import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
+
+import static pl.nextsteppro.climbing.infrastructure.mail.MailHtml.esc;
 
 @Service
 public class WaitlistMailService {
 
-    private static final Logger log = LoggerFactory.getLogger(WaitlistMailService.class);
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DEADLINE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
     private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
     private static final String ADMIN_LANG = "pl";
@@ -98,8 +94,8 @@ public class WaitlistMailService {
             siteUrl,
             msg.getForLang("email.waitlist.offer.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.waitlist.offer.body", lang),
-            msg.getForLang("email.reservation.date", lang), slot.getDate().format(DATE_FORMAT),
-            msg.getForLang("email.reservation.time", lang), slot.getStartTime().format(TIME_FORMAT), slot.getEndTime().format(TIME_FORMAT),
+            msg.getForLang("email.reservation.date", lang), slot.getDate().format(MailHtml.DATE),
+            msg.getForLang("email.reservation.time", lang), slot.getStartTime().format(MailHtml.TIME), slot.getEndTime().format(MailHtml.TIME),
             msg.getForLang("email.waitlist.offer.deadline.label", lang),
             msg.getForLang("email.waitlist.offer.deadline", lang, deadline),
             msg.getForLang("email.waitlist.offer.action", lang),
@@ -133,9 +129,9 @@ public class WaitlistMailService {
             siteUrl,
             msg.getForLang("email.waitlist.confirmed.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.waitlist.confirmed.body", lang),
-            msg.getForLang("email.reservation.date", lang), slot.getDate().format(DATE_FORMAT),
-            msg.getForLang("email.reservation.time", lang), slot.getStartTime().format(TIME_FORMAT), slot.getEndTime().format(TIME_FORMAT),
-            buildCalendarSection(lang, googleCalendarUrl),
+            msg.getForLang("email.reservation.date", lang), slot.getDate().format(MailHtml.DATE),
+            msg.getForLang("email.reservation.time", lang), slot.getStartTime().format(MailHtml.TIME), slot.getEndTime().format(MailHtml.TIME),
+            MailHtml.calendarSection(msg, lang, googleCalendarUrl),
             msg.getForLang("email.reservation.see.you", lang),
             msg.getForLang("email.reservation.team", lang)
         );
@@ -167,9 +163,9 @@ public class WaitlistMailService {
     }
 
     private String buildEventOfferBody(String lang, User user, Event event, String deadline) {
-        String dates = event.getStartDate().format(DATE_FORMAT);
+        String dates = event.getStartDate().format(MailHtml.DATE);
         if (!event.getStartDate().equals(event.getEndDate())) {
-            dates += " - " + event.getEndDate().format(DATE_FORMAT);
+            dates += " - " + event.getEndDate().format(MailHtml.DATE);
         }
         return """
             <html>
@@ -209,9 +205,9 @@ public class WaitlistMailService {
     }
 
     private String buildEventConfirmedBody(String lang, User user, Event event, String googleCalendarUrl) {
-        String dates = event.getStartDate().format(DATE_FORMAT);
+        String dates = event.getStartDate().format(MailHtml.DATE);
         if (!event.getStartDate().equals(event.getEndDate())) {
-            dates += " - " + event.getEndDate().format(DATE_FORMAT);
+            dates += " - " + event.getEndDate().format(MailHtml.DATE);
         }
         return """
             <html>
@@ -240,7 +236,7 @@ public class WaitlistMailService {
             msg.getForLang("email.event.waitlist.confirmed.body", lang),
             esc(event.getTitle()),
             msg.getForLang("email.reservation.date", lang), dates,
-            buildCalendarSection(lang, googleCalendarUrl),
+            MailHtml.calendarSection(msg, lang, googleCalendarUrl),
             msg.getForLang("email.reservation.see.you", lang),
             msg.getForLang("email.reservation.team", lang)
         );
@@ -292,16 +288,16 @@ public class WaitlistMailService {
             siteUrl,
             msg.getForLang("email.waitlist.joined.greeting", lang, esc(user.getFirstName())),
             msg.getForLang("email.waitlist.joined.body", lang),
-            msg.getForLang("email.reservation.date", lang), slot.getDate().format(DATE_FORMAT),
-            msg.getForLang("email.reservation.time", lang), slot.getStartTime().format(TIME_FORMAT), slot.getEndTime().format(TIME_FORMAT),
+            msg.getForLang("email.reservation.date", lang), slot.getDate().format(MailHtml.DATE),
+            msg.getForLang("email.reservation.time", lang), slot.getStartTime().format(MailHtml.TIME), slot.getEndTime().format(MailHtml.TIME),
             msg.getForLang("email.reservation.team", lang)
         );
     }
 
     private String buildEventJoinedBody(String lang, User user, Event event) {
-        String dates = event.getStartDate().format(DATE_FORMAT);
+        String dates = event.getStartDate().format(MailHtml.DATE);
         if (!event.getStartDate().equals(event.getEndDate())) {
-            dates += " - " + event.getEndDate().format(DATE_FORMAT);
+            dates += " - " + event.getEndDate().format(MailHtml.DATE);
         }
         return """
             <html>
@@ -382,15 +378,15 @@ public class WaitlistMailService {
             msg.getForLang("email.admin.email", ADMIN_LANG), esc(user.getEmail()),
             msg.getForLang("email.admin.phone", ADMIN_LANG), esc(user.getPhone()),
             titleLine,
-            msg.getForLang("email.admin.date", ADMIN_LANG), slot.getDate().format(DATE_FORMAT),
-            msg.getForLang("email.admin.time", ADMIN_LANG), slot.getStartTime().format(TIME_FORMAT), slot.getEndTime().format(TIME_FORMAT)
+            msg.getForLang("email.admin.date", ADMIN_LANG), slot.getDate().format(MailHtml.DATE),
+            msg.getForLang("email.admin.time", ADMIN_LANG), slot.getStartTime().format(MailHtml.TIME), slot.getEndTime().format(MailHtml.TIME)
         );
     }
 
     private String buildEventWaitlistAdminBody(User user, Event event) {
-        String dates = event.getStartDate().format(DATE_FORMAT);
+        String dates = event.getStartDate().format(MailHtml.DATE);
         if (!event.getStartDate().equals(event.getEndDate())) {
-            dates += " - " + event.getEndDate().format(DATE_FORMAT);
+            dates += " - " + event.getEndDate().format(MailHtml.DATE);
         }
         return """
             <html>
@@ -425,42 +421,10 @@ public class WaitlistMailService {
         );
     }
 
-    private List<String> resolveAdminEmails() {
-        var emails = adminEmailConfig.getAdminEmails();
-        if (!emails.isEmpty()) {
-            return List.copyOf(emails);
-        }
-        String fallback = appConfig.getMail().getFrom();
-        if (fallback != null && !fallback.isBlank()) {
-            log.warn("ADMIN_EMAIL is empty, falling back to MAIL_FROM: '{}'", fallback);
-            return List.of(fallback.trim());
-        }
-        log.error("Cannot send admin notification: no admin email configured (ADMIN_EMAIL and MAIL_FROM are both empty)");
-        return List.of();
-    }
-
     private void sendToAdmins(String subject, String body) {
-        for (String adminEmail : resolveAdminEmails()) {
+        for (String adminEmail : AdminRecipients.resolve(adminEmailConfig, appConfig)) {
             sendEmail(adminEmail, subject, body);
         }
-    }
-
-    private static String esc(@org.jspecify.annotations.Nullable String value) {
-        return value == null ? "" : org.springframework.web.util.HtmlUtils.htmlEscape(value);
-    }
-
-    private String buildCalendarSection(String lang, String googleCalendarUrl) {
-        return """
-                        <div style="margin-top: 16px; padding: 14px 20px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; text-align: center;">
-                            <p style="margin: 0 0 8px 0; font-size: 14px; color: #334155; font-weight: bold;">%s</p>
-                            <a href="%s" target="_blank" style="display: inline-block; padding: 8px 20px; background: #334155; color: white; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">📅 Google Calendar</a>
-                            <p style="margin: 10px 0 0 0; font-size: 12px; color: #64748b;">%s</p>
-                        </div>
-            """.formatted(
-            msg.getForLang("email.calendar.title", lang),
-            googleCalendarUrl,
-            msg.getForLang("email.calendar.ics.hint", lang)
-        );
     }
 
     private void sendEmail(String to, String subject, String body) {

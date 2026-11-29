@@ -1,19 +1,17 @@
 package pl.nextsteppro.climbing.infrastructure.mail;
 
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.web.util.HtmlUtils;
 import pl.nextsteppro.climbing.config.AdminEmailConfig;
 import pl.nextsteppro.climbing.config.AppConfig;
 import pl.nextsteppro.climbing.domain.reschedule.RescheduleTerm;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
+
+import static pl.nextsteppro.climbing.infrastructure.mail.MailHtml.esc;
 
 /**
  * Mails of a client's request to move their booked term: the coach hears about the request, the
@@ -29,7 +27,6 @@ import java.util.List;
 @Service
 public class RescheduleMailService {
 
-    private static final Logger log = LoggerFactory.getLogger(RescheduleMailService.class);
     private static final String ADMIN_LANG = "pl";
 
     private final MailDispatcher mailDispatcher;
@@ -102,7 +99,7 @@ public class RescheduleMailService {
             siteUrl + "/admin/requests",
             esc(msg.getForLang("email.reschedule.admin.cta", ADMIN_LANG))
         ));
-        for (String adminEmail : resolveAdminEmails()) {
+        for (String adminEmail : AdminRecipients.resolve(adminEmailConfig, appConfig)) {
             mailDispatcher.sendHtml(adminEmail, subject, body, null);
         }
     }
@@ -213,20 +210,4 @@ public class RescheduleMailService {
             """.formatted(siteUrl, content);
     }
 
-    private List<String> resolveAdminEmails() {
-        var emails = adminEmailConfig.getAdminEmails();
-        if (!emails.isEmpty()) {
-            return List.copyOf(emails);
-        }
-        String fallback = appConfig.getMail().getFrom();
-        if (fallback != null && !fallback.isBlank()) {
-            return List.of(fallback.trim());
-        }
-        log.error("Cannot send reschedule request notification: no admin email configured");
-        return List.of();
-    }
-
-    private static String esc(@Nullable String value) {
-        return value == null ? "" : HtmlUtils.htmlEscape(value, StandardCharsets.UTF_8.name());
-    }
 }

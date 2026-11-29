@@ -5,7 +5,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.web.util.HtmlUtils;
 import pl.nextsteppro.climbing.api.user.UserService;
 import pl.nextsteppro.climbing.config.AppConfig;
 import pl.nextsteppro.climbing.domain.news.BlockType;
@@ -15,11 +14,12 @@ import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 import pl.nextsteppro.climbing.infrastructure.storage.FileUrls;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+
+import static pl.nextsteppro.climbing.infrastructure.mail.MailHtml.esc;
 
 @Service
 public class NewsletterMailService {
@@ -98,7 +98,7 @@ public class NewsletterMailService {
             """.formatted(
                 siteUrl,
                 newsUrl,
-                escapeHtml(news.getTitle()),
+                esc(news.getTitle()),
                 thumbnailHtml,
                 blocksHtml,
                 footerText,
@@ -120,7 +120,7 @@ public class NewsletterMailService {
             <div style="margin-bottom: 20px; border-radius: 8px; overflow: hidden;">
                 <img src="%s" alt="" style="width: 100%%; display: block; max-height: 340px; object-fit: cover; object-position: %s;" />
             </div>
-            """.formatted(escapeHtml(url), focalPosition(news));
+            """.formatted(esc(url), focalPosition(news));
     }
 
     private static String focalPosition(News news) {
@@ -173,7 +173,7 @@ public class NewsletterMailService {
         for (String url : gallery.photoUrls()) {
             cells.append("""
                 <td style="padding: 2px; width: %d%%;"><a href="%s" style="display: block; line-height: 0;"><img src="%s" alt="" style="width: 100%%; height: 120px; object-fit: cover; display: block; border-radius: 4px;" /></a></td>
-                """.formatted(100 / gallery.photoUrls().size(), escapeHtml(newsUrl), escapeHtml(url)));
+                """.formatted(100 / gallery.photoUrls().size(), esc(newsUrl), esc(url)));
         }
         String label = msg.getForLang("email.newsletter.gallery.more", lang, gallery.photoCount());
         return """
@@ -186,20 +186,16 @@ public class NewsletterMailService {
                 <p style="margin: 12px 0 0;"><a href="%s" style="display: inline-block; background-color: #334155; border: 1px solid #475569; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 6px; font-size: 14px;">%s</a></p>
             </div>
             """.formatted(
-                escapeHtml(gallery.albumName()),
+                esc(gallery.albumName()),
                 cells,
                 buildCaptionHtml(caption),
-                escapeHtml(newsUrl),
-                escapeHtml(label));
+                esc(newsUrl),
+                esc(label));
     }
 
     private String buildCaptionHtml(@Nullable String caption) {
         if (caption == null || caption.isBlank()) return "";
         return "<p style=\"font-size: 13px; color: #9ca3af; margin: 8px 0 0; font-style: italic;\">%s</p>"
-                .formatted(escapeHtml(caption));
-    }
-
-    private static String escapeHtml(String text) {
-        return HtmlUtils.htmlEscape(text, StandardCharsets.UTF_8.name());
+                .formatted(esc(caption));
     }
 }
