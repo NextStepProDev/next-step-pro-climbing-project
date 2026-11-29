@@ -47,6 +47,16 @@ public final class Occupancy {
     }
 
     /**
+     * Seats taken on one standalone slot: confirmed participants plus guests booked onto it. The
+     * single-slot twin of {@link #perSlot}; twelve capacity checks used to add the two counts by
+     * hand, which is exactly how guests went missing before.
+     */
+    public int ofSlot(UUID slotId) {
+        return reservationRepository.countConfirmedByTimeSlotId(slotId)
+            + guestReservationRepository.sumParticipantsByTimeSlotId(slotId);
+    }
+
+    /**
      * Seats taken per standalone slot, guests booked onto that slot included. A slot nobody holds
      * is absent from the map. The admin list and the public calendar both read this, so the slot
      * list cannot say "3/6" while the slot detail says "5/6".

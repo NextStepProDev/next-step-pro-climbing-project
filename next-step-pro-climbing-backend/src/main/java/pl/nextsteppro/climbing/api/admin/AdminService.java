@@ -239,8 +239,7 @@ public class AdminService {
         if (request.endTime() != null) slot.setEndTime(request.endTime());
         int oldMaxParticipants = slot.getMaxParticipants();
         if (request.maxParticipants() != null) {
-            int confirmed = reservationRepository.countConfirmedByTimeSlotId(slotId)
-                + guestReservationRepository.sumParticipantsByTimeSlotId(slotId);
+            int confirmed = occupancy.ofSlot(slotId);
             if (request.maxParticipants() < confirmed) {
                 throw new IllegalStateException(msg.get("admin.slot.capacity.too.low", String.valueOf(confirmed)));
             }
@@ -253,8 +252,7 @@ public class AdminService {
             // holding a seat would silently lose it — refuse instead of cancelling behind
             // the admin's back (blocking the slot is the deliberate way to do that).
             if (request.isUnavailable()) {
-                int confirmed = reservationRepository.countConfirmedByTimeSlotId(slotId)
-                    + guestReservationRepository.sumParticipantsByTimeSlotId(slotId);
+                int confirmed = occupancy.ofSlot(slotId);
                 if (confirmed > 0) {
                     throw new IllegalStateException(
                         msg.get("admin.slot.unavailable.has.reservations", String.valueOf(confirmed)));
@@ -1170,9 +1168,7 @@ public class AdminService {
     }
 
     private TimeSlotAdminDto toTimeSlotAdminDto(TimeSlot slot) {
-        int confirmedCount = reservationRepository.countConfirmedByTimeSlotId(slot.getId())
-            + guestReservationRepository.sumParticipantsByTimeSlotId(slot.getId());
-        return toTimeSlotAdminDto(slot, confirmedCount);
+        return toTimeSlotAdminDto(slot, occupancy.ofSlot(slot.getId()));
     }
 
     private TimeSlotAdminDto toTimeSlotAdminDto(TimeSlot slot, int confirmedCount) {
@@ -1470,8 +1466,7 @@ public class AdminService {
 
     private void syncSlotInvites(TimeSlot slot, List<UUID> desiredUserIds) {
         Set<UUID> desired = new LinkedHashSet<>(desiredUserIds);
-        int confirmed = reservationRepository.countConfirmedByTimeSlotId(slot.getId())
-            + guestReservationRepository.sumParticipantsByTimeSlotId(slot.getId());
+        int confirmed = occupancy.ofSlot(slot.getId());
         // An invitee who already booked is counted in `confirmed` — only pending
         // invitations count towards the limit, otherwise a full slot with a used
         // invitation would reject every edit (double-counting the same person).
@@ -1698,8 +1693,7 @@ public class AdminService {
         int oldParticipants = reservation.getParticipants();
         // Saving the form untouched used to mail "2 → 2" to the client.
         if (newParticipants == oldParticipants) return;
-        int currentTotal = reservationRepository.countConfirmedByTimeSlotId(slot.getId())
-            + guestReservationRepository.sumParticipantsByTimeSlotId(slot.getId());
+        int currentTotal = occupancy.ofSlot(slot.getId());
         // Growing a booking spends a seat exactly as adding a participant does, so it has to respect
         // the ones held under an invitation for the same reason — see pendingSeatsHeldForOthers.
         int heldForOthers = pendingSeatsHeldForOthers(
@@ -1829,13 +1823,11 @@ public class AdminService {
             throw new IllegalStateException(msg.get("reservation.already.exists"));
         }
 
-        int regularCount = reservationRepository.countConfirmedByTimeSlotId(slotId);
-        int guestCount = guestReservationRepository.sumParticipantsByTimeSlotId(slotId);
         int heldForOthers = pendingSeatsHeldForOthers(
             reservedSeatRepository.findBySlotIdWithUser(slotId),
             reservationRepository.findConfirmedUserIdsByTimeSlotId(slotId),
             user.getId());
-        int available = slot.getMaxParticipants() - regularCount - guestCount - heldForOthers;
+        int available = slot.getMaxParticipants() - occupancy.ofSlot(slotId) - heldForOthers;
         if (request.participants() > available) {
             throw new IllegalStateException(
                 seatsUnavailableMessage(heldForOthers, available, request.participants()));
@@ -1876,15 +1868,13 @@ public class AdminService {
             throw new IllegalStateException(msg.get("admin.slot.blocked"));
         }
 
-        int regularCount = reservationRepository.countConfirmedByTimeSlotId(slotId);
-        int guestCount = guestReservationRepository.sumParticipantsByTimeSlotId(slotId);
         // No user to exclude: a guest never holds an invitation, so every pending seat is somebody
         // else's promise.
         int heldForOthers = pendingSeatsHeldForOthers(
             reservedSeatRepository.findBySlotIdWithUser(slotId),
             reservationRepository.findConfirmedUserIdsByTimeSlotId(slotId),
             null);
-        int available = slot.getMaxParticipants() - regularCount - guestCount - heldForOthers;
+        int available = slot.getMaxParticipants() - occupancy.ofSlot(slotId) - heldForOthers;
         if (request.participants() > available) {
             throw new IllegalStateException(
                 seatsUnavailableMessage(heldForOthers, available, request.participants()));

@@ -565,7 +565,7 @@ Podfoldery: `gallery/`, `instructors/`, `news/`, `courses/`, `assets/`, `avatars
 
 ⚠️ **Bliźniactwo slot/event już kosztowało bugi** — nie jest darmowe. Wzorzec awarii jest zawsze ten sam: **poprawka trafia do jednej kopii**. Dotykając czegokolwiek w parze slot/event, sprawdź drugą stronę. Nie duplikować po raz trzeci `UserSeatReleaseService` — obie drogi usuwania konta idą przez nią.
 
-⚠️ **Każdy odczyt „ile miejsc zajętych" idzie przez `api/reservation/Occupancy`** (`ofEvent` = najpełniejszy dzień + goście wydarzenia, `perSlot` = potwierdzeni + goście slotu). Liczone inline gubiło gości sześć razy. Celowo nie bean — serwis składa ją z repozytoriów, które już ma.
+⚠️ **Każdy odczyt „ile miejsc zajętych" idzie przez `api/reservation/Occupancy`** (`ofEvent` = najpełniejszy dzień + goście wydarzenia, `ofSlot`/`perSlot` = potwierdzeni + goście slotu). Liczone inline gubiło gości sześć razy; ręczną sumę w jednym wyrażeniu łapie `OccupancyIsTheOnlyCapacitySumTest`. Celowo nie bean — serwis składa ją z repozytoriów, które już ma.
 
 📄 **Rejestr pozostałych klastrów (panele CMS, waitlisty, maile, `@CacheEvict`, drobnica frontu) wraz z kryteriami wyjścia mieszka w `docs/DUPLICATION.md`** — wyniesiony, bo czyta się go przy refaktorze, a nie przy każdej zmianie. Zajrzyj tam, zanim uznasz, że jakaś duplikacja jest przypadkiem.
 
