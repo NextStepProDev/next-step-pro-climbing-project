@@ -423,16 +423,19 @@ export function CalendarPage() {
     notifyParticipantsMutation.mutate(slotId);
   }, [notifyParticipantsMutation]);
 
+  // The revert is sent from the handler, not from inside a state updater: React may call an updater
+  // twice (StrictMode does, in development), and each call sent the revert again.
   const handleCancelSlotMove = useCallback((slotId: string) => {
-    setPendingSlotMove(prev => {
-      if (!prev || prev.slotId !== slotId) return prev;
-      moveSlotMutation.mutate({
-        slotId,
-        date: prev.originalDate,
-        startTime: prev.originalStartTime,
-        endTime: prev.originalEndTime,
-      });
-      return null;
+    const pending = pendingSlotMoveRef.current;
+    if (!pending || pending.slotId !== slotId) return;
+    // Cleared now, not after the commit, so a second quick click finds nothing left to revert
+    pendingSlotMoveRef.current = null;
+    setPendingSlotMove(null);
+    moveSlotMutation.mutate({
+      slotId,
+      date: pending.originalDate,
+      startTime: pending.originalStartTime,
+      endTime: pending.originalEndTime,
     });
   }, [moveSlotMutation]);
 

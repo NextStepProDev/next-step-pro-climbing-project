@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from './AuthContext'
 import type { AttachmentInput, TrainingKind } from '../types'
 
@@ -60,8 +60,12 @@ export function TrainingClipboardProvider({ children }: { children: React.ReactN
     }
   }, [user?.id])
 
+  // Memoised: the provider also re-renders when the signed-in user changes, which must not
+  // re-render every calendar reading the clipboard when the clipboard itself did not change.
+  const value = useMemo(() => ({ clipboard, setClipboard }), [clipboard])
+
   return (
-    <TrainingClipboardContext.Provider value={{ clipboard, setClipboard }}>
+    <TrainingClipboardContext.Provider value={value}>
       {children}
     </TrainingClipboardContext.Provider>
   )
