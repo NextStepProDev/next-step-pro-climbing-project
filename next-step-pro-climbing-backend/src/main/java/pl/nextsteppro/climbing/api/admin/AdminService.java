@@ -14,8 +14,6 @@ import pl.nextsteppro.climbing.domain.event.Event;
 import pl.nextsteppro.climbing.domain.event.EventRepository;
 import pl.nextsteppro.climbing.domain.event.EventType;
 import pl.nextsteppro.climbing.domain.reschedule.RescheduleRequestRepository;
-import pl.nextsteppro.climbing.domain.contact.ContactConversationRepository;
-import pl.nextsteppro.climbing.domain.reschedule.RescheduleRequestStatus;
 import pl.nextsteppro.climbing.domain.reservation.GuestReservation;
 import pl.nextsteppro.climbing.domain.reservation.GuestReservationRepository;
 import pl.nextsteppro.climbing.domain.reservation.Reservation;
@@ -40,11 +38,8 @@ import pl.nextsteppro.climbing.api.reservation.SeatBooking;
 import pl.nextsteppro.climbing.api.reservation.EventWaitlistService;
 import pl.nextsteppro.climbing.api.trainingcalendar.CommentFileSupport;
 import pl.nextsteppro.climbing.api.reservation.WaitlistService;
-import pl.nextsteppro.climbing.domain.waitlist.EventWaitlist;
 import pl.nextsteppro.climbing.domain.waitlist.EventWaitlistRepository;
-import pl.nextsteppro.climbing.domain.waitlist.Waitlist;
 import pl.nextsteppro.climbing.domain.waitlist.WaitlistRepository;
-import pl.nextsteppro.climbing.domain.waitlist.WaitlistStatus;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -86,10 +81,7 @@ public class AdminService {
     private final CommentFileSupport commentFileSupport;
     private final ReservedSeatRepository reservedSeatRepository;
     private final TrainingRequestRepository trainingRequestRepository;
-    private final pl.nextsteppro.climbing.api.trainingcalendar.TrainingCalendarService trainingCalendarService;
-    private final UnassignedSessionCounter unassignedSessionCounter;
     private final RescheduleRequestRepository rescheduleRequestRepository;
-    private final ContactConversationRepository contactConversationRepository;
 
     public AdminService(TimeSlotRepository timeSlotRepository,
                        EventRepository eventRepository,
@@ -107,11 +99,7 @@ public class AdminService {
                        CommentFileSupport commentFileSupport,
                        ReservedSeatRepository reservedSeatRepository,
                        TrainingRequestRepository trainingRequestRepository,
-                       pl.nextsteppro.climbing.api.trainingcalendar.TrainingCalendarService trainingCalendarService,
-                       UnassignedSessionCounter unassignedSessionCounter,
-                       RescheduleRequestRepository rescheduleRequestRepository,
-                       ContactConversationRepository contactConversationRepository) {
-        this.contactConversationRepository = contactConversationRepository;
+                       RescheduleRequestRepository rescheduleRequestRepository) {
         this.rescheduleRequestRepository = rescheduleRequestRepository;
         this.timeSlotRepository = timeSlotRepository;
         this.eventRepository = eventRepository;
@@ -131,8 +119,6 @@ public class AdminService {
         this.commentFileSupport = commentFileSupport;
         this.reservedSeatRepository = reservedSeatRepository;
         this.trainingRequestRepository = trainingRequestRepository;
-        this.trainingCalendarService = trainingCalendarService;
-        this.unassignedSessionCounter = unassignedSessionCounter;
     }
 
     @EvictCalendarCaches
@@ -538,102 +524,6 @@ public class AdminService {
             participants,
             guestParticipants
         );
-    }
-
-    @Transactional(readOnly = true)
-    public SlotWaitlistDto getSlotWaitlist(UUID slotId) {
-        TimeSlot slot = requireSlot(slotId);
-
-        List<Waitlist> entries = waitlistRepository.findBySlotIdAndStatusWithUser(slotId, WaitlistStatus.WAITING);
-        List<Waitlist> pending = waitlistRepository.findBySlotIdAndStatusWithUser(slotId, WaitlistStatus.PENDING_CONFIRMATION);
-
-        List<WaitlistAdminEntryDto> all = new java.util.ArrayList<>();
-        for (Waitlist w : pending) {
-            all.add(toWaitlistAdminEntryDto(w, null));
-        }
-        for (Waitlist w : entries) {
-            all.add(toWaitlistAdminEntryDto(w, null));
-        }
-
-        return new SlotWaitlistDto(slotId, slot.getDate(), slot.getStartTime(), slot.getEndTime(), all);
-    }
-
-    private WaitlistAdminEntryDto toWaitlistAdminEntryDto(Waitlist w, @Nullable Instant newSince) {
-        return new WaitlistAdminEntryDto(
-            w.getId(),
-            w.getUser().getId(),
-            w.getUser().getFullName(),
-            w.getUser().getEmail(),
-            w.getUser().getPhone(),
-            w.getPosition(),
-            w.getStatus().name(),
-            w.getConfirmationDeadline(),
-            w.getCreatedAt(),
-            newSince != null && w.getCreatedAt() != null && w.getCreatedAt().isAfter(newSince)
-        );
-    }
-
-    /** Mirror of {@link #getSlotWaitlist} for events — people with an active offer (PENDING) first. */
-    @Transactional(readOnly = true)
-    public EventWaitlistAdminDto getEventWaitlist(UUID eventId) {
-        Event event = requireEvent(eventId);
-
-        List<EventWaitlist> pending = eventWaitlistRepository.findByEventIdAndStatusWithUser(eventId, WaitlistStatus.PENDING_CONFIRMATION);
-        List<EventWaitlist> waiting = eventWaitlistRepository.findByEventIdAndStatusWithUser(eventId, WaitlistStatus.WAITING);
-
-        List<WaitlistAdminEntryDto> all = new ArrayList<>();
-        for (EventWaitlist w : pending) {
-            all.add(toEventWaitlistAdminEntryDto(w, null));
-        }
-        for (EventWaitlist w : waiting) {
-            all.add(toEventWaitlistAdminEntryDto(w, null));
-        }
-
-        return new EventWaitlistAdminDto(eventId, event.getTitle(), event.getStartDate(), event.getEndDate(), all);
-    }
-
-    private WaitlistAdminEntryDto toEventWaitlistAdminEntryDto(EventWaitlist w, @Nullable Instant newSince) {
-        return new WaitlistAdminEntryDto(
-            w.getId(),
-            w.getUser().getId(),
-            w.getUser().getFullName(),
-            w.getUser().getEmail(),
-            w.getUser().getPhone(),
-            w.getPosition(),
-            w.getStatus().name(),
-            w.getConfirmationDeadline(),
-            w.getCreatedAt(),
-            newSince != null && w.getCreatedAt() != null && w.getCreatedAt().isAfter(newSince)
-        );
-    }
-
-    /**
-     * Global "Waitlists" view (Reservations tab): all upcoming slots/events someone is
-     * currently waiting for. Entries for past dates are skipped (there is nothing left to
-     * backfill, and WAITING entries on past slots can linger in the database).
-     */
-    @Transactional(readOnly = true)
-    public AdminWaitlistsDto getAdminWaitlists(UUID adminId) {
-        LocalDate today = LocalDate.now(WARSAW);
-        Instant newSince = requireUser(adminId).getAdminReservationsSeenAt();
-
-        Map<UUID, SlotWaitlistGroupDto> slotGroups = new LinkedHashMap<>();
-        for (Waitlist w : waitlistRepository.findActiveForUpcomingSlots(today)) {
-            TimeSlot slot = w.getTimeSlot();
-            slotGroups.computeIfAbsent(slot.getId(), id -> new SlotWaitlistGroupDto(
-                id, slot.getDate(), slot.getStartTime(), slot.getEndTime(), slot.getDisplayTitle(), new ArrayList<>()
-            )).entries().add(toWaitlistAdminEntryDto(w, newSince));
-        }
-
-        Map<UUID, EventWaitlistAdminDto> eventGroups = new LinkedHashMap<>();
-        for (EventWaitlist w : eventWaitlistRepository.findActiveForUpcomingEvents(today)) {
-            Event event = w.getEvent();
-            eventGroups.computeIfAbsent(event.getId(), id -> new EventWaitlistAdminDto(
-                id, event.getTitle(), event.getStartDate(), event.getEndDate(), new ArrayList<>()
-            )).entries().add(toEventWaitlistAdminEntryDto(w, newSince));
-        }
-
-        return new AdminWaitlistsDto(List.copyOf(slotGroups.values()), List.copyOf(eventGroups.values()));
     }
 
     @EvictCalendarCaches
@@ -1148,43 +1038,6 @@ public class AdminService {
         for (ReservedSeat rs : seats) {
             if (rs.getNotifiedAt() != null) rs.clearNotified();
         }
-    }
-
-    // ---- Admin panel notifications ----
-
-    /**
-     * Badge counters: pending training requests (inherent state — PENDING) plus new
-     * reservations and waitlist joins since last "read" (per-admin marker
-     * {@code adminReservationsSeenAt}, reset by entering the Reservations tab via
-     * {@link #markReservationsSeen}), plus newly confirmed accounts since this admin's separate
-     * {@code adminUsersSeenAt} marker ({@link #markUsersSeen}).
-     */
-    @Transactional(readOnly = true)
-    public AdminNotificationsDto getNotifications(UUID adminId) {
-        User admin = requireUser(adminId);
-        int pendingRequests = trainingRequestRepository.countByStatus(TrainingRequestStatus.PENDING);
-        int newReservations = reservationRepository.countConfirmedCreatedAfter(admin.getAdminReservationsSeenAt());
-        int newWaitlistEntries = waitlistRepository.countActiveCreatedAfter(admin.getAdminReservationsSeenAt())
-            + eventWaitlistRepository.countActiveCreatedAfter(admin.getAdminReservationsSeenAt());
-        long athleteActivity = trainingCalendarService.getTotalAthleteActivity(adminId);
-        // Deliberately unfiltered by role: an admin auto-promoted at registration is still a new
-        // confirmed account, and the badge clears on the first visit to the Users list anyway.
-        int newUsers = userRepository.countByEmailVerifiedAtAfter(admin.getAdminUsersSeenAt());
-        int unassignedSessions = unassignedSessionCounter.countUnassigned(LocalDate.now(WARSAW));
-        int pendingReschedules = rescheduleRequestRepository.countByStatus(RescheduleRequestStatus.PENDING);
-        int unreadMessages = contactConversationRepository.countUnreadForStaff();
-        return new AdminNotificationsDto(pendingRequests, newReservations, newWaitlistEntries,
-            athleteActivity, newUsers, unassignedSessions, pendingReschedules, unreadMessages);
-    }
-
-    public void markReservationsSeen(UUID adminId) {
-        User admin = requireUser(adminId);
-        admin.markAdminReservationsSeen();
-    }
-
-    public void markUsersSeen(UUID adminId) {
-        User admin = requireUser(adminId);
-        admin.markAdminUsersSeen();
     }
 
     /**

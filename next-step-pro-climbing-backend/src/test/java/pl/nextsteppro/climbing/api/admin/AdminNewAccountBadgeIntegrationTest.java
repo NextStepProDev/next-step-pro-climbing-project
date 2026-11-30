@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The admin panel badge for newly confirmed accounts.
  *
- * <p>Reads the counter through {@link AdminService#getNotifications} rather than the repository
+ * <p>Reads the counter through {@link AdminNotificationService#getNotifications} rather than the repository
  * method behind it, because what is worth pinning down is the pairing: which marker the count is
  * measured against, and that clearing that marker — and only that one — makes the badge go away.
  *
@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AdminNewAccountBadgeIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
-    private AdminService adminService;
+    private AdminNotificationService adminNotificationService;
 
     @Autowired
     private AccountConfirmation accountConfirmation;
@@ -49,7 +49,7 @@ class AdminNewAccountBadgeIntegrationTest extends BaseIntegrationTest {
         adminId = userRepository.save(admin).getId();
         // The admin's own account is not what these tests are about; start them from a read panel
         // so the assertions below are not each off by one for a reason no reader could guess.
-        adminService.markUsersSeen(adminId);
+        adminNotificationService.markUsersSeen(adminId);
     }
 
     /** Saves first, then confirms: the activity entry points at the account, which has to exist. */
@@ -66,7 +66,7 @@ class AdminNewAccountBadgeIntegrationTest extends BaseIntegrationTest {
     void shouldCountAnAccountConfirmedAfterTheMarker() {
         confirmedClient("fresh@example.com", AccountConfirmation.ConfirmationSource.EMAIL_LINK);
 
-        assertEquals(1, adminService.getNotifications(adminId).newUsers());
+        assertEquals(1, adminNotificationService.getNotifications(adminId).newUsers());
     }
 
     @Test
@@ -75,7 +75,7 @@ class AdminNewAccountBadgeIntegrationTest extends BaseIntegrationTest {
         // would silently miss an entire route into the service.
         confirmedClient("google@example.com", AccountConfirmation.ConfirmationSource.OAUTH);
 
-        assertEquals(1, adminService.getNotifications(adminId).newUsers());
+        assertEquals(1, adminNotificationService.getNotifications(adminId).newUsers());
     }
 
     @Test
@@ -86,16 +86,16 @@ class AdminNewAccountBadgeIntegrationTest extends BaseIntegrationTest {
         pending.setRole(UserRole.USER);
         userRepository.save(pending);
 
-        assertEquals(0, adminService.getNotifications(adminId).newUsers());
+        assertEquals(0, adminNotificationService.getNotifications(adminId).newUsers());
     }
 
     @Test
     void shouldStopCountingOnceTheAdminHasReadThem() {
         confirmedClient("fresh@example.com", AccountConfirmation.ConfirmationSource.EMAIL_LINK);
 
-        adminService.markUsersSeen(adminId);
+        adminNotificationService.markUsersSeen(adminId);
 
-        assertEquals(0, adminService.getNotifications(adminId).newUsers());
+        assertEquals(0, adminNotificationService.getNotifications(adminId).newUsers());
     }
 
     @Test
@@ -104,9 +104,9 @@ class AdminNewAccountBadgeIntegrationTest extends BaseIntegrationTest {
         // the admin has not looked at.
         confirmedClient("fresh@example.com", AccountConfirmation.ConfirmationSource.EMAIL_LINK);
 
-        adminService.markReservationsSeen(adminId);
+        adminNotificationService.markReservationsSeen(adminId);
 
-        assertEquals(1, adminService.getNotifications(adminId).newUsers());
+        assertEquals(1, adminNotificationService.getNotifications(adminId).newUsers());
     }
 
     @Test

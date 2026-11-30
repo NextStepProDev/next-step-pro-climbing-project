@@ -31,14 +31,20 @@ public class AdminController {
 
     private final AdminService adminService;
     private final AdminUserService adminUserService;
+    private final AdminNotificationService adminNotificationService;
+    private final AdminWaitlistQueryService adminWaitlistQueryService;
     private final ActivityLogService activityLogService;
     private final GuestAssignmentService guestAssignmentService;
 
     public AdminController(AdminService adminService, AdminUserService adminUserService,
+                           AdminNotificationService adminNotificationService,
+                           AdminWaitlistQueryService adminWaitlistQueryService,
                            ActivityLogService activityLogService,
                            GuestAssignmentService guestAssignmentService) {
         this.adminService = adminService;
         this.adminUserService = adminUserService;
+        this.adminNotificationService = adminNotificationService;
+        this.adminWaitlistQueryService = adminWaitlistQueryService;
         this.activityLogService = activityLogService;
         this.guestAssignmentService = guestAssignmentService;
     }
@@ -205,20 +211,20 @@ public class AdminController {
     @GetMapping("/slots/{slotId}/waitlist")
     public ResponseEntity<SlotWaitlistDto> getSlotWaitlist(
             @Parameter(description = "Slot UUID") @PathVariable UUID slotId) {
-        return ResponseEntity.ok(adminService.getSlotWaitlist(slotId));
+        return ResponseEntity.ok(adminWaitlistQueryService.getSlotWaitlist(slotId));
     }
 
     @Operation(summary = "Event waitlist", description = "Returns the waiting queue (WAITING + PENDING_CONFIRMATION) for an event.")
     @GetMapping("/events/{eventId}/waitlist")
     public ResponseEntity<EventWaitlistAdminDto> getEventWaitlist(
             @Parameter(description = "Event UUID") @PathVariable UUID eventId) {
-        return ResponseEntity.ok(adminService.getEventWaitlist(eventId));
+        return ResponseEntity.ok(adminWaitlistQueryService.getEventWaitlist(eventId));
     }
 
     @Operation(summary = "All active waitlists", description = "Upcoming slots and events with someone on the waitlist, grouped per slot/event.")
     @GetMapping("/waitlists")
     public ResponseEntity<AdminWaitlistsDto> getAdminWaitlists(@CurrentUserId UUID adminId) {
-        return ResponseEntity.ok(adminService.getAdminWaitlists(adminId));
+        return ResponseEntity.ok(adminWaitlistQueryService.getAdminWaitlists(adminId));
     }
 
     @Operation(summary = "Slot invitees", description = "Returns users with invitation-held seats (prefill for the edit form).")
@@ -692,7 +698,7 @@ public class AdminController {
     )
     @GetMapping("/notifications")
     public ResponseEntity<AdminNotificationsDto> getNotifications(@CurrentUserId UUID adminId) {
-        return ResponseEntity.ok(adminService.getNotifications(adminId));
+        return ResponseEntity.ok(adminNotificationService.getNotifications(adminId));
     }
 
     @Tag(name = "Admin - Notifications")
@@ -702,7 +708,7 @@ public class AdminController {
     )
     @PostMapping("/notifications/reservations-seen")
     public ResponseEntity<Void> markReservationsSeen(@CurrentUserId UUID adminId) {
-        adminService.markReservationsSeen(adminId);
+        adminNotificationService.markReservationsSeen(adminId);
         return ResponseEntity.noContent().build();
     }
 
@@ -713,7 +719,7 @@ public class AdminController {
     )
     @PostMapping("/notifications/users-seen")
     public ResponseEntity<Void> markUsersSeen(@CurrentUserId UUID adminId) {
-        adminService.markUsersSeen(adminId);
+        adminNotificationService.markUsersSeen(adminId);
         return ResponseEntity.noContent().build();
     }
 }
