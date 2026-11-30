@@ -448,14 +448,14 @@ export function CalendarPage() {
     });
   }, []);
 
-  // Auto-revert on SPA navigation away (component unmount)
+  // Auto-revert on SPA navigation away (component unmount). fireRevertFetch never changes, so
+  // this cleanup runs on unmount only; the move is read from the ref at that moment.
   useEffect(() => {
     return () => {
       const pending = pendingSlotMoveRef.current;
       if (pending) fireRevertFetch(pending);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [fireRevertFetch]);
 
   // Auto-revert on page refresh / tab close
   useEffect(() => {
