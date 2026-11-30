@@ -10,6 +10,7 @@ import { Button } from '../ui/Button'
 import { SuccessCheckmark } from '../ui/SuccessCheckmark'
 import { ShareButtons } from '../ui/ShareButtons'
 import { renderRichText } from '../../utils/renderRichText'
+import { invalidateEventBooking } from '../../utils/bookingInvalidation'
 import { AddToCalendarButton } from '../ui/AddToCalendarButton'
 import { CompleteProfileModal } from '../ui/CompleteProfileModal'
 import { useAuth } from '../../context/AuthContext'
@@ -121,9 +122,7 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
     mutationFn: (data: { eventId: string; comment?: string; participants: number }) =>
       reservationApi.createForEvent(data.eventId, data.comment, data.participants),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
-      queryClient.invalidateQueries({ queryKey: ['reservations'] })
-      queryClient.invalidateQueries({ queryKey: ['eventSummary', event?.id] })
+      invalidateEventBooking(queryClient, event?.id)
       setComment('')
       setParticipants(1)
       setShowSuccess(true)
@@ -133,9 +132,7 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
   const cancelMutation = useMutation({
     mutationFn: (eventId: string) => reservationApi.cancelForEvent(eventId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
-      queryClient.invalidateQueries({ queryKey: ['reservations'] })
-      queryClient.invalidateQueries({ queryKey: ['eventSummary', event?.id] })
+      invalidateEventBooking(queryClient, event?.id)
       onClose()
     },
   })
@@ -144,37 +141,28 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
     mutationFn: (participants: number) => reservationApi.updateEventParticipants(ev!.id, participants),
     onSuccess: () => {
       setUserEditParticipants(null)
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
-      queryClient.invalidateQueries({ queryKey: ['reservations'] })
-      queryClient.invalidateQueries({ queryKey: ['eventSummary', event?.id] })
+      invalidateEventBooking(queryClient, event?.id)
     },
   })
 
   const joinWaitlistMutation = useMutation({
     mutationFn: (eventId: string) => reservationApi.joinEventWaitlist(eventId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['eventSummary', event?.id] })
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
-      // The navbar badge and "My reservations" list the queue; the slot modal refreshes its twin.
-      queryClient.invalidateQueries({ queryKey: ['reservations', 'event-waitlist'] })
+      invalidateEventBooking(queryClient, event?.id)
     },
   })
 
   const leaveWaitlistMutation = useMutation({
     mutationFn: (eventId: string) => reservationApi.leaveEventWaitlist(eventId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['eventSummary', event?.id] })
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
-      queryClient.invalidateQueries({ queryKey: ['reservations', 'event-waitlist'] })
+      invalidateEventBooking(queryClient, event?.id)
     },
   })
 
   const confirmOfferMutation = useMutation({
     mutationFn: (waitlistId: string) => reservationApi.confirmEventWaitlistOffer(waitlistId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
-      queryClient.invalidateQueries({ queryKey: ['reservations'] })
-      queryClient.invalidateQueries({ queryKey: ['eventSummary', event?.id] })
+      invalidateEventBooking(queryClient, event?.id)
       onClose()
     },
   })

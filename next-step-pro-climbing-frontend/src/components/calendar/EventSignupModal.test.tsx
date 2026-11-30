@@ -186,14 +186,16 @@ describe('EventSignupModal — joining the waitlist', () => {
     const full = event({ maxParticipants: 1, currentParticipants: 1 })
     summary = () => full
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    // What the navbar badge holds; asserting on the cache, not on the exact key passed, so a
+    // broader prefix still counts and a forgotten one still fails.
+    client.setQueryData(['reservations', 'event-waitlist'], [])
     render(tree(full, true, vi.fn(), client))
 
     await user.click(await screen.findByText('event.waitlist.join'))
 
     await waitFor(() => expect(joinEventWaitlist).toHaveBeenCalledWith('event-1'))
     await waitFor(() =>
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['reservations', 'event-waitlist'] }))
+      expect(client.getQueryState(['reservations', 'event-waitlist'])?.isInvalidated).toBe(true))
     summary = () => event()
   })
 })

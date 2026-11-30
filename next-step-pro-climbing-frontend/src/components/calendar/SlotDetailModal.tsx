@@ -12,6 +12,7 @@ import { ShareButtons } from "../ui/ShareButtons";
 import { SlotKindPicker } from "./SlotKindPicker";
 import { slotKindOf, slotKindFlags, type SlotKind } from "../../utils/slotKind";
 import { renderRichText } from "../../utils/renderRichText";
+import { invalidateSlotBooking } from "../../utils/bookingInvalidation";
 import { AddToCalendarButton } from "../ui/AddToCalendarButton";
 import { CompleteProfileModal } from "../ui/CompleteProfileModal";
 import { DateInput } from "../ui/DateInput";
@@ -129,9 +130,7 @@ export function SlotDetailModal({
       participants: number;
     }) => reservationApi.create(data.slotId, data.comment, data.participants),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["calendar"] });
-      queryClient.invalidateQueries({ queryKey: ["slot"] });
-      queryClient.invalidateQueries({ queryKey: ["reservations"] });
+      invalidateSlotBooking(queryClient);
       setComment("");
       setShowSuccess(true);
     },
@@ -140,9 +139,7 @@ export function SlotDetailModal({
   const cancelMutation = useMutation({
     mutationFn: (reservationId: string) => reservationApi.cancel(reservationId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["calendar"] });
-      queryClient.invalidateQueries({ queryKey: ["slot"] });
-      queryClient.invalidateQueries({ queryKey: ["reservations"] });
+      invalidateSlotBooking(queryClient);
       onClose();
     },
   });
@@ -150,9 +147,7 @@ export function SlotDetailModal({
   const joinWaitlistMutation = useMutation({
     mutationFn: (slotId: string) => reservationApi.joinWaitlist(slotId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["calendar"] });
-      queryClient.invalidateQueries({ queryKey: ["slot"] });
-      queryClient.invalidateQueries({ queryKey: ["reservations", "waitlist"] });
+      invalidateSlotBooking(queryClient);
       onClose();
     },
   });
@@ -160,9 +155,7 @@ export function SlotDetailModal({
   const leaveWaitlistMutation = useMutation({
     mutationFn: (slotId: string) => reservationApi.leaveWaitlist(slotId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["calendar"] });
-      queryClient.invalidateQueries({ queryKey: ["slot"] });
-      queryClient.invalidateQueries({ queryKey: ["reservations", "waitlist"] });
+      invalidateSlotBooking(queryClient);
       onClose();
     },
   });
@@ -170,9 +163,7 @@ export function SlotDetailModal({
   const confirmOfferMutation = useMutation({
     mutationFn: (waitlistId: string) => reservationApi.confirmWaitlistOffer(waitlistId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["calendar"] });
-      queryClient.invalidateQueries({ queryKey: ["slot"] });
-      queryClient.invalidateQueries({ queryKey: ["reservations"] });
+      invalidateSlotBooking(queryClient);
       onClose();
     },
   });
