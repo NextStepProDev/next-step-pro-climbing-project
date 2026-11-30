@@ -1,6 +1,7 @@
 import i18n from '../i18n'
 import { compressImage, validateImageFile } from '../utils/imageUtils'
 import { ApiError, parseRetryAfter } from '../utils/errors'
+import type { UpdateTimeSlotRequest } from '../utils/slotEdit'
 import type {
   AssetDto,
   CommentTarget,
@@ -948,7 +949,7 @@ export const adminApi = {
   // notifiedCount = how many participants the edit actually mailed (people who switched email
   // notifications off are not counted, because they were not written to either).
   // hadParticipants tells the two silences apart: nobody booked vs booked and not written to.
-  updateTimeSlot: (slotId: string, data: { date?: string; startTime?: string; endTime?: string; maxParticipants?: number; title?: string; isAvailabilityWindow?: boolean; isUnavailable?: boolean; sendNotifications?: boolean; invitedUserIds?: string[] }) =>
+  updateTimeSlot: (slotId: string, data: UpdateTimeSlotRequest) =>
     fetchApi<{ slot: TimeSlotAdmin; notifiedCount: number; hadParticipants: boolean }>(`/admin/slots/${slotId}`, {
       method: 'PUT',
       body: JSON.stringify(data),

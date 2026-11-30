@@ -20,7 +20,8 @@ import { InviteNotifySection } from '../../components/ui/InviteNotifySection'
 import { ParticipantsSection } from '../../components/admin/ParticipantsSection'
 import { CreateSlotModal } from '../../components/calendar/CreateSlotModal'
 import { SlotKindPicker } from '../../components/calendar/SlotKindPicker'
-import { slotKindOf, slotKindFlags, type SlotKind } from '../../utils/slotKind'
+import { slotKindOf, type SlotKind } from '../../utils/slotKind'
+import { canManageSlotInvites, slotUpdateRequest, type UpdateTimeSlotRequest } from '../../utils/slotEdit'
 import { WaitlistEntryList } from './AdminReservationsPanel'
 import { useDateLocale } from '../../utils/dateFnsLocale'
 import { useDirty } from '../../hooks/useDirty'
@@ -578,7 +579,7 @@ function EditSlotModal({
   // form, which closes on save, so the two-step flow was easy to abandon halfway. Chained inside
   // mutationFn rather than onSuccess so the order is guaranteed and both errors land on one call.
   const updateMutation = useMutation({
-    mutationFn: async ({ sendInvites, ...data }: { date?: string; startTime?: string; endTime?: string; maxParticipants?: number; title?: string; isAvailabilityWindow?: boolean; isUnavailable?: boolean; invitedUserIds?: string[]; sendInvites?: boolean }) => {
+    mutationFn: async ({ sendInvites, ...data }: UpdateTimeSlotRequest & { sendInvites?: boolean }) => {
       const result = await adminApi.updateTimeSlot(slot!.id, data)
       const notified = sendInvites ? await adminApi.notifySlotInvites(slot!.id) : null
       return { result, notified }
@@ -597,22 +598,11 @@ function EditSlotModal({
   const submitEdit = (sendInvites: boolean) => {
     if (timeError) return
     updateMutation.mutate({
-      date: form.date,
-      startTime: form.startTime,
-      endTime: form.endTime,
-      // Capacity is left out for an absence so a slot that still has people booked
-      // fails with "cannot mark unavailable", not with a capacity error.
-      ...(isUnavailable ? {} : { maxParticipants: isRegular ? form.maxParticipants : 1 }),
-      title: form.title || '',
-      ...slotKindFlags(form.kind),
-      // Left out until the invitations have loaded: absent means "leave them alone", [] means
-      // "withdraw them all" — and a save before the list arrived (or after it failed) sent [] for
-      // a title change. The same guard as SlotDetailModal.
-      ...(!isRegular
-        ? { invitedUserIds: [] }
-        : invitesData !== undefined
-          ? { invitedUserIds: invited.map((u) => u.userId) }
-          : {}),
+      ...slotUpdateRequest(form, {
+        manageable: canManageSlotInvites(form.kind, slot?.eventId),
+        loaded: invitesData !== undefined,
+        userIds: invited.map((u) => u.userId),
+      }),
       sendInvites,
     })
   }
@@ -623,7 +613,6 @@ function EditSlotModal({
     ? t('slots.endAfterStart')
     : null
   const isRegular = form.kind === 'REGULAR'
-  const isUnavailable = form.kind === 'UNAVAILABLE'
 
   // Counted off the picker's current list, so an invitee added in this session enables it before
   // the save. The term check matters because saving a moved slot resets every mailed invitation

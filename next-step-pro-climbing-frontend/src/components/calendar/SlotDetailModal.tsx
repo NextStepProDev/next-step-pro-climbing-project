@@ -10,9 +10,10 @@ import { Button } from "../ui/Button";
 import { SuccessCheckmark } from "../ui/SuccessCheckmark";
 import { ShareButtons } from "../ui/ShareButtons";
 import { SlotKindPicker } from "./SlotKindPicker";
-import { slotKindOf, slotKindFlags, type SlotKind } from "../../utils/slotKind";
+import { slotKindOf, type SlotKind } from "../../utils/slotKind";
 import { renderRichText } from "../../utils/renderRichText";
 import { invalidateSlotBooking } from "../../utils/bookingInvalidation";
+import { canManageSlotInvites, slotUpdateRequest, type UpdateTimeSlotRequest } from "../../utils/slotEdit";
 import { AddToCalendarButton } from "../ui/AddToCalendarButton";
 import { CompleteProfileModal } from "../ui/CompleteProfileModal";
 import { DateInput } from "../ui/DateInput";
@@ -207,7 +208,7 @@ export function SlotDetailModal({
   // save — so the two-step flow was easy to walk away from halfway. Chaining inside mutationFn
   // rather than in onSuccess keeps the order guaranteed and both errors on one mutation.
   const editSlotMutation = useMutation({
-    mutationFn: async ({ sendInvites, ...data }: { date: string; startTime: string; endTime: string; maxParticipants?: number; title: string; isAvailabilityWindow: boolean; isUnavailable: boolean; invitedUserIds?: string[]; sendInvites?: boolean }) => {
+    mutationFn: async ({ sendInvites, ...data }: UpdateTimeSlotRequest & { sendInvites?: boolean }) => {
       const result = await adminApi.updateTimeSlot(slot!.id, data);
       const notified = sendInvites ? await adminApi.notifySlotInvites(slot!.id) : null;
       return { result, notified };
@@ -314,16 +315,7 @@ export function SlotDetailModal({
   const baselineInvited = invitesData ?? [];
   const invited = editedInvited ?? baselineInvited;
   const invitedDirty = !sameInvitees(invited, baselineInvited);
-  // Held seats belong to a bookable slot only; an event's own slot keeps them on the event.
-  const canManageInvites = editForm.kind === 'REGULAR' && !slot.eventId;
-  // `undefined` means "leave the invitations alone" — which is exactly what an unresolved query
-  // means here. Sending [] before the baseline lands would silently withdraw every invitation
-  // the slot already has, and the admin would only find out from the people who stopped coming.
-  const invitedUserIdsForSave = !canManageInvites
-    ? []
-    : invitesData !== undefined
-      ? invited.map((u) => u.userId)
-      : undefined;
+  const canManageInvites = canManageSlotInvites(editForm.kind, slot.eventId);
 
   const editDirty = JSON.stringify(editForm) !== JSON.stringify(editBaseline) || invitedDirty;
 
@@ -337,17 +329,11 @@ export function SlotDetailModal({
   const saveEdit = (sendInvites: boolean) => {
     if (editForm.endTime <= editForm.startTime) return;
     editSlotMutation.mutate({
-      date: editForm.date,
-      startTime: editForm.startTime,
-      endTime: editForm.endTime,
-      // Capacity is omitted for an absence: a slot that still has people
-      // booked must fail as "cannot mark unavailable", not as a capacity error.
-      ...(editForm.kind === 'UNAVAILABLE'
-        ? {}
-        : { maxParticipants: editForm.kind === 'WINDOW' ? 1 : editForm.maxParticipants }),
-      title: editForm.title || '',
-      ...slotKindFlags(editForm.kind),
-      ...(invitedUserIdsForSave ? { invitedUserIds: invitedUserIdsForSave } : {}),
+      ...slotUpdateRequest(editForm, {
+        manageable: canManageInvites,
+        loaded: invitesData !== undefined,
+        userIds: invited.map((u) => u.userId),
+      }),
       sendInvites,
     });
   };
