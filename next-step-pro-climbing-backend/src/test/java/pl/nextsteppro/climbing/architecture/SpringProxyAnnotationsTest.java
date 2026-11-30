@@ -88,7 +88,7 @@ class SpringProxyAnnotationsTest {
             %s
 
             Either make the method public, or move the annotation to the public entry point that \
-            calls it (see AdminService.createDefaultSlotsForEvent for the documented pattern where \
+            calls it (see AdminParticipantService.createDefaultSlotsForEvent for the documented pattern where \
             the caller evicts on a private method's behalf).""".formatted(String.join("\n", offenders)));
     }
 

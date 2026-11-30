@@ -563,7 +563,7 @@ public class ReservationService {
         activityLogService.logReservationUpdated(user, slot, participants);
 
         // Lowering the participant count frees a seat — notify the waitlist (consistent with cancelling
-        // and with the admin-side counterpart in AdminService.updateReservationParticipants).
+        // and with the admin-side counterpart in AdminParticipantService.updateReservationParticipants).
         if (participants < oldParticipants) {
             waitlistService.notifyAll(slot.getId());
             if (slot.belongsToEvent()) {
@@ -619,7 +619,7 @@ public class ReservationService {
         activityLogService.logEventReservationUpdated(user, event, participants);
 
         // Lowering the participant count frees a seat — notify the waitlist (consistent with leaving
-        // and with the admin-side counterpart in AdminService.updateEventReservationParticipants).
+        // and with the admin-side counterpart in AdminParticipantService.updateEventReservationParticipants).
         if (participants < currentUserParticipants) {
             eventWaitlistService.notifyAll(eventId);
             for (TimeSlot slot : slots) {

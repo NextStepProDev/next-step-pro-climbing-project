@@ -47,7 +47,7 @@ class RescheduleRequestIntegrationTest extends BaseIntegrationTest {
     @Autowired private RescheduleService rescheduleService;
     @Autowired private AdminRescheduleTestAccess admin;
     @Autowired private ReservationService reservationService;
-    @Autowired private pl.nextsteppro.climbing.api.admin.AdminService adminService;
+    @Autowired private pl.nextsteppro.climbing.api.admin.AdminParticipantService adminParticipantService;
     @Autowired private RescheduleRequestRepository requestRepository;
 
     private User coach;
@@ -221,7 +221,7 @@ class RescheduleRequestIntegrationTest extends BaseIntegrationTest {
         flushAndClear();
 
         // One day gone, the other still booked — the request about the whole course still stands.
-        adminService.cancelReservationByAdmin(firstDay);
+        adminParticipantService.cancelReservationByAdmin(firstDay);
         flushAndClear();
 
         assertEquals(RescheduleRequestStatus.PENDING, requestRepository.findById(requestId).orElseThrow().getStatus());
