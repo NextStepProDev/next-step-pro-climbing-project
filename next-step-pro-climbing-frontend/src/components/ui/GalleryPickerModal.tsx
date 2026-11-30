@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft } from 'lucide-react'
 import { useState } from 'react'
@@ -25,8 +25,7 @@ export function GalleryPickerModal({ isOpen, onClose, onSelect }: GalleryPickerM
 
   const { data: albumDetail, isLoading: photosLoading } = useQuery({
     queryKey: ['gallery', 'album', selectedAlbumId],
-    queryFn: () => galleryApi.getAlbum(selectedAlbumId!),
-    enabled: isOpen && selectedAlbumId !== null,
+    queryFn: isOpen && selectedAlbumId !== null ? () => galleryApi.getAlbum(selectedAlbumId) : skipToken,
     // Detail by id opts out of the global keepPreviousData: album B must not show album A's photos
     // while it loads — a click in that moment picked a photo from the wrong album.
     placeholderData: undefined,

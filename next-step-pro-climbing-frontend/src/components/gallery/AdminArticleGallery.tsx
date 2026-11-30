@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Check, Images } from 'lucide-react'
 import clsx from 'clsx'
@@ -97,8 +97,7 @@ export function AdminGalleryBlockPreview({ albumId, caption }: { albumId: string
 
   const { data: album, isLoading, isError } = useQuery({
     queryKey: ['admin', 'gallery', 'album', albumId],
-    queryFn: () => adminGalleryApi.getAlbum(albumId!),
-    enabled: !!albumId,
+    queryFn: albumId ? () => adminGalleryApi.getAlbum(albumId) : skipToken,
     placeholderData: undefined,
     retry: false,
   })

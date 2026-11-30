@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRevokePendingPreviewsOnUnmount } from '../../hooks/useRevokePendingPreviewsOnUnmount'
 import { getErrorMessage } from '../../utils/errors'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   BookOpen,
@@ -136,8 +136,7 @@ export function AdminCoursesPanel() {
 
   const { data: detail, isLoading: detailLoading } = useQuery({
     queryKey: ['admin', 'courses', selectedCourseId],
-    queryFn: () => adminCoursesApi.getById(selectedCourseId!),
-    enabled: !!selectedCourseId && view === 'edit',
+    queryFn: selectedCourseId && view === 'edit' ? () => adminCoursesApi.getById(selectedCourseId) : skipToken,
     // Detail-by-id feeding the edit form: opening a different course must not
     // flash the previous one's content. Opt out of the global keepPreviousData.
     placeholderData: undefined,

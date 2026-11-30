@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { format } from 'date-fns'
@@ -597,8 +597,7 @@ export function EditEventModal({
   const [editedInvited, setEditedInvited] = useState<InvitedUser[] | null>(null)
   const { data: invitesData } = useQuery({
     queryKey: ['admin', 'eventInvites', event?.id],
-    queryFn: () => adminApi.getEventInvites(event!.id),
-    enabled: !!event && isOpen,
+    queryFn: event && isOpen ? () => adminApi.getEventInvites(event.id) : skipToken,
   })
   const baselineInvited = invitesData ?? []
   const invited = editedInvited ?? baselineInvited

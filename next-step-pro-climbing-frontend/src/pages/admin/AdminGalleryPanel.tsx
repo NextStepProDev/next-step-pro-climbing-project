@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFocusTrap } from '../../utils/useFocusTrap'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Image as ImageIcon, Plus, Pencil, Trash2, Upload, ChevronUp, ChevronDown, Star, Eye, EyeOff, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { adminGalleryApi } from '../../api/client'
 import type { AlbumAdmin, CreateAlbumRequest, UpdateAlbumRequest, UpdatePhotoRequest } from '../../types'
@@ -67,8 +67,7 @@ export function AdminGalleryPanel() {
 
   const { data: albumDetail } = useQuery({
     queryKey: ['admin', 'gallery', 'album', expandedAlbumId],
-    queryFn: () => adminGalleryApi.getAlbum(expandedAlbumId!),
-    enabled: !!expandedAlbumId,
+    queryFn: expandedAlbumId ? () => adminGalleryApi.getAlbum(expandedAlbumId) : skipToken,
     // Detail-by-id: expanding a different album must not flash the previously
     // expanded album's photos. Opt out of the global keepPreviousData.
     placeholderData: undefined,

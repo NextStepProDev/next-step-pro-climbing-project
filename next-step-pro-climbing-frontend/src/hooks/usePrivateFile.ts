@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { fetchPrivateFile } from '../api/client'
 
 /**
@@ -16,8 +16,7 @@ export function usePrivateFile(url: string | null, enabled = true) {
   const query = useQuery({
     // The BLOB is what is cached, never the object URL — see useObjectUrl below.
     queryKey: ['privateFile', url],
-    queryFn: () => fetchPrivateFile(url!),
-    enabled: enabled && !!url,
+    queryFn: enabled && url ? () => fetchPrivateFile(url) : skipToken,
     staleTime: Infinity,
     // A missing file is missing (deleted, or swept by retention); retrying cannot help and would
     // multiply requests across a thread full of images.

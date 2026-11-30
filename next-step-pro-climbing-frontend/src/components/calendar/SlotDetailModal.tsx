@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
 import { Building2, Clock, Users, Calendar, Clock3, Phone, Trash2, AlertTriangle, Pencil, Ban } from "lucide-react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Modal } from "../ui/Modal";
 import { ConfirmModal } from "../ui/ConfirmModal";
@@ -171,8 +171,7 @@ export function SlotDetailModal({
 
   const { data: deleteConfirmParticipants } = useQuery({
     queryKey: ['admin', 'participants', slot?.id],
-    queryFn: () => adminApi.getSlotParticipants(slot!.id),
-    enabled: isAdmin && showDeleteConfirm && !!slot,
+    queryFn: isAdmin && showDeleteConfirm && slot ? () => adminApi.getSlotParticipants(slot.id) : skipToken,
   });
 
   // Fetched when the admin opens the edit form, or when the slot holds seats for somebody — the
@@ -183,8 +182,9 @@ export function SlotDetailModal({
   // roster. A slot belonging to an event is skipped — held seats hang off the event there.
   const { data: invitesData } = useQuery({
     queryKey: ['admin', 'slotInvites', slot?.id],
-    queryFn: () => adminApi.getSlotInvites(slot!.id),
-    enabled: isAdmin && !!slot && !slot.eventId && (editMode || (slot.reservedSeats ?? 0) > 0),
+    queryFn: isAdmin && slot && !slot.eventId && (editMode || (slot.reservedSeats ?? 0) > 0)
+      ? () => adminApi.getSlotInvites(slot.id)
+      : skipToken,
   });
 
   const deleteSlotMutation = useMutation({

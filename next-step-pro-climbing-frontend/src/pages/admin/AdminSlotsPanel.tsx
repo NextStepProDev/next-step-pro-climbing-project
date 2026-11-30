@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { TFunction } from 'i18next'
 import { Link } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
 import type { Locale } from 'date-fns'
@@ -95,8 +95,7 @@ export function AdminSlotsPanel() {
 
   const { data: participants } = useQuery({
     queryKey: ['admin', 'participants', selectedSlotId],
-    queryFn: () => adminApi.getSlotParticipants(selectedSlotId!),
-    enabled: !!selectedSlotId && showParticipantsModal,
+    queryFn: selectedSlotId && showParticipantsModal ? () => adminApi.getSlotParticipants(selectedSlotId) : skipToken,
     // Detail-by-id feeding the participants modal: opening a different slot must
     // not flash the previous slot's participants. Opt out of keepPreviousData.
     placeholderData: undefined,
@@ -104,8 +103,7 @@ export function AdminSlotsPanel() {
 
   const { data: confirmParticipants } = useQuery({
     queryKey: ['admin', 'participants', confirmAction?.slotId],
-    queryFn: () => adminApi.getSlotParticipants(confirmAction!.slotId),
-    enabled: !!confirmAction,
+    queryFn: confirmAction ? () => adminApi.getSlotParticipants(confirmAction.slotId) : skipToken,
     // Detail-by-id feeding the confirm dialog: opt out so a different action
     // never shows the previous slot's participants.
     placeholderData: undefined,
@@ -568,8 +566,7 @@ function EditSlotModal({
   const [editedInvited, setEditedInvited] = useState<InvitedUser[] | null>(null)
   const { data: invitesData } = useQuery({
     queryKey: ['admin', 'slotInvites', slot?.id],
-    queryFn: () => adminApi.getSlotInvites(slot!.id),
-    enabled: !!slot && isOpen,
+    queryFn: slot && isOpen ? () => adminApi.getSlotInvites(slot.id) : skipToken,
   })
   const baselineInvited = invitesData ?? []
   const invited = editedInvited ?? baselineInvited

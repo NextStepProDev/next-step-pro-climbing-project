@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect, useMemo, lazy, Suspense } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams, useLocation, useNavigate, Link } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
 import { PageHead } from "../components/ui/PageHead";
@@ -152,8 +152,7 @@ export function CalendarPage() {
     refetch: refetchDay,
   } = useQuery({
     queryKey: ["calendar", "day", selectedDate],
-    queryFn: () => calendarApi.getDayView(selectedDate!),
-    enabled: !!selectedDate,
+    queryFn: selectedDate ? () => calendarApi.getDayView(selectedDate) : skipToken,
     staleTime: 0,
   });
 
@@ -178,8 +177,7 @@ export function CalendarPage() {
 
   const { data: slotDetail } = useQuery({
     queryKey: ["slot", selectedSlotId],
-    queryFn: () => calendarApi.getSlotDetails(selectedSlotId!),
-    enabled: !!selectedSlotId,
+    queryFn: selectedSlotId ? () => calendarApi.getSlotDetails(selectedSlotId) : skipToken,
     // Detail-by-id feeding the slot modal: opening a different slot must not
     // flash the previously opened slot. Opt out of the global keepPreviousData.
     placeholderData: undefined,
@@ -190,8 +188,7 @@ export function CalendarPage() {
   const eventParam = searchParams.get("event");
   const { data: deepLinkEvent } = useQuery({
     queryKey: ["eventSummary", eventParam],
-    queryFn: () => calendarApi.getEventSummary(eventParam!),
-    enabled: !!eventParam,
+    queryFn: eventParam ? () => calendarApi.getEventSummary(eventParam) : skipToken,
     // Detail-by-id feeding the signup modal: opt out so a changed deep link
     // never flashes the previous event.
     placeholderData: undefined,

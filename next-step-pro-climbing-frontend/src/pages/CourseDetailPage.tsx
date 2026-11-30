@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
@@ -26,26 +26,24 @@ export function CourseDetailPage() {
 
   const { data: course, isLoading, error } = useQuery({
     queryKey: ['courses', courseId],
-    queryFn: () => coursesApi.getById(courseId!),
-    enabled: !!courseId,
+    queryFn: courseId ? () => coursesApi.getById(courseId) : skipToken,
     // Detail-by-id: navigating course A -> B must not flash A's content while B
     // loads. Opt out of the global keepPreviousData and show the spinner instead.
     placeholderData: undefined,
   })
 
+  const groupId = course?.translationGroupId
   const { data: translations } = useQuery({
-    queryKey: ['courseTranslations', course?.translationGroupId],
-    queryFn: () => coursesApi.getTranslations(course!.translationGroupId),
-    enabled: !!course?.translationGroupId,
+    queryKey: ['courseTranslations', groupId],
+    queryFn: groupId ? () => coursesApi.getTranslations(groupId) : skipToken,
     // Re-keys per course; opt out so the language switcher never shows another
     // course's translations during navigation.
     placeholderData: undefined,
   })
 
   const { data: courseEvents } = useQuery({
-    queryKey: ['courseEvents', course?.translationGroupId],
-    queryFn: () => calendarApi.getCourseEventsByTranslationGroup(course!.translationGroupId),
-    enabled: !!course?.translationGroupId,
+    queryKey: ['courseEvents', groupId],
+    queryFn: groupId ? () => calendarApi.getCourseEventsByTranslationGroup(groupId) : skipToken,
     staleTime: 5 * 60 * 1000,
     // Re-keys per course; opt out so the "terminy" list never shows another
     // course's events during navigation.
