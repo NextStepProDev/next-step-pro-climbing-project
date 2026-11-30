@@ -49,10 +49,10 @@ class AdminServiceNotificationsTest {
     void setUp() {
         adminService = new AdminService(
             null, null, null, reservationRepository, null,
-            userRepository, null, null, null, null, null,
-            waitlistRepository, eventWaitlistRepository, null, null, null, null, null, null, null,
+            userRepository, null, null, null,
+            waitlistRepository, eventWaitlistRepository, null, null, null, null,
             trainingRequestRepository, trainingCalendarService, unassignedSessionCounter,
-            rescheduleRequestRepository, contactConversationRepository, null);
+            rescheduleRequestRepository, contactConversationRepository);
     }
 
     /**

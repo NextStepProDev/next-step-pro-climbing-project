@@ -31,7 +31,7 @@ class AdminLogErasureIntegrationTest extends BaseIntegrationTest {
     private static final String EMAIL = "zapomniana@example.com";
     private static final String LAST_NAME = "Zapomniana";
 
-    @Autowired private AdminService adminService;
+    @Autowired private AdminUserService adminUserService;
     @Autowired private UserService userService;
     @Autowired private ActivityLogService activityLogService;
     @Autowired private ActivityLogRepository activityLogRepository;
@@ -80,7 +80,7 @@ class AdminLogErasureIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldEraseThePersonFromTheAdminLogWhenAnAdminDeletesTheAccount() {
-        adminService.deleteUser(admin.getId(), person.getId());
+        adminUserService.deleteUser(admin.getId(), person.getId());
 
         assertErased(5); // the four entries + the deletion itself
     }
