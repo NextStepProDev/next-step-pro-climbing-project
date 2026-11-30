@@ -40,6 +40,7 @@ class AdminServiceReviewIntegrationTest extends BaseIntegrationTest {
     @PersistenceContext private EntityManager entityManager;
     @Autowired private AdminService adminService;
     @Autowired private AdminUserService adminUserService;
+    @Autowired private AdminParticipantService adminParticipantService;
     @Autowired private ActivityLogRepository activityLogRepository;
     @Autowired private GuestReservationRepository guestReservationRepository;
     @Autowired private JdbcTemplate jdbc;
@@ -90,9 +91,9 @@ class AdminServiceReviewIntegrationTest extends BaseIntegrationTest {
         flushAndClear();
 
         assertThrows(IllegalStateException.class, () ->
-            adminService.addGuestParticipantToSlot(day.getId(), new AddGuestParticipantRequest("Gość", 1)));
+            adminParticipantService.addGuestParticipantToSlot(day.getId(), new AddGuestParticipantRequest("Gość", 1)));
         assertThrows(IllegalStateException.class, () ->
-            adminService.addRegisteredParticipantToSlot(day.getId(),
+            adminParticipantService.addRegisteredParticipantToSlot(day.getId(),
                 new AddRegisteredParticipantRequest(client.getId(), 1, null)));
         assertEquals(0, guestReservationRepository.count());
         assertEquals(0, reservationRepository.count());
@@ -107,10 +108,10 @@ class AdminServiceReviewIntegrationTest extends BaseIntegrationTest {
         UUID bookingId = reservationRepository.save(booking).getId();
         flushAndClear();
 
-        adminService.updateReservationParticipants(bookingId, 2);
+        adminParticipantService.updateReservationParticipants(bookingId, 2);
         assertEquals(0, entries(ActivityActionType.RESERVATION_UPDATED));
 
-        adminService.updateReservationParticipants(bookingId, 3);
+        adminParticipantService.updateReservationParticipants(bookingId, 3);
         assertEquals(1, entries(ActivityActionType.RESERVATION_UPDATED));
     }
 
@@ -118,12 +119,12 @@ class AdminServiceReviewIntegrationTest extends BaseIntegrationTest {
     void shouldLogOneCancellationPerPersonWhenAnAdminRemovesThemFromAThreeDayEvent() {
         Event course = eventRepository.save(new Event("Kurs", EventType.COURSE,
             LocalDate.now().plusDays(20), LocalDate.now().plusDays(22), 6));
-        adminService.addRegisteredParticipantToEvent(course.getId(),
+        adminParticipantService.addRegisteredParticipantToEvent(course.getId(),
             new AddRegisteredParticipantRequest(client.getId(), 1, null));
         flushAndClear();
         assertEquals(3, reservationRepository.count(), "precondition: one row per day");
 
-        adminService.cancelEventParticipantByAdmin(course.getId(), client.getId());
+        adminParticipantService.cancelEventParticipantByAdmin(course.getId(), client.getId());
 
         assertEquals(1, entries(ActivityActionType.RESERVATION_CANCELLED_BY_ADMIN));
     }
@@ -132,7 +133,7 @@ class AdminServiceReviewIntegrationTest extends BaseIntegrationTest {
     void shouldLogOneCancellationPerPersonWhenAThreeDayEventIsDeleted() {
         Event course = eventRepository.save(new Event("Kurs", EventType.COURSE,
             LocalDate.now().plusDays(20), LocalDate.now().plusDays(22), 6));
-        adminService.addRegisteredParticipantToEvent(course.getId(),
+        adminParticipantService.addRegisteredParticipantToEvent(course.getId(),
             new AddRegisteredParticipantRequest(client.getId(), 1, null));
         flushAndClear();
 

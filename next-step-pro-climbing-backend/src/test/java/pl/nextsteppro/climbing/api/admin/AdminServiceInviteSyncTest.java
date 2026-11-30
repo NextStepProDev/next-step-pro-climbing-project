@@ -84,6 +84,7 @@ class AdminServiceInviteSyncTest {
 
     private AdminService adminService;
     private AdminInviteService adminInviteService;
+    private AdminParticipantService adminParticipantService;
 
     private UUID adminId;
     private UUID slotId;
@@ -103,6 +104,10 @@ class AdminServiceInviteSyncTest {
         adminInviteService = new AdminInviteService(timeSlotRepository, eventRepository, reservationRepository,
             guestReservationRepository, reservedSeatRepository, trainingRequestRepository, userRepository,
             mailService, waitlistService, eventWaitlistService, msg);
+        adminParticipantService = new AdminParticipantService(timeSlotRepository, eventRepository,
+            reservationRepository, guestReservationRepository, reservedSeatRepository,
+            null, // reschedule requests: only the cancel paths touch them
+            userRepository, waitlistService, eventWaitlistService, mailService, activityLogService, msg);
         adminService = new AdminService(
             timeSlotRepository,
             eventRepository,
@@ -289,7 +294,7 @@ class AdminServiceInviteSyncTest {
             .thenReturn(List.of(new ReservedSeat(slot, otherUser)));
         when(msg.get(eq("admin.participant.seats.held"), any())).thenReturn("seat held by an invitation");
 
-        assertThrows(IllegalStateException.class, () -> adminService.addRegisteredParticipantToSlot(
+        assertThrows(IllegalStateException.class, () -> adminParticipantService.addRegisteredParticipantToSlot(
             slotId, new AddRegisteredParticipantRequest(invitedUser.getId(), 1, null)));
 
         verify(reservationRepository, never()).save(any());
@@ -311,7 +316,7 @@ class AdminServiceInviteSyncTest {
         when(reservationRepository.findByUserIdAndTimeSlotId(invitedUser.getId(), slotId)).thenReturn(null);
         when(reservationRepository.save(any(Reservation.class))).thenAnswer(call -> call.getArgument(0));
 
-        assertDoesNotThrow(() -> adminService.addRegisteredParticipantToSlot(
+        assertDoesNotThrow(() -> adminParticipantService.addRegisteredParticipantToSlot(
             slotId, new AddRegisteredParticipantRequest(invitedUser.getId(), 1, null)));
     }
 
@@ -331,7 +336,7 @@ class AdminServiceInviteSyncTest {
             .thenReturn(List.of(new ReservedSeat(event, otherUser)));
         when(msg.get(eq("admin.participant.seats.held"), any())).thenReturn("seat held by an invitation");
 
-        assertThrows(IllegalStateException.class, () -> adminService.addRegisteredParticipantToEvent(
+        assertThrows(IllegalStateException.class, () -> adminParticipantService.addRegisteredParticipantToEvent(
             eventId, new AddRegisteredParticipantRequest(invitedUser.getId(), 1, null)));
 
         verify(reservationRepository, never()).save(any());
@@ -358,7 +363,7 @@ class AdminServiceInviteSyncTest {
         when(reservationRepository.findByUserIdAndTimeSlotId(invitedUser.getId(), slotId)).thenReturn(null);
         when(reservationRepository.save(any(Reservation.class))).thenAnswer(call -> call.getArgument(0));
 
-        assertDoesNotThrow(() -> adminService.addRegisteredParticipantToSlot(
+        assertDoesNotThrow(() -> adminParticipantService.addRegisteredParticipantToSlot(
             slotId, new AddRegisteredParticipantRequest(invitedUser.getId(), 1, null)));
     }
 
@@ -428,7 +433,7 @@ class AdminServiceInviteSyncTest {
 
         // When & Then: a reservation they could never see, and a confirmation mail to an address
         // nobody proved they own
-        assertThrows(IllegalArgumentException.class, () -> adminService.addRegisteredParticipantToSlot(
+        assertThrows(IllegalArgumentException.class, () -> adminParticipantService.addRegisteredParticipantToSlot(
             slotId, new AddRegisteredParticipantRequest(unverifiedUser.getId(), 1, null)));
         verify(reservationRepository, never()).save(any());
     }
@@ -441,7 +446,7 @@ class AdminServiceInviteSyncTest {
         when(msg.get("admin.user.unverified", unverifiedUser.getFullName())).thenReturn("unverified");
 
         // When & Then
-        assertThrows(IllegalArgumentException.class, () -> adminService.addRegisteredParticipantToEvent(
+        assertThrows(IllegalArgumentException.class, () -> adminParticipantService.addRegisteredParticipantToEvent(
             eventId, new AddRegisteredParticipantRequest(unverifiedUser.getId(), 1, null)));
         verify(reservationRepository, never()).save(any());
     }

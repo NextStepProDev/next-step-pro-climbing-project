@@ -96,11 +96,11 @@ public class Reservation {
      * the proxy without going to the database.
      *
      * <p>It lives on the entity rather than in one of the services because both
-     * {@code ReservationService} and {@code AdminService} hand reservations to those mail methods,
-     * and which associations a mail reader needs is a property of this row, not of either caller.
-     * The audit on 2026-08-29 found {@code AdminService.cancelReservationByAdmin} sending without
-     * it and working anyway — but only because the mail thread happened to reach the caller's
-     * session before it closed. That is a race, not a contract.
+     * {@code ReservationService} and the admin services hand reservations to those mail methods,
+     * and which associations a mail reader needs is a property of this row, not of any caller.
+     * The audit on 2026-08-29 found {@code AdminParticipantService.cancelReservationByAdmin}
+     * sending without it and working anyway — but only because the mail thread happened to reach
+     * the caller's session before it closed. That is a race, not a contract.
      */
     public void touchForAsyncMail() {
         getUser().getEmail();

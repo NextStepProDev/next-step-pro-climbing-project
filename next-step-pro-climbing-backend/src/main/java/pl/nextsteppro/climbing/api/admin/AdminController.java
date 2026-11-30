@@ -34,6 +34,7 @@ public class AdminController {
     private final AdminNotificationService adminNotificationService;
     private final AdminWaitlistQueryService adminWaitlistQueryService;
     private final AdminInviteService adminInviteService;
+    private final AdminParticipantService adminParticipantService;
     private final ActivityLogService activityLogService;
     private final GuestAssignmentService guestAssignmentService;
 
@@ -41,6 +42,7 @@ public class AdminController {
                            AdminNotificationService adminNotificationService,
                            AdminWaitlistQueryService adminWaitlistQueryService,
                            AdminInviteService adminInviteService,
+                           AdminParticipantService adminParticipantService,
                            ActivityLogService activityLogService,
                            GuestAssignmentService guestAssignmentService) {
         this.adminService = adminService;
@@ -48,6 +50,7 @@ public class AdminController {
         this.adminNotificationService = adminNotificationService;
         this.adminWaitlistQueryService = adminWaitlistQueryService;
         this.adminInviteService = adminInviteService;
+        this.adminParticipantService = adminParticipantService;
         this.activityLogService = activityLogService;
         this.guestAssignmentService = guestAssignmentService;
     }
@@ -206,7 +209,7 @@ public class AdminController {
     @GetMapping("/slots/{slotId}/participants")
     public ResponseEntity<SlotParticipantsDto> getSlotParticipants(
             @Parameter(description = "Slot UUID") @PathVariable UUID slotId) {
-        SlotParticipantsDto participants = adminService.getSlotParticipants(slotId);
+        SlotParticipantsDto participants = adminParticipantService.getSlotParticipants(slotId);
         return ResponseEntity.ok(participants);
     }
 
@@ -255,7 +258,7 @@ public class AdminController {
     public ResponseEntity<Void> addRegisteredParticipantToSlot(
             @Parameter(description = "Slot UUID") @PathVariable UUID slotId,
             @Valid @RequestBody AddRegisteredParticipantRequest request) {
-        adminService.addRegisteredParticipantToSlot(slotId, request);
+        adminParticipantService.addRegisteredParticipantToSlot(slotId, request);
         return ResponseEntity.noContent().build();
     }
 
@@ -265,7 +268,7 @@ public class AdminController {
     public ResponseEntity<GuestParticipantDto> addGuestParticipantToSlot(
             @Parameter(description = "Slot UUID") @PathVariable UUID slotId,
             @Valid @RequestBody AddGuestParticipantRequest request) {
-        GuestParticipantDto guest = adminService.addGuestParticipantToSlot(slotId, request);
+        GuestParticipantDto guest = adminParticipantService.addGuestParticipantToSlot(slotId, request);
         return ResponseEntity.ok(guest);
     }
 
@@ -275,7 +278,7 @@ public class AdminController {
     public ResponseEntity<Void> deleteGuestParticipantFromSlot(
             @PathVariable UUID slotId,
             @PathVariable UUID guestId) {
-        adminService.deleteGuestParticipantFromSlot(slotId, guestId);
+        adminParticipantService.deleteGuestParticipantFromSlot(slotId, guestId);
         return ResponseEntity.noContent().build();
     }
 
@@ -299,7 +302,7 @@ public class AdminController {
     public ResponseEntity<Void> addRegisteredParticipantToEvent(
             @Parameter(description = "Event UUID") @PathVariable UUID eventId,
             @Valid @RequestBody AddRegisteredParticipantRequest request) {
-        adminService.addRegisteredParticipantToEvent(eventId, request);
+        adminParticipantService.addRegisteredParticipantToEvent(eventId, request);
         return ResponseEntity.noContent().build();
     }
 
@@ -309,7 +312,7 @@ public class AdminController {
     public ResponseEntity<GuestParticipantDto> addGuestParticipantToEvent(
             @Parameter(description = "Event UUID") @PathVariable UUID eventId,
             @Valid @RequestBody AddGuestParticipantRequest request) {
-        GuestParticipantDto guest = adminService.addGuestParticipantToEvent(eventId, request);
+        GuestParticipantDto guest = adminParticipantService.addGuestParticipantToEvent(eventId, request);
         return ResponseEntity.ok(guest);
     }
 
@@ -319,7 +322,7 @@ public class AdminController {
     public ResponseEntity<Void> deleteGuestParticipantFromEvent(
             @PathVariable UUID eventId,
             @PathVariable UUID guestId) {
-        adminService.deleteGuestParticipantFromEvent(eventId, guestId);
+        adminParticipantService.deleteGuestParticipantFromEvent(eventId, guestId);
         return ResponseEntity.noContent().build();
     }
 
@@ -426,7 +429,7 @@ public class AdminController {
     @GetMapping("/events/{eventId}/participants")
     public ResponseEntity<EventParticipantsDto> getEventParticipants(
             @Parameter(description = "Event UUID") @PathVariable UUID eventId) {
-        EventParticipantsDto participants = adminService.getEventParticipants(eventId);
+        EventParticipantsDto participants = adminParticipantService.getEventParticipants(eventId);
         return ResponseEntity.ok(participants);
     }
 
@@ -491,7 +494,7 @@ public class AdminController {
     @DeleteMapping("/reservations/{reservationId}")
     public ResponseEntity<Void> cancelReservationByAdmin(
             @Parameter(description = "Reservation UUID") @PathVariable UUID reservationId) {
-        adminService.cancelReservationByAdmin(reservationId);
+        adminParticipantService.cancelReservationByAdmin(reservationId);
         return ResponseEntity.noContent().build();
     }
 
@@ -500,7 +503,7 @@ public class AdminController {
     @DeleteMapping("/reservations/{reservationId}/permanent")
     public ResponseEntity<Void> deleteReservationPermanently(
             @Parameter(description = "Reservation UUID") @PathVariable UUID reservationId) {
-        adminService.deleteReservationPermanently(reservationId);
+        adminParticipantService.deleteReservationPermanently(reservationId);
         return ResponseEntity.noContent().build();
     }
 
@@ -509,7 +512,7 @@ public class AdminController {
     @DeleteMapping("/events/{eventId}/reservations/permanent")
     public ResponseEntity<Void> deletePastEventReservations(
             @Parameter(description = "Event UUID") @PathVariable UUID eventId) {
-        adminService.deletePastEventReservations(eventId);
+        adminParticipantService.deletePastEventReservations(eventId);
         return ResponseEntity.noContent().build();
     }
 
@@ -520,7 +523,7 @@ public class AdminController {
             @Parameter(description = "Event UUID") @PathVariable UUID eventId,
             @Parameter(description = "User UUID") @PathVariable UUID userId,
             @Valid @RequestBody UpdateReservationParticipantsRequest request) {
-        adminService.updateEventReservationParticipants(eventId, userId, request.participants());
+        adminParticipantService.updateEventReservationParticipants(eventId, userId, request.participants());
         return ResponseEntity.noContent().build();
     }
 
@@ -530,7 +533,7 @@ public class AdminController {
     public ResponseEntity<Void> cancelEventParticipantByAdmin(
             @Parameter(description = "Event UUID") @PathVariable UUID eventId,
             @Parameter(description = "User UUID") @PathVariable UUID userId) {
-        adminService.cancelEventParticipantByAdmin(eventId, userId);
+        adminParticipantService.cancelEventParticipantByAdmin(eventId, userId);
         return ResponseEntity.noContent().build();
     }
 
@@ -540,7 +543,7 @@ public class AdminController {
     public ResponseEntity<Void> updateReservationParticipants(
             @Parameter(description = "Reservation UUID") @PathVariable UUID reservationId,
             @Valid @RequestBody UpdateReservationParticipantsRequest request) {
-        adminService.updateReservationParticipants(reservationId, request.participants());
+        adminParticipantService.updateReservationParticipants(reservationId, request.participants());
         return ResponseEntity.noContent().build();
     }
 
