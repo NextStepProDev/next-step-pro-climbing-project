@@ -28,6 +28,7 @@ import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.domain.waitlist.EventWaitlistRepository;
 import pl.nextsteppro.climbing.domain.waitlist.WaitlistRepository;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
+import pl.nextsteppro.climbing.infrastructure.mail.InvitationMailService;
 import pl.nextsteppro.climbing.infrastructure.mail.MailService;
 
 import java.time.LocalDate;
@@ -72,6 +73,7 @@ class AdminServiceInviteSyncTest {
     @Mock private GuestReservationRepository guestReservationRepository;
     @Mock private UserRepository userRepository;
     @Mock private MailService mailService;
+    @Mock private InvitationMailService invitationMailService;
     @Mock private ActivityLogService activityLogService;
     @Mock private MessageService msg;
     @Mock private WaitlistRepository waitlistRepository;
@@ -103,7 +105,7 @@ class AdminServiceInviteSyncTest {
         // these tests check what those calls do, not that they were made.
         adminInviteService = new AdminInviteService(timeSlotRepository, eventRepository, reservationRepository,
             guestReservationRepository, reservedSeatRepository, trainingRequestRepository, userRepository,
-            mailService, waitlistService, eventWaitlistService, msg);
+            invitationMailService, waitlistService, eventWaitlistService, msg);
         adminParticipantService = new AdminParticipantService(timeSlotRepository, eventRepository,
             reservationRepository, guestReservationRepository, reservedSeatRepository,
             null, // reschedule requests: only the cancel paths touch them
@@ -474,8 +476,8 @@ class AdminServiceInviteSyncTest {
         adminInviteService.notifySlotInvites(slotId, true);
 
         // Then
-        verify(mailService).sendSlotInvitationNotification(eq(invitedUser), eq(slot), any(), eq(proposal.proposedTerm()));
-        verify(mailService).sendSlotInvitationNotification(eq(other), eq(slot), any(), isNull());
+        verify(invitationMailService).sendSlotInvitationNotification(eq(invitedUser), eq(slot), any(), eq(proposal.proposedTerm()));
+        verify(invitationMailService).sendSlotInvitationNotification(eq(other), eq(slot), any(), isNull());
     }
 
     @Test
@@ -493,7 +495,7 @@ class AdminServiceInviteSyncTest {
         adminInviteService.notifySlotInvites(slotId, true);
 
         // Then: nothing moved, so the mail must not claim it did
-        verify(mailService).sendSlotInvitationNotification(eq(invitedUser), eq(slot), any(), isNull());
+        verify(invitationMailService).sendSlotInvitationNotification(eq(invitedUser), eq(slot), any(), isNull());
     }
 
     @Test
@@ -516,8 +518,8 @@ class AdminServiceInviteSyncTest {
         // who will never receive one is named as skipped rather than silently dropped.
         assertEquals(1, result.notifiedCount());
         assertEquals(1, result.skippedNotificationsOff());
-        verify(mailService).sendSlotInvitationNotification(eq(invitedUser), eq(slot), any(), any());
-        verify(mailService, never()).sendSlotInvitationNotification(eq(optedOut), any(), any(), any());
+        verify(invitationMailService).sendSlotInvitationNotification(eq(invitedUser), eq(slot), any(), any());
+        verify(invitationMailService, never()).sendSlotInvitationNotification(eq(optedOut), any(), any(), any());
     }
 
     @Test
@@ -536,7 +538,7 @@ class AdminServiceInviteSyncTest {
         // which is the only skip the admin can act on.
         assertEquals(0, result.notifiedCount());
         assertEquals(0, result.skippedNotificationsOff());
-        verify(mailService, never()).sendSlotInvitationNotification(any(), any(), any(), any());
+        verify(invitationMailService, never()).sendSlotInvitationNotification(any(), any(), any(), any());
     }
 
     @Test
@@ -558,7 +560,7 @@ class AdminServiceInviteSyncTest {
         // so the list goes back to "not sent" and the send button counts this person again.
         // Deliberately no mail from here — re-sending is the admin's call, one click away.
         assertNull(seat.getNotifiedAt());
-        verify(mailService, never()).sendSlotInvitationNotification(any(), any(), any(), any());
+        verify(invitationMailService, never()).sendSlotInvitationNotification(any(), any(), any(), any());
     }
 
     @Test
@@ -599,7 +601,7 @@ class AdminServiceInviteSyncTest {
 
         // Then: same rule as the slot twin
         assertNull(seat.getNotifiedAt());
-        verify(mailService, never()).sendEventInvitationNotification(any(), any(), any());
+        verify(invitationMailService, never()).sendEventInvitationNotification(any(), any(), any());
     }
 
     private void setId(Object entity, UUID id) {

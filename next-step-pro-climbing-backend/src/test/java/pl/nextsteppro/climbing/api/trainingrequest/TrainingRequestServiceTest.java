@@ -15,7 +15,7 @@ import pl.nextsteppro.climbing.domain.trainingrequest.TrainingRequestStatus;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
-import pl.nextsteppro.climbing.infrastructure.mail.MailService;
+import pl.nextsteppro.climbing.infrastructure.mail.TrainingRequestMailService;
 
 import java.lang.reflect.Field;
 import java.time.LocalDate;
@@ -38,7 +38,7 @@ class TrainingRequestServiceTest {
     @Mock private TimeSlotRepository timeSlotRepository;
     @Mock private CourseRepository courseRepository;
     @Mock private UserRepository userRepository;
-    @Mock private MailService mailService;
+    @Mock private TrainingRequestMailService trainingRequestMailService;
     @Mock private MessageService msg;
 
     private TrainingRequestService trainingRequestService;
@@ -47,7 +47,7 @@ class TrainingRequestServiceTest {
     void setUp() {
         trainingRequestService = new TrainingRequestService(
             trainingRequestRepository, timeSlotRepository, courseRepository,
-            userRepository, mailService, msg);
+            userRepository, trainingRequestMailService, msg);
 
         lenient().when(msg.get(anyString())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(msg.get(anyString(), any())).thenAnswer(inv -> inv.getArgument(0));
@@ -78,7 +78,7 @@ class TrainingRequestServiceTest {
         TrainingRequest saved = captor.getValue();
         assertEquals(TrainingRequestStatus.PENDING, saved.getStatus());
         assertEquals(2, saved.getParticipants());
-        verify(mailService).sendTrainingRequestAdminNotification(
+        verify(trainingRequestMailService).sendTrainingRequestAdminNotification(
             eq(user), eq(request.requestedDate()), eq(request.startTime()), eq(request.endTime()),
             eq(2), any(), isNull(), eq(false));
     }
@@ -147,7 +147,7 @@ class TrainingRequestServiceTest {
         ArgumentCaptor<TrainingRequest> captor = ArgumentCaptor.forClass(TrainingRequest.class);
         verify(trainingRequestRepository).save(captor.capture());
         assertSame(window, captor.getValue().getWindowSlot());
-        verify(mailService).sendTrainingRequestAdminNotification(
+        verify(trainingRequestMailService).sendTrainingRequestAdminNotification(
             eq(user), any(), any(), any(), anyInt(), any(), isNull(), eq(true));
     }
 

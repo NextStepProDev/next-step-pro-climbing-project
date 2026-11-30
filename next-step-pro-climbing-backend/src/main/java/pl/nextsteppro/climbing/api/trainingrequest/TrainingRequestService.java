@@ -15,7 +15,7 @@ import pl.nextsteppro.climbing.domain.trainingrequest.TrainingRequestStatus;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
-import pl.nextsteppro.climbing.infrastructure.mail.MailService;
+import pl.nextsteppro.climbing.infrastructure.mail.TrainingRequestMailService;
 
 import java.util.List;
 import java.util.UUID;
@@ -31,20 +31,20 @@ public class TrainingRequestService {
     private final TimeSlotRepository timeSlotRepository;
     private final CourseRepository courseRepository;
     private final UserRepository userRepository;
-    private final MailService mailService;
+    private final TrainingRequestMailService trainingRequestMailService;
     private final MessageService msg;
 
     public TrainingRequestService(TrainingRequestRepository trainingRequestRepository,
                                   TimeSlotRepository timeSlotRepository,
                                   CourseRepository courseRepository,
                                   UserRepository userRepository,
-                                  MailService mailService,
+                                  TrainingRequestMailService trainingRequestMailService,
                                   MessageService msg) {
         this.trainingRequestRepository = trainingRequestRepository;
         this.timeSlotRepository = timeSlotRepository;
         this.courseRepository = courseRepository;
         this.userRepository = userRepository;
-        this.mailService = mailService;
+        this.trainingRequestMailService = trainingRequestMailService;
         this.msg = msg;
     }
 
@@ -93,7 +93,7 @@ public class TrainingRequestService {
 
         tr = trainingRequestRepository.save(tr);
 
-        mailService.sendTrainingRequestAdminNotification(
+        trainingRequestMailService.sendTrainingRequestAdminNotification(
             user, tr.getRequestedDate(), tr.getStartTime(), tr.getEndTime(),
             tr.getParticipants(), tr.getComment(), courseTitle, inWindow);
 

@@ -19,7 +19,7 @@ import pl.nextsteppro.climbing.domain.trainingrequest.TrainingRequestRepository;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
-import pl.nextsteppro.climbing.infrastructure.mail.MailService;
+import pl.nextsteppro.climbing.infrastructure.mail.InvitationMailService;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -49,7 +49,7 @@ public class AdminInviteService {
     private final TrainingRequestRepository trainingRequestRepository;
     private final UserRepository userRepository;
     private final Occupancy occupancy;
-    private final MailService mailService;
+    private final InvitationMailService invitationMailService;
     private final WaitlistService waitlistService;
     private final EventWaitlistService eventWaitlistService;
     private final MessageService msg;
@@ -61,7 +61,7 @@ public class AdminInviteService {
                               ReservedSeatRepository reservedSeatRepository,
                               TrainingRequestRepository trainingRequestRepository,
                               UserRepository userRepository,
-                              MailService mailService,
+                              InvitationMailService invitationMailService,
                               WaitlistService waitlistService,
                               EventWaitlistService eventWaitlistService,
                               MessageService msg) {
@@ -72,7 +72,7 @@ public class AdminInviteService {
         this.trainingRequestRepository = trainingRequestRepository;
         this.userRepository = userRepository;
         this.occupancy = new Occupancy(reservationRepository, guestReservationRepository);
-        this.mailService = mailService;
+        this.invitationMailService = invitationMailService;
         this.waitlistService = waitlistService;
         this.eventWaitlistService = eventWaitlistService;
         this.msg = msg;
@@ -136,7 +136,7 @@ public class AdminInviteService {
                 skipped++;
                 continue;
             }
-            mailService.sendSlotInvitationNotification(rs.getUser(), slot, displayTitle, movedProposals.get(rs.getUser().getId()));
+            invitationMailService.sendSlotInvitationNotification(rs.getUser(), slot, displayTitle, movedProposals.get(rs.getUser().getId()));
             rs.markNotified();
             sent++;
         }
@@ -160,7 +160,7 @@ public class AdminInviteService {
                 skipped++;
                 continue;
             }
-            mailService.sendEventInvitationNotification(rs.getUser(), event, movedProposals.get(rs.getUser().getId()));
+            invitationMailService.sendEventInvitationNotification(rs.getUser(), event, movedProposals.get(rs.getUser().getId()));
             rs.markNotified();
             sent++;
         }

@@ -24,6 +24,7 @@ import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.domain.waitlist.EventWaitlistRepository;
 import pl.nextsteppro.climbing.domain.waitlist.WaitlistRepository;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
+import pl.nextsteppro.climbing.infrastructure.mail.InvitationMailService;
 import pl.nextsteppro.climbing.infrastructure.mail.MailService;
 
 import java.time.LocalDate;
@@ -60,6 +61,7 @@ class AdminServiceEditMailCountTest {
     @Mock private GuestReservationRepository guestReservationRepository;
     @Mock private UserRepository userRepository;
     @Mock private MailService mailService;
+    @Mock private InvitationMailService invitationMailService;
     @Mock private ActivityLogService activityLogService;
     @Mock private MessageService msg;
     @Mock private WaitlistRepository waitlistRepository;
@@ -87,7 +89,7 @@ class AdminServiceEditMailCountTest {
         // these tests check what those calls do, not that they were made.
         adminInviteService = new AdminInviteService(timeSlotRepository, eventRepository, reservationRepository,
             guestReservationRepository, reservedSeatRepository, trainingRequestRepository, userRepository,
-            mailService, waitlistService, eventWaitlistService, msg);
+            invitationMailService, waitlistService, eventWaitlistService, msg);
         adminService = new AdminService(
             timeSlotRepository,
             eventRepository,
