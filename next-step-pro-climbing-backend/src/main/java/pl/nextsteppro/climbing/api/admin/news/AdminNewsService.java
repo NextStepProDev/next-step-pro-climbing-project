@@ -1,8 +1,6 @@
 package pl.nextsteppro.climbing.api.admin.news;
 
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
@@ -23,6 +21,7 @@ import pl.nextsteppro.climbing.infrastructure.mail.NewsletterMailService;
 import pl.nextsteppro.climbing.infrastructure.media.VideoEmbedUrls;
 import pl.nextsteppro.climbing.infrastructure.storage.FileStorageService;
 import pl.nextsteppro.climbing.infrastructure.storage.FileUrls;
+import pl.nextsteppro.climbing.infrastructure.storage.StoredFiles;
 import pl.nextsteppro.climbing.infrastructure.i18n.LocalizedMessage;
 
 import java.io.IOException;
@@ -38,7 +37,6 @@ import java.util.UUID;
 @Transactional
 public class AdminNewsService {
 
-    private static final Logger logger = LoggerFactory.getLogger(AdminNewsService.class);
 
     private final NewsRepository newsRepository;
     private final NewsContentBlockRepository blockRepository;
@@ -156,22 +154,14 @@ public class AdminNewsService {
         for (NewsContentBlock block : blocks) {
             if (block.getBlockType() == BlockType.IMAGE && block.getImageFilename() != null) {
                 if (!blockRepository.existsByImageFilenameAndIdNot(block.getImageFilename(), block.getId())) {
-                    try {
-                        fileStorageService.delete(block.getImageFilename(), "news");
-                    } catch (Exception e) {
-                        logger.warn("Failed to delete block image file: {} - {}", block.getImageFilename(), e.getMessage());
-                    }
+                    StoredFiles.deleteQuietly(fileStorageService, block.getImageFilename(), "news", "block image");
                 }
             }
         }
 
         if (news.getThumbnailFilename() != null) {
             if (!newsRepository.existsByThumbnailFilenameAndIdNot(news.getThumbnailFilename(), id)) {
-                try {
-                    fileStorageService.delete(news.getThumbnailFilename(), "news");
-                } catch (Exception e) {
-                    logger.warn("Failed to delete thumbnail file: {} - {}", news.getThumbnailFilename(), e.getMessage());
-                }
+                StoredFiles.deleteQuietly(fileStorageService, news.getThumbnailFilename(), "news", "thumbnail");
             }
         }
 
@@ -236,11 +226,7 @@ public class AdminNewsService {
         syncThumbnailToSiblings(news);
 
         if (oldFilename != null && !newsRepository.existsByThumbnailFilenameAndIdNot(oldFilename, id)) {
-            try {
-                fileStorageService.delete(oldFilename, "news");
-            } catch (Exception e) {
-                logger.warn("Failed to delete old thumbnail: {} - {}", oldFilename, e.getMessage());
-            }
+            StoredFiles.deleteQuietly(fileStorageService, oldFilename, "news", "old thumbnail");
         }
 
         List<NewsContentBlock> blocks = blockRepository.findByNewsIdOrderByDisplayOrderAsc(id);
@@ -266,11 +252,7 @@ public class AdminNewsService {
         syncThumbnailToSiblings(news);
 
         if (oldFilename != null && !newsRepository.existsByThumbnailFilenameAndIdNot(oldFilename, id)) {
-            try {
-                fileStorageService.delete(oldFilename, "news");
-            } catch (Exception e) {
-                logger.warn("Failed to delete thumbnail: {} - {}", oldFilename, e.getMessage());
-            }
+            StoredFiles.deleteQuietly(fileStorageService, oldFilename, "news", "thumbnail");
         }
     }
 
@@ -364,11 +346,7 @@ public class AdminNewsService {
         syncThumbnailToSiblings(news);
 
         if (oldFilename != null && !newsRepository.existsByThumbnailFilenameAndIdNot(oldFilename, id)) {
-            try {
-                fileStorageService.delete(oldFilename, "news");
-            } catch (Exception e) {
-                logger.warn("Failed to delete old thumbnail when setting URL: {}", e.getMessage());
-            }
+            StoredFiles.deleteQuietly(fileStorageService, oldFilename, "news", "old thumbnail");
         }
     }
 
@@ -443,11 +421,7 @@ public class AdminNewsService {
 
         if (block.getBlockType() == BlockType.IMAGE && block.getImageFilename() != null) {
             if (!blockRepository.existsByImageFilenameAndIdNot(block.getImageFilename(), block.getId())) {
-                try {
-                    fileStorageService.delete(block.getImageFilename(), "news");
-                } catch (Exception e) {
-                    logger.warn("Failed to delete block image file: {} - {}", block.getImageFilename(), e.getMessage());
-                }
+                StoredFiles.deleteQuietly(fileStorageService, block.getImageFilename(), "news", "block image");
             }
         }
 
@@ -615,11 +589,7 @@ public class AdminNewsService {
                 if (oldFilename != null
                         && !oldFilename.equals(source.getThumbnailFilename())
                         && !newsRepository.existsByThumbnailFilenameAndIdNot(oldFilename, sibling.getId())) {
-                    try {
-                        fileStorageService.delete(oldFilename, "news");
-                    } catch (Exception e) {
-                        logger.warn("Failed to delete old sibling thumbnail: {} - {}", oldFilename, e.getMessage());
-                    }
+                    StoredFiles.deleteQuietly(fileStorageService, oldFilename, "news", "old sibling thumbnail");
                 }
             }
         }

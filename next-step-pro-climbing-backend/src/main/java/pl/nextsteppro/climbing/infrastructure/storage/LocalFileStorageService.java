@@ -12,6 +12,7 @@ import pl.nextsteppro.climbing.infrastructure.i18n.LocalizedMessage;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -74,7 +75,7 @@ public class LocalFileStorageService implements FileStorageService {
         try {
             Files.createDirectories(this.rootPath);
         } catch (IOException e) {
-            throw new RuntimeException("Failed to create storage root directory: " + rootPath, e);
+            throw new UncheckedIOException("Failed to create storage root directory: " + rootPath, e);
         }
     }
 

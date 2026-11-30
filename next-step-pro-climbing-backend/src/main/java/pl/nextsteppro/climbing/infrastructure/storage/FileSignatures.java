@@ -41,10 +41,6 @@ public final class FileSignatures {
             return contentType;
         }
 
-        public boolean isImage() {
-            return this != PDF;
-        }
-
         public boolean matchesExtension(@Nullable String extension) {
             if (extension == null) return false;
             String normalised = extension.toLowerCase(Locale.ROOT);

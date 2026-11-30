@@ -1,8 +1,6 @@
 package pl.nextsteppro.climbing.api.admin.course;
 
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
@@ -15,6 +13,7 @@ import pl.nextsteppro.climbing.domain.event.Event;
 import pl.nextsteppro.climbing.domain.event.EventRepository;
 import pl.nextsteppro.climbing.infrastructure.storage.FileStorageService;
 import pl.nextsteppro.climbing.infrastructure.storage.FileUrls;
+import pl.nextsteppro.climbing.infrastructure.storage.StoredFiles;
 import pl.nextsteppro.climbing.infrastructure.i18n.LocalizedMessage;
 
 import java.io.IOException;
@@ -26,7 +25,6 @@ import java.util.stream.Collectors;
 @Transactional
 public class AdminCourseService {
 
-    private static final Logger logger = LoggerFactory.getLogger(AdminCourseService.class);
 
     private final CourseRepository courseRepository;
     private final CourseContentBlockRepository blockRepository;
@@ -196,22 +194,14 @@ public class AdminCourseService {
         for (CourseContentBlock block : blocks) {
             if (block.getBlockType() == CourseBlockType.IMAGE && block.getImageFilename() != null) {
                 if (!blockRepository.existsByImageFilenameAndCourseIdNot(block.getImageFilename(), id)) {
-                    try {
-                        fileStorageService.delete(block.getImageFilename(), "courses");
-                    } catch (Exception e) {
-                        logger.warn("Failed to delete block image file: {} - {}", block.getImageFilename(), e.getMessage());
-                    }
+                    StoredFiles.deleteQuietly(fileStorageService, block.getImageFilename(), "courses", "block image");
                 }
             }
         }
 
         if (course.getThumbnailFilename() != null) {
             if (!courseRepository.existsByThumbnailFilenameAndIdNot(course.getThumbnailFilename(), id)) {
-                try {
-                    fileStorageService.delete(course.getThumbnailFilename(), "courses");
-                } catch (Exception e) {
-                    logger.warn("Failed to delete thumbnail file: {} - {}", course.getThumbnailFilename(), e.getMessage());
-                }
+                StoredFiles.deleteQuietly(fileStorageService, course.getThumbnailFilename(), "courses", "thumbnail");
             }
         }
 
@@ -233,11 +223,7 @@ public class AdminCourseService {
 
         if (course.getThumbnailFilename() != null) {
             if (!courseRepository.existsByThumbnailFilenameAndIdNot(course.getThumbnailFilename(), id)) {
-                try {
-                    fileStorageService.delete(course.getThumbnailFilename(), "courses");
-                } catch (Exception e) {
-                    logger.warn("Failed to delete old thumbnail: {} - {}", course.getThumbnailFilename(), e.getMessage());
-                }
+                StoredFiles.deleteQuietly(fileStorageService, course.getThumbnailFilename(), "courses", "old thumbnail");
             }
         }
 
@@ -281,11 +267,7 @@ public class AdminCourseService {
         syncThumbnailToSiblings(course);
 
         if (oldFilename != null && !courseRepository.existsByThumbnailFilenameAndIdNot(oldFilename, id)) {
-            try {
-                fileStorageService.delete(oldFilename, "courses");
-            } catch (Exception e) {
-                logger.warn("Failed to delete thumbnail: {} - {}", oldFilename, e.getMessage());
-            }
+            StoredFiles.deleteQuietly(fileStorageService, oldFilename, "courses", "thumbnail");
         }
     }
 
@@ -301,11 +283,7 @@ public class AdminCourseService {
         syncThumbnailToSiblings(course);
 
         if (oldFilename != null && !courseRepository.existsByThumbnailFilenameAndIdNot(oldFilename, id)) {
-            try {
-                fileStorageService.delete(oldFilename, "courses");
-            } catch (Exception e) {
-                logger.warn("Failed to delete old thumbnail when setting URL: {}", e.getMessage());
-            }
+            StoredFiles.deleteQuietly(fileStorageService, oldFilename, "courses", "old thumbnail");
         }
     }
 
@@ -390,11 +368,7 @@ public class AdminCourseService {
 
         if (block.getBlockType() == CourseBlockType.IMAGE && block.getImageFilename() != null) {
             if (!blockRepository.existsByImageFilenameAndCourseIdNot(block.getImageFilename(), block.getCourse().getId())) {
-                try {
-                    fileStorageService.delete(block.getImageFilename(), "courses");
-                } catch (Exception e) {
-                    logger.warn("Failed to delete block image file: {} - {}", block.getImageFilename(), e.getMessage());
-                }
+                StoredFiles.deleteQuietly(fileStorageService, block.getImageFilename(), "courses", "block image");
             }
         }
 
@@ -453,11 +427,7 @@ public class AdminCourseService {
                 if (oldFilename != null
                         && !oldFilename.equals(source.getThumbnailFilename())
                         && !courseRepository.existsByThumbnailFilenameAndIdNot(oldFilename, sibling.getId())) {
-                    try {
-                        fileStorageService.delete(oldFilename, "courses");
-                    } catch (Exception e) {
-                        logger.warn("Failed to delete old sibling thumbnail: {} - {}", oldFilename, e.getMessage());
-                    }
+                    StoredFiles.deleteQuietly(fileStorageService, oldFilename, "courses", "old sibling thumbnail");
                 }
             }
         }

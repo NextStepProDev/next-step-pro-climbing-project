@@ -23,11 +23,7 @@ import java.util.UUID;
 @Component
 public class OtherParticipants {
 
-    public record Others(List<String> names, int guests) {
-        public boolean any() {
-            return !names.isEmpty() || guests > 0;
-        }
-    }
+    public record Others(List<String> names, int guests) {}
 
     private final ReservationRepository reservationRepository;
     private final GuestReservationRepository guestReservationRepository;

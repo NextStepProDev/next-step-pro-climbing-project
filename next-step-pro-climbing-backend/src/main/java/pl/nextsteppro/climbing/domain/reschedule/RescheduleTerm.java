@@ -33,11 +33,6 @@ public record RescheduleTerm(
         return new RescheduleTerm(event.getStartDate(), event.getEndDate(), event.getStartTime(), event.getEndTime());
     }
 
-    /** The last day of the term — the one that decides whether it is over. */
-    public LocalDate lastDay() {
-        return endDate != null ? endDate : date;
-    }
-
     /**
      * "21.10.2026, 18:00 – 20:00", "21.10.2026 – 23.10.2026, 09:00 – 17:00" or a bare date range —
      * language-neutral, so one string serves the mails in every language and the activity log.
