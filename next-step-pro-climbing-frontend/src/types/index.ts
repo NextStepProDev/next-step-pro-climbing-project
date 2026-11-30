@@ -150,7 +150,7 @@ export interface HistoryWaitlistEntry {
   date: string | null
   startTime: string | null
   position: number
-  status: 'WAITING' | 'PENDING_CONFIRMATION' | 'EXPIRED'
+  status: WaitlistEntryStatus
   confirmationDeadline: string | null
   createdAt: string
 }
@@ -174,7 +174,7 @@ export interface HistoryRequest {
   endTime: string
   participants: number
   comment: string | null
-  status: 'PENDING' | 'ACCEPTED' | 'CONTACTED' | 'REJECTED' | 'EXPIRED'
+  status: TrainingRequestStatus
   adminNote: string | null
   courseTitle: string | null
   resolvedAt: string | null
@@ -348,7 +348,10 @@ export interface TimeSlotDetail {
 // Derived from the seat count alone — who settles it never travels in a payload served to visitors.
 export type SlotStatus = 'AVAILABLE' | 'FULL' | 'BLOCKED' | 'PAST' | 'BOOKING_CLOSED' | 'AVAILABILITY_WINDOW' | 'UNAVAILABLE' | 'CLOSED'
 
+/** A live place in a queue — what a person sees of their own entry. */
 export type WaitlistStatus = 'WAITING' | 'PENDING_CONFIRMATION'
+/** Every status the server keeps (its `WaitlistStatus` enum); only admin and history views see an expired one. */
+export type WaitlistEntryStatus = WaitlistStatus | 'EXPIRED'
 
 export interface WaitlistEntry {
   id: string
@@ -1366,7 +1369,7 @@ export interface WaitlistAdminEntry {
   email: string
   phone: string
   position: number
-  status: 'WAITING' | 'PENDING_CONFIRMATION' | 'EXPIRED'
+  status: WaitlistEntryStatus
   confirmationDeadline: string | null
   joinedAt: string
   isNew: boolean
