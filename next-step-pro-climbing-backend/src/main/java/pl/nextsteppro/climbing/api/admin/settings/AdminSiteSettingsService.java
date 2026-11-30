@@ -1,5 +1,6 @@
 package pl.nextsteppro.climbing.api.admin.settings;
 
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import org.jspecify.annotations.Nullable;
@@ -399,7 +400,7 @@ public class AdminSiteSettingsService {
         if (json == null) return defaultValue;
         try {
             return OBJECT_MAPPER.readValue(json, typeRef);
-        } catch (Exception e) {
+        } catch (JacksonException e) {
             logger.warn("Failed to parse setting {}: {}", key, e.getMessage());
             return defaultValue;
         }
@@ -408,7 +409,9 @@ public class AdminSiteSettingsService {
     private void writeJson(String key, Object value) {
         try {
             save(key, OBJECT_MAPPER.writeValueAsString(value));
-        } catch (Exception e) {
+        } catch (JacksonException e) {
+            // RuntimeException, not IllegalStateException: in this codebase the latter is a refusal
+            // shown to the user as a 409 (TranslatedRefusalsTest); this is a server fault, a 500.
             throw new RuntimeException("Failed to serialize setting " + key, e);
         }
     }

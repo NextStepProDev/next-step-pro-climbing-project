@@ -173,11 +173,6 @@ public class TrainingAttachment {
         return java.util.Objects.requireNonNull(training).getId();
     }
 
-    /** FK access for template-owned rows (see {@link #trainingId()} for the naming rationale). */
-    public UUID templateId() {
-        return java.util.Objects.requireNonNull(template).getId();
-    }
-
     public AttachmentKind getKind() {
         return kind;
     }
