@@ -39,10 +39,33 @@ export function BioBlockEditor({
     latestBlocks.current = blocks
   }, [blocks])
 
+  // A key per row, kept beside the blocks and moved with them. Keyed by index, a moved block left
+  // its RichTextEditor's own state (the preview switch) on the position it vacated, so after
+  // "move down" the preview showed on the OTHER block. Not a field on the block: blocks are
+  // serialised into the bio text, and a key has no business there. Minted only in handlers, never
+  // in render. A block list replaced from outside keeps the keys by position — what index keys did —
+  // and rows past the old length fall back to their index until the next edit gives them a key.
+  // Read through a ref, like latestBlocks: a photo lands after an await, and the keys captured at
+  // the click would put back the order from before any move made while it uploaded.
+  const [rowKeys, setRowKeysState] = useState<string[]>(() => blocks.map(() => crypto.randomUUID()))
+  const latestKeys = useRef(rowKeys)
+  const setRowKeys = (keys: string[]) => {
+    latestKeys.current = keys
+    setRowKeysState(keys)
+  }
+  const alignedKeys = (length: number) =>
+    Array.from({ length }, (_, i) => latestKeys.current[i] ?? crypto.randomUUID())
+  const swapKeys = (a: number, b: number) => {
+    const next = alignedKeys(blocks.length)
+    ;[next[a], next[b]] = [next[b], next[a]]
+    setRowKeys(next)
+  }
+
   const moveUp = (idx: number) => {
     if (idx === 0) return
     const next = [...blocks]
     ;[next[idx - 1], next[idx]] = [next[idx], next[idx - 1]]
+    swapKeys(idx - 1, idx)
     onChange(next)
   }
 
@@ -50,10 +73,16 @@ export function BioBlockEditor({
     if (idx === blocks.length - 1) return
     const next = [...blocks]
     ;[next[idx], next[idx + 1]] = [next[idx + 1], next[idx]]
+    swapKeys(idx, idx + 1)
     onChange(next)
   }
 
-  const remove = (idx: number) => onChange(blocks.filter((_, i) => i !== idx))
+  const remove = (idx: number) => {
+    setRowKeys(alignedKeys(blocks.length).filter((_, i) => i !== idx))
+    onChange(blocks.filter((_, i) => i !== idx))
+  }
+
+  const appendKey = (length: number) => setRowKeys([...alignedKeys(length), crypto.randomUUID()])
 
   const updateText = (idx: number, content: string) => {
     const next = [...blocks]
@@ -65,11 +94,13 @@ export function BioBlockEditor({
     if (!action) return
     const current = latestBlocks.current
     if (action.action === 'add') {
+      appendKey(current.length)
       onChange([...current, { type: 'image', url, alt: '' }])
     } else {
       const at = current.indexOf(action.target)
       const image: BioBlock = { type: 'image', url, alt: '' }
       // Gone meanwhile: keep the photo rather than drop an upload that already happened
+      if (at < 0) appendKey(current.length)
       onChange(at < 0 ? [...current, image] : current.map((b, i) => (i === at ? image : b)))
     }
   }
@@ -108,7 +139,7 @@ export function BioBlockEditor({
       )}
 
       {blocks.map((block, idx) => (
-        <div key={idx} className="flex gap-2 items-start">
+        <div key={rowKeys[idx] ?? `row-${idx}`} className="flex gap-2 items-start">
           {/* Order arrows */}
           <div className="flex flex-col gap-0.5 shrink-0 pt-1">
             <button type="button" onClick={() => moveUp(idx)} disabled={idx === 0} className={arrowCls} title={t('editorUi.bio.moveUp')}>
@@ -161,7 +192,10 @@ export function BioBlockEditor({
       {/* Add row */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1 border-t border-surface-700">
         <button type="button"
-          onClick={() => onChange([...blocks, { type: 'text', content: '' }])}
+          onClick={() => {
+            appendKey(blocks.length)
+            onChange([...blocks, { type: 'text', content: '' }])
+          }}
           className="flex items-center gap-1.5 text-sm text-primary-400 hover:text-primary-300 transition-colors">
           <Plus className="w-3.5 h-3.5" /> {t('editorUi.bio.addText')}
         </button>
