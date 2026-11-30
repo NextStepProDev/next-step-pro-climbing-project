@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { ModalCloseContext } from './modalClose'
 import { X } from 'lucide-react'
 import { createPortal } from 'react-dom'
@@ -47,32 +47,34 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', confirmCl
 
   useBodyScrollLock(isOpen)
 
+  // An effect event: it reads the confirmation state and the guarded close as they are at the
+  // keypress, so the listener is attached once per opening instead of again on every render.
+  const handleEscape = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return
+    // While confirming, Escape backs out of the confirmation, not the modal. This comes first:
+    // that confirmation lives INSIDE this dialog and has no role of its own, so the topmost-dialog
+    // test below would not see it.
+    if (confirmingClose) {
+      setConfirmingClose(false)
+      return
+    }
+    // ⚠️ Escape belongs to the dialog on top, and when something is stacked over this one that is
+    // not us. Every modal in this app listens on `document`, so `stopPropagation` cannot separate
+    // two of them (the same reason the ⌘K palette checks for an open dialog instead) — a nested
+    // `ConfirmModal` used to cancel itself AND close this modal underneath it, taking whatever was
+    // typed into it along. Portals mount in order, so the deepest dialog is the last in the
+    // document; anything after us owns the key.
+    const dialogs = document.querySelectorAll('[role="dialog"]')
+    if (dialogs.length > 1 && dialogs[dialogs.length - 1] !== trapRef.current) return
+    requestClose()
+  })
+
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      // While confirming, Escape backs out of the confirmation, not the modal. This comes first:
-      // that confirmation lives INSIDE this dialog and has no role of its own, so the topmost-dialog
-      // test below would not see it.
-      if (confirmingClose) {
-        setConfirmingClose(false)
-        return
-      }
-      // ⚠️ Escape belongs to the dialog on top, and when something is stacked over this one that is
-      // not us. Every modal in this app listens on `document`, so `stopPropagation` cannot separate
-      // two of them (the same reason the ⌘K palette checks for an open dialog instead) — a nested
-      // `ConfirmModal` used to cancel itself AND close this modal underneath it, taking whatever was
-      // typed into it along. Portals mount in order, so the deepest dialog is the last in the
-      // document; anything after us owns the key.
-      const dialogs = document.querySelectorAll('[role="dialog"]')
-      if (dialogs.length > 1 && dialogs[dialogs.length - 1] !== trapRef.current) return
-      requestClose()
-    }
-    if (isOpen) {
-      document.addEventListener('keydown', handleEscape)
-    }
-    return () => document.removeEventListener('keydown', handleEscape)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, onClose, confirmClose, confirmingClose])
+    if (!isOpen) return
+    const onKeyDown = (e: KeyboardEvent) => handleEscape(e)
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [isOpen])
 
   if (!isOpen) return null
 

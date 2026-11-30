@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 
 function prefersReducedMotion(): boolean {
   return (
@@ -64,9 +64,10 @@ export function Typewriter({
 
   const done = count >= text.length;
 
+  // An effect event, so a parent passing a fresh arrow every render does not fire onDone again
+  const notifyDone = useEffectEvent(() => onDone?.());
   useEffect(() => {
-    if (active && done) onDone?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (active && done) notifyDone();
   }, [active, done]);
 
   const showCaret = active && !reduced && !done;

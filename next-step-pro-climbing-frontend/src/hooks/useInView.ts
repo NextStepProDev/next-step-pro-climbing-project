@@ -9,6 +9,9 @@ export function useInView<T extends HTMLElement = HTMLDivElement>(
 ) {
   const ref = useRef<T>(null)
   const [inView, setInView] = useState(false)
+  // Read once: callers pass a fresh object literal every render, which as a dependency would
+  // tear the observer down and set it up again on each one.
+  const [initialOptions] = useState(options)
 
   useEffect(() => {
     const el = ref.current
@@ -18,11 +21,10 @@ export function useInView<T extends HTMLElement = HTMLDivElement>(
         setInView(true)
         observer.disconnect()
       }
-    }, options)
+    }, initialOptions)
     observer.observe(el)
     return () => observer.disconnect()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [initialOptions])
 
   return { ref, inView }
 }

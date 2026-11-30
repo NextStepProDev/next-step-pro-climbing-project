@@ -255,7 +255,10 @@ export function TeamPage({ memberType }: { memberType: InstructorType }) {
   )
 
   // Routes keep the chosen language in the query so it survives remounts/navigation.
-  const memberUrl = (id: string) => `${basePath}/${id}?lang=${contentLanguage}`
+  const memberUrl = useCallback(
+    (id: string) => `${basePath}/${id}?lang=${contentLanguage}`,
+    [basePath, contentLanguage],
+  )
   const listUrl = `${basePath}?lang=${contentLanguage}`
 
   // The global language switcher also updates the team content.
@@ -294,9 +297,7 @@ export function TeamPage({ memberType }: { memberType: InstructorType }) {
       ? allMembers.find(m => m.translationGroupId === prev.translationGroupId)
       : undefined
     navigate(target ? memberUrl(target.id) : listUrl, { replace: true })
-    // memberUrl/listUrl depend only on basePath+contentLanguage (already in deps)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contentLanguage, allMembers, memberId, basePath, navigate])
+  }, [contentLanguage, allMembers, memberId, memberUrl, listUrl, navigate])
 
   const title = memberType === 'INSTRUCTOR' ? t('team.instructors') : t('team.competitors')
   const certificationsLabel = memberType === 'INSTRUCTOR' ? t('team.certifications') : t('team.achievements')
