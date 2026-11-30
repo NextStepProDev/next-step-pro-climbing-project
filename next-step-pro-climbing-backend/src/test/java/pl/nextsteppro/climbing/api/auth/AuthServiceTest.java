@@ -222,8 +222,9 @@ class AuthServiceTest {
         verify(userRepository).save(userCaptor.capture());
 
         User savedUser = userCaptor.getValue();
-        assertTrue(savedUser.getNickname().startsWith("johnpaul_"));
-        assertTrue(savedUser.getNickname().matches("^[a-z0-9_]+$"));
+        // First name without the hyphen, the last name's initial — the same shape Google sign-up gets.
+        assertTrue(savedUser.getNickname().startsWith("johnpauls_"), savedUser.getNickname());
+        assertTrue(savedUser.getNickname().matches("^[\\p{L}\\p{N}_]+$"));
     }
 
     // ========== LOGIN TESTS ==========

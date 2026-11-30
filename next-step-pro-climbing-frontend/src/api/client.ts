@@ -447,7 +447,10 @@ export const authApi = {
       method: 'PUT',
       body: JSON.stringify({ subscribed }),
     }),
-  updateProfile: (firstName: string, lastName: string, phone: string, nickname: string) =>
+  // `nickname` left out = not changed (the backend skips a missing field). A form that does not
+  // edit the nickname must not send it: an old generated one could fail today's rule, and the
+  // whole save — phone included — was refused over a field the person could not see.
+  updateProfile: (firstName: string, lastName: string, phone: string, nickname?: string) =>
     fetchApi<User>('/user/me', {
       method: 'PUT',
       body: JSON.stringify({ firstName, lastName, phone, nickname }),

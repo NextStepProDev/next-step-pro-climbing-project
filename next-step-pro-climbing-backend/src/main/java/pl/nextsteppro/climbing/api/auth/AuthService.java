@@ -12,6 +12,7 @@ import pl.nextsteppro.climbing.domain.auth.TokenType;
 import pl.nextsteppro.climbing.config.AdminEmailConfig;
 import pl.nextsteppro.climbing.domain.newsletter.NewsletterConsentLog;
 import pl.nextsteppro.climbing.domain.newsletter.NewsletterConsentLogRepository;
+import pl.nextsteppro.climbing.domain.user.Nicknames;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.domain.user.UserRole;
@@ -104,7 +105,7 @@ public class AuthService {
             request.firstName(),
             request.lastName(),
             request.phone(),
-            generateNickname(request.firstName())
+            Nicknames.generate(request.firstName(), request.lastName())
         );
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setPreferredLanguage(resolveLanguage(request.preferredLanguage()));
@@ -423,9 +424,5 @@ public class AuthService {
             return headerLang;
         }
         return "en";
-    }
-
-    private String generateNickname(String firstName) {
-        return firstName.toLowerCase().replaceAll("[^a-z0-9]", "") + "_" + System.currentTimeMillis() % 10000;
     }
 }

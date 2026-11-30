@@ -10,6 +10,7 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 import pl.nextsteppro.climbing.api.auth.AccountConfirmation;
+import pl.nextsteppro.climbing.domain.user.Nicknames;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.domain.user.UserRole;
@@ -104,7 +105,7 @@ public class OAuth2UserService extends DefaultOAuth2UserService {
             firstName,
             lastName,
             "",
-            generateNickname(firstName, lastName)
+            Nicknames.generate(firstName, lastName)
         );
         user.setOauthProvider(provider);
         user.setOauthId(oauthId);
@@ -222,13 +223,5 @@ public class OAuth2UserService extends DefaultOAuth2UserService {
     private String detectLanguage() {
         String lang = LocaleContextHolder.getLocale().getLanguage();
         return SUPPORTED_LANGUAGES.contains(lang) ? lang : "en";
-    }
-
-    private String generateNickname(String firstName, String lastName) {
-        String base = firstName.toLowerCase();
-        if (!lastName.isBlank()) {
-            base += lastName.substring(0, 1).toLowerCase();
-        }
-        return base + System.currentTimeMillis() % 1000;
     }
 }
