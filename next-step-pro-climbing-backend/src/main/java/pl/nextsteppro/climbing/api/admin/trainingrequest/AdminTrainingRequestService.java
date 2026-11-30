@@ -14,7 +14,7 @@ import pl.nextsteppro.climbing.domain.trainingrequest.TrainingRequest;
 import pl.nextsteppro.climbing.domain.trainingrequest.TrainingRequestRepository;
 import pl.nextsteppro.climbing.domain.trainingrequest.TrainingRequestStatus;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
-import pl.nextsteppro.climbing.infrastructure.mail.MailService;
+import pl.nextsteppro.climbing.infrastructure.mail.TrainingRequestMailService;
 
 import java.util.UUID;
 
@@ -23,14 +23,14 @@ import java.util.UUID;
 public class AdminTrainingRequestService {
 
     private final TrainingRequestRepository trainingRequestRepository;
-    private final MailService mailService;
+    private final TrainingRequestMailService trainingRequestMailService;
     private final MessageService msg;
 
     public AdminTrainingRequestService(TrainingRequestRepository trainingRequestRepository,
-                                       MailService mailService,
+                                       TrainingRequestMailService trainingRequestMailService,
                                        MessageService msg) {
         this.trainingRequestRepository = trainingRequestRepository;
-        this.mailService = mailService;
+        this.trainingRequestMailService = trainingRequestMailService;
         this.msg = msg;
     }
 
@@ -79,7 +79,7 @@ public class AdminTrainingRequestService {
                 tr.setAdminNote(note);
                 tr.resolve(newStatus);
                 if (newStatus == TrainingRequestStatus.REJECTED && request.notifyUser()) {
-                    mailService.sendTrainingRequestRejectedNotification(
+                    trainingRequestMailService.sendTrainingRequestRejectedNotification(
                         tr.getUser(), tr.getRequestedDate(), tr.getStartTime(), tr.getEndTime(), note);
                 }
             }

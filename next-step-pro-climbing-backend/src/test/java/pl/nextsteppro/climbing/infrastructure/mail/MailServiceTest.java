@@ -53,6 +53,7 @@ class MailServiceTest {
 
     private AppConfig.Mail mailConfig;
     private MailService mailService;
+    private InvitationMailService invitationMailService;
 
     @BeforeEach
     void setUp() {
@@ -78,6 +79,7 @@ class MailServiceTest {
         // so the existing verify(mailSender).send(...) expectations still hold.
         MailDispatcher mailDispatcher = new MailDispatcher(mailSender, appConfig, new long[]{0L, 0L});
         mailService = new MailService(mailDispatcher, appConfig, adminEmailConfig, msg, userService);
+        invitationMailService = new InvitationMailService(mailDispatcher, appConfig, msg);
     }
 
     // ============================================================
@@ -290,7 +292,7 @@ class MailServiceTest {
         ProposedTerm proposal = new ProposedTerm(LocalDate.of(2026, 10, 14), LocalTime.of(17, 0), LocalTime.of(19, 0));
 
         // When
-        mailService.sendSlotInvitationNotification(user, slot, "Trening", proposal);
+        invitationMailService.sendSlotInvitationNotification(user, slot, "Trening", proposal);
 
         // Then: the mail carries the notice, filled with the proposal the client typed
         ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
@@ -308,7 +310,7 @@ class MailServiceTest {
             .getForLang(eq("email.invitation.moved"), anyString(), any(), any(), any());
 
         // When
-        mailService.sendSlotInvitationNotification(user, slot, "Trening", null);
+        invitationMailService.sendSlotInvitationNotification(user, slot, "Trening", null);
 
         // Then
         ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
