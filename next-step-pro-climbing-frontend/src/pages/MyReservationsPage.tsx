@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { useDateLocale } from '../utils/dateFnsLocale'
 import { Calendar, CalendarClock, CalendarPlus, Clock, MapPin, MessageSquare, Sparkles, Users, X, Ban, ChevronDown, ChevronRight, ChevronLeft, Clock3, ListX, ExternalLink, Pencil, Check } from 'lucide-react'
@@ -129,8 +129,7 @@ export function MyReservationsPage() {
 
   const { data: slotDetail } = useQuery({
     queryKey: ['slot', selectedSlotId],
-    queryFn: () => calendarApi.getSlotDetails(selectedSlotId!),
-    enabled: !!selectedSlotId,
+    queryFn: selectedSlotId ? () => calendarApi.getSlotDetails(selectedSlotId) : skipToken,
     // Detail-by-id feeding the slot modal: opening a different slot must not
     // flash the previously opened slot. Opt out of the global keepPreviousData.
     placeholderData: undefined,
@@ -138,8 +137,7 @@ export function MyReservationsPage() {
 
   const { data: eventSummary } = useQuery({
     queryKey: ['eventSummary', selectedEventId],
-    queryFn: () => calendarApi.getEventSummary(selectedEventId!),
-    enabled: !!selectedEventId,
+    queryFn: selectedEventId ? () => calendarApi.getEventSummary(selectedEventId) : skipToken,
     // Detail-by-id feeding the event modal: opt out so opening a different
     // event never flashes the previously opened one.
     placeholderData: undefined,

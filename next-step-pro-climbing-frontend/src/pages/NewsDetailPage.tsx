@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
@@ -25,17 +25,16 @@ export function NewsDetailPage() {
 
   const { data: article, isLoading, error } = useQuery({
     queryKey: ['news', newsId],
-    queryFn: () => newsApi.getById(newsId!),
-    enabled: !!newsId,
+    queryFn: newsId ? () => newsApi.getById(newsId) : skipToken,
     // Detail-by-id: navigating article A -> B must not flash A's content while B
     // loads. Opt out of the global keepPreviousData and show the spinner instead.
     placeholderData: undefined,
   })
 
+  const groupId = article?.translationGroupId
   const { data: translations } = useQuery({
-    queryKey: ['newsTranslations', article?.translationGroupId],
-    queryFn: () => newsApi.getTranslations(article!.translationGroupId),
-    enabled: !!article?.translationGroupId,
+    queryKey: ['newsTranslations', groupId],
+    queryFn: groupId ? () => newsApi.getTranslations(groupId) : skipToken,
     // Re-keys per article; opt out so the language switcher never shows another
     // article's translations during navigation.
     placeholderData: undefined,

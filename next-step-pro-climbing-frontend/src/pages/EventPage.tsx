@@ -1,5 +1,5 @@
 import { useParams, useLocation, Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Helmet } from 'react-helmet-async'
 import { ArrowLeft, BookOpen, Calendar, MapPin, Users } from 'lucide-react'
@@ -23,8 +23,7 @@ export function EventPage() {
 
   const { data: event, isLoading, error } = useQuery({
     queryKey: ['eventSummary', eventId],
-    queryFn: () => calendarApi.getEventSummary(eventId!),
-    enabled: !!eventId,
+    queryFn: eventId ? () => calendarApi.getEventSummary(eventId) : skipToken,
     // Detail-by-id: navigating event A -> B must not flash A's content while B
     // loads. Opt out of the global keepPreviousData and show the spinner instead.
     placeholderData: undefined,

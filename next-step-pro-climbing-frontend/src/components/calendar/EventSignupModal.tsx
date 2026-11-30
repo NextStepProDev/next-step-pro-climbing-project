@@ -2,7 +2,7 @@ import { lazy, Suspense, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { format } from 'date-fns'
 import { Calendar, ExternalLink, MapPin, Users, Trash2, AlertTriangle, Pencil } from 'lucide-react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Modal } from '../ui/Modal'
 import { ConfirmModal } from '../ui/ConfirmModal'
@@ -108,8 +108,7 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
   // Fetch fresh event data (with waitlist status) when modal is open
   const { data: freshEvent } = useQuery({
     queryKey: ['eventSummary', event?.id],
-    queryFn: () => calendarApi.getEventSummary(event!.id),
-    enabled: isOpen && !!event?.id && isAuthenticated,
+    queryFn: isOpen && event?.id && isAuthenticated ? () => calendarApi.getEventSummary(event.id) : skipToken,
     staleTime: 0,
   })
 
@@ -169,8 +168,7 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
 
   const { data: deleteConfirmParticipants } = useQuery({
     queryKey: ['admin', 'events', event?.id, 'participants'],
-    queryFn: () => adminApi.getEventParticipants(event!.id),
-    enabled: isAdmin && showDeleteConfirm && !!event,
+    queryFn: isAdmin && showDeleteConfirm && event ? () => adminApi.getEventParticipants(event.id) : skipToken,
   })
 
   // Who the held seats are for — same key as the edit form in the events panel, so either side's
@@ -178,8 +176,7 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
   // what every visitor opens. `reservedSeats` counts pending invitations only.
   const { data: invitesData } = useQuery({
     queryKey: ['admin', 'eventInvites', event?.id],
-    queryFn: () => adminApi.getEventInvites(event!.id),
-    enabled: isAdmin && !!event && (ev?.reservedSeats ?? 0) > 0,
+    queryFn: isAdmin && event && (ev?.reservedSeats ?? 0) > 0 ? () => adminApi.getEventInvites(event.id) : skipToken,
   })
 
   const deleteEventMutation = useMutation({

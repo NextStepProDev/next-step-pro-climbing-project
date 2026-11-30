@@ -1,5 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { format } from 'date-fns'
 import { ArrowLeft, Building2 } from 'lucide-react'
@@ -33,8 +33,7 @@ export function AdminPayoutSourcePanel() {
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin', 'settlements', 'source', sourceId],
-    queryFn: () => adminSettlementsApi.getSourceHistory(sourceId!),
-    enabled: !!sourceId,
+    queryFn: sourceId ? () => adminSettlementsApi.getSourceHistory(sourceId) : skipToken,
   })
 
   // The tab's own year, carried through so the back arrow returns to the view it was left in.

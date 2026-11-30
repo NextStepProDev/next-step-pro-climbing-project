@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import clsx from 'clsx'
 import { ChevronLeft, ChevronRight, ExternalLink, Mail, MailWarning, MessageSquare, Paperclip, Plus, Search, Trash2, User, X } from 'lucide-react'
@@ -606,8 +606,7 @@ function NewConversation({ preselectedUserId, onOpen, onCancel, onDirtyChange }:
 
   const lookup = useQuery({
     queryKey: ['admin', 'contact', 'byUser', pickedId],
-    queryFn: () => adminContactApi.findForUser(pickedId!),
-    enabled: pickedReachable,
+    queryFn: pickedReachable && pickedId ? () => adminContactApi.findForUser(pickedId) : skipToken,
     placeholderData: undefined,
   })
   const existingId = lookup.data?.conversationId ?? null

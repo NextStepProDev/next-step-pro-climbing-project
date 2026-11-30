@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ShieldCheck, Dumbbell, MessageCircle } from 'lucide-react'
 import { adminUserHistoryApi } from '../../api/client'
@@ -43,8 +43,7 @@ export function AdminUserDetailPanel() {
 
   const userQuery = useQuery({
     queryKey: ['admin', 'userHistory', userId],
-    queryFn: () => adminUserHistoryApi.getUser(userId!),
-    enabled: !!userId,
+    queryFn: userId ? () => adminUserHistoryApi.getUser(userId) : skipToken,
     // A card by id opts out of the global keepPreviousData (main.tsx): the previous person's name
     // and tabs must not stand under the next person's address while it loads.
     placeholderData: undefined,

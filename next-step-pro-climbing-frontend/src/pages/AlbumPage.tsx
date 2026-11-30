@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useParams, Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
@@ -16,8 +16,7 @@ export function AlbumPage() {
 
   const { data: album, isLoading, error } = useQuery({
     queryKey: ['gallery', 'album', albumId],
-    queryFn: () => galleryApi.getAlbum(albumId!),
-    enabled: !!albumId,
+    queryFn: albumId ? () => galleryApi.getAlbum(albumId) : skipToken,
     // Detail-by-id: navigating album A -> B must not flash A's photos while B
     // loads. Opt out of the global keepPreviousData and show the spinner instead.
     placeholderData: undefined,

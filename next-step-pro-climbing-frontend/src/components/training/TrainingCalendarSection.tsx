@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Plus, Lock, ShieldAlert, Trash2, X } from 'lucide-react'
@@ -192,8 +192,7 @@ export function TrainingCalendarSection({ api, scopeKey, scopeLabel, isCoachView
 
   const { data: officialSlot } = useQuery({
     queryKey: ['slot', officialSlotId],
-    queryFn: () => calendarApi.getSlotDetails(officialSlotId!),
-    enabled: !!officialSlotId,
+    queryFn: officialSlotId ? () => calendarApi.getSlotDetails(officialSlotId) : skipToken,
     // Detail-by-id feeding a modal: never flash a previously opened slot
     placeholderData: undefined,
   })
