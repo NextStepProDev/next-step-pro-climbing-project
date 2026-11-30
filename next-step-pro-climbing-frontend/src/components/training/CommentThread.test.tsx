@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -273,5 +273,96 @@ describe('CommentThread', () => {
 
     // The thread is the only record of what was agreed, so the reader has to see it changed.
     expect(await screen.findByText('comments.edited')).toBeInTheDocument()
+  })
+
+  describe('scroll position', () => {
+    // jsdom has no layout: scrollHeight is always 0 and scrollTop ignores writes. A fixed-height box
+    // whose scrollTop remembers what was set is enough to see where the thread was left.
+    const scrollTops = new WeakMap<Element, number>()
+    beforeEach(() => {
+      vi.spyOn(HTMLDivElement.prototype, 'scrollHeight', 'get').mockReturnValue(800)
+      vi.spyOn(HTMLDivElement.prototype, 'clientHeight', 'get').mockReturnValue(256)
+      Object.defineProperty(HTMLDivElement.prototype, 'scrollTop', {
+        configurable: true,
+        get(this: Element) { return scrollTops.get(this) ?? 0 },
+        set(this: Element, v: number) { scrollTops.set(this, v) },
+      })
+    })
+    afterEach(() => {
+      vi.restoreAllMocks()
+      delete (HTMLDivElement.prototype as Partial<HTMLDivElement>).scrollTop
+    })
+
+    const thread = async () => (await screen.findByText('Nogi dziś martwe')).closest('.overflow-y-auto') as HTMLElement
+
+    it('opens the thread on the newest message', async () => {
+      renderThread(makeApi([makeComment()]))
+      expect((await thread()).scrollTop).toBe(800)
+    })
+
+    /** Found in the twin apps: the sent message landed below the fold and looked as if it never went out. */
+    it('scrolls to my own message after sending it, even when scrolled up', async () => {
+      const api = makeApi()
+      vi.mocked(api.getComments)
+        .mockResolvedValueOnce([makeComment()])
+        .mockResolvedValue([makeComment(), makeComment({ id: 'c2', body: 'Jutro lżej' })])
+      const user = userEvent.setup()
+      renderThread(api)
+
+      const box = await thread()
+      box.scrollTop = 0
+      box.dispatchEvent(new Event('scroll'))
+
+      await user.type(screen.getByPlaceholderText('comments.placeholder'), 'Jutro lżej')
+      await user.click(screen.getByRole('button', { name: 'comments.send' }))
+
+      await screen.findByText('Jutro lżej')
+      expect(box.scrollTop).toBe(800)
+    })
+
+    /** The thread polls every 15 s: a reader of older messages must not be pulled down by it. */
+    it('leaves a reader scrolled up to older messages where they are on a refetch', async () => {
+      const api = makeApi()
+      vi.mocked(api.getComments)
+        .mockResolvedValueOnce([makeComment()])
+        .mockResolvedValue([makeComment(), makeComment({ id: 'c2', body: 'Jak poszło?', mine: false })])
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      render(
+        <QueryClientProvider client={client}>
+          <CommentThread target={{ kind: 'training', id: 't1' }} api={api} />
+        </QueryClientProvider>,
+      )
+
+      const box = await thread()
+      box.scrollTop = 100
+      box.dispatchEvent(new Event('scroll'))
+
+      await client.invalidateQueries({ queryKey: ['trainingCalendar', 'comments', 'training', 't1'] })
+      await screen.findByText('Jak poszło?')
+      expect(box.scrollTop).toBe(100)
+    })
+  })
+
+  describe('keyboard focus', () => {
+    // The clicked button unmounts in both cases; without a hand-back focus drops to <body>.
+    it('returns to the pencil when a correction is cancelled', async () => {
+      const user = userEvent.setup()
+      renderThread(makeApi([makeComment()]))
+
+      await user.click(await screen.findByRole('button', { name: 'comments.edit' }))
+      await user.click(screen.getByRole('button', { name: 'comments.editCancel' }))
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'comments.edit' })).toHaveFocus())
+    })
+
+    it('returns to the attach button when a staged file is removed', async () => {
+      const user = userEvent.setup()
+      const { container } = renderThread(makeApi())
+
+      await user.upload(container.querySelector('input[type="file"]') as HTMLInputElement, jpegFile())
+      await user.click(await screen.findByRole('button', { name: 'comments.fileRemove' }))
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'comments.fileAdd' })).toHaveFocus())
+    })
   })
 })

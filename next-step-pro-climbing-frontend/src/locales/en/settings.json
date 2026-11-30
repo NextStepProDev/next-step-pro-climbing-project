@@ -5,7 +5,7 @@
     "upload": "Add photo",
     "change": "Change photo",
     "remove": "Remove photo",
-    "formatHint": "JPG, PNG or WebP. You'll crop it in a circle.",
+    "formatHint": "JPG, PNG, WebP or an iPhone photo (HEIC). You'll crop it in a circle.",
     "cropTitle": "Crop your photo",
     "cropHint": "Drag the photo to position it and zoom with the slider. The avatar is saved exactly as framed.",
     "zoom": "Zoom",
@@ -15,7 +15,7 @@
     "save": "Save photo",
     "saved": "Profile picture updated",
     "removed": "Profile picture removed",
-    "invalidType": "Choose an image file (JPG, PNG or WebP)"
+    "invalidType": "Choose an image file (JPG, PNG, WebP or an iPhone HEIC)"
   },
   "profile": {
     "title": "Profile details",
