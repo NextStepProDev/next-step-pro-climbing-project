@@ -30,12 +30,15 @@ public class AdminController {
 
 
     private final AdminService adminService;
+    private final AdminUserService adminUserService;
     private final ActivityLogService activityLogService;
     private final GuestAssignmentService guestAssignmentService;
 
-    public AdminController(AdminService adminService, ActivityLogService activityLogService,
+    public AdminController(AdminService adminService, AdminUserService adminUserService,
+                           ActivityLogService activityLogService,
                            GuestAssignmentService guestAssignmentService) {
         this.adminService = adminService;
+        this.adminUserService = adminUserService;
         this.activityLogService = activityLogService;
         this.guestAssignmentService = guestAssignmentService;
     }
@@ -546,7 +549,7 @@ public class AdminController {
     })
     @GetMapping("/users")
     public ResponseEntity<List<UserAdminDto>> getAllUsers() {
-        List<UserAdminDto> users = adminService.getAllUsers();
+        List<UserAdminDto> users = adminUserService.getAllUsers();
         return ResponseEntity.ok(users);
     }
 
@@ -564,7 +567,7 @@ public class AdminController {
     public ResponseEntity<Void> makeAdmin(
             @CurrentUserId UUID adminId,
             @Parameter(description = "User UUID") @PathVariable UUID userId) {
-        adminService.makeAdmin(adminId, userId);
+        adminUserService.makeAdmin(adminId, userId);
         return ResponseEntity.noContent().build();
     }
 
@@ -583,7 +586,7 @@ public class AdminController {
     public ResponseEntity<Void> removeAdmin(
             @CurrentUserId UUID adminId,
             @Parameter(description = "User UUID") @PathVariable UUID userId) {
-        adminService.removeAdmin(adminId, userId);
+        adminUserService.removeAdmin(adminId, userId);
         return ResponseEntity.noContent().build();
     }
 
@@ -602,7 +605,7 @@ public class AdminController {
             @CurrentUserId UUID adminId,
             @Parameter(description = "User UUID") @PathVariable UUID userId,
             @Valid @RequestBody SetAthleteRequest request) {
-        adminService.setAthlete(adminId, userId, request.isAthlete());
+        adminUserService.setAthlete(adminId, userId, request.isAthlete());
         return ResponseEntity.noContent().build();
     }
 
@@ -621,7 +624,7 @@ public class AdminController {
     public ResponseEntity<Void> deleteUser(
             @CurrentUserId UUID adminId,
             @Parameter(description = "User UUID") @PathVariable UUID userId) {
-        adminService.deleteUser(adminId, userId);
+        adminUserService.deleteUser(adminId, userId);
         return ResponseEntity.noContent().build();
     }
 
@@ -639,7 +642,7 @@ public class AdminController {
     public ResponseEntity<Void> forceLogout(
             @CurrentUserId UUID adminId,
             @Parameter(description = "User UUID") @PathVariable UUID userId) {
-        adminService.forceLogout(adminId, userId);
+        adminUserService.forceLogout(adminId, userId);
         return ResponseEntity.noContent().build();
     }
 
@@ -655,7 +658,7 @@ public class AdminController {
     })
     @PostMapping("/mail/send")
     public ResponseEntity<MailSendResponse> sendMail(@Valid @RequestBody SendMailRequest request) {
-        int count = adminService.sendMailToUsers(request);
+        int count = adminUserService.sendMailToUsers(request);
         return ResponseEntity.ok(new MailSendResponse(count));
     }
 

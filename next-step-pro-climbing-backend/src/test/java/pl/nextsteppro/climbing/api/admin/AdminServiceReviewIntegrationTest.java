@@ -39,6 +39,7 @@ class AdminServiceReviewIntegrationTest extends BaseIntegrationTest {
 
     @PersistenceContext private EntityManager entityManager;
     @Autowired private AdminService adminService;
+    @Autowired private AdminUserService adminUserService;
     @Autowired private ActivityLogRepository activityLogRepository;
     @Autowired private GuestReservationRepository guestReservationRepository;
     @Autowired private JdbcTemplate jdbc;
@@ -70,7 +71,7 @@ class AdminServiceReviewIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldRefuseToDemoteTheOnlyAdministrator() {
-        assertThrows(IllegalStateException.class, () -> adminService.removeAdmin(admin.getId(), admin.getId()));
+        assertThrows(IllegalStateException.class, () -> adminUserService.removeAdmin(admin.getId(), admin.getId()));
         assertEquals(UserRole.ADMIN, userRepository.findById(admin.getId()).orElseThrow().getRole());
     }
 
@@ -78,7 +79,7 @@ class AdminServiceReviewIntegrationTest extends BaseIntegrationTest {
     void shouldLetAnAdministratorStepDownWhileAnotherOneRemains() {
         verifiedUser("second-admin@test.local", UserRole.ADMIN);
 
-        assertDoesNotThrow(() -> adminService.removeAdmin(admin.getId(), admin.getId()));
+        assertDoesNotThrow(() -> adminUserService.removeAdmin(admin.getId(), admin.getId()));
     }
 
     @Test

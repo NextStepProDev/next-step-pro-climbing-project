@@ -7,9 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
 import pl.nextsteppro.climbing.api.reservation.EventWaitlistService;
-import pl.nextsteppro.climbing.api.reservation.UserSeatReleaseService;
 import pl.nextsteppro.climbing.api.reservation.WaitlistService;
-import pl.nextsteppro.climbing.domain.auth.AuthTokenRepository;
 import pl.nextsteppro.climbing.domain.course.CourseRepository;
 import pl.nextsteppro.climbing.domain.event.Event;
 import pl.nextsteppro.climbing.domain.event.EventRepository;
@@ -26,9 +24,7 @@ import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.domain.waitlist.EventWaitlistRepository;
 import pl.nextsteppro.climbing.domain.waitlist.WaitlistRepository;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
-import pl.nextsteppro.climbing.infrastructure.mail.AuthMailService;
 import pl.nextsteppro.climbing.infrastructure.mail.MailService;
-import pl.nextsteppro.climbing.infrastructure.security.JwtAuthenticationFilter;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -63,17 +59,13 @@ class AdminServiceEditMailCountTest {
     @Mock private ReservationRepository reservationRepository;
     @Mock private GuestReservationRepository guestReservationRepository;
     @Mock private UserRepository userRepository;
-    @Mock private AuthTokenRepository authTokenRepository;
     @Mock private MailService mailService;
     @Mock private ActivityLogService activityLogService;
-    @Mock private JwtAuthenticationFilter jwtAuthenticationFilter;
     @Mock private MessageService msg;
     @Mock private WaitlistRepository waitlistRepository;
     @Mock private EventWaitlistRepository eventWaitlistRepository;
-    @Mock private AuthMailService authMailService;
     @Mock private WaitlistService waitlistService;
     @Mock private EventWaitlistService eventWaitlistService;
-    @Mock private UserSeatReleaseService userSeatReleaseService;
     @Mock private ReservedSeatRepository reservedSeatRepository;
     @Mock private TrainingRequestRepository trainingRequestRepository;
     @Mock private pl.nextsteppro.climbing.api.trainingcalendar.TrainingCalendarService trainingCalendarService;
@@ -98,26 +90,20 @@ class AdminServiceEditMailCountTest {
             reservationRepository,
             guestReservationRepository,
             userRepository,
-            authTokenRepository,
             mailService,
             activityLogService,
-            jwtAuthenticationFilter,
             msg,
             waitlistRepository,
             eventWaitlistRepository,
-            authMailService,
             waitlistService,
             eventWaitlistService,
-            userSeatReleaseService,
             null, // comment attachments: not exercised here
-            null, // training materials: not exercised here
             reservedSeatRepository,
             trainingRequestRepository,
             trainingCalendarService,
             null, // unassigned-session count: notifications only, not exercised here
             null, // reschedule requests: only the cancel paths and notifications touch them
-            null, // contact conversations: notifications only
-            null  // contact erasure: account deletion only
+            null  // contact conversations: notifications only
         );
 
         adminId = UUID.randomUUID();

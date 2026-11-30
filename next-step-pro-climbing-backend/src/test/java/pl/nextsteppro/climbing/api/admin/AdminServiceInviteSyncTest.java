@@ -7,9 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
 import pl.nextsteppro.climbing.api.reservation.EventWaitlistService;
-import pl.nextsteppro.climbing.api.reservation.UserSeatReleaseService;
 import pl.nextsteppro.climbing.api.reservation.WaitlistService;
-import pl.nextsteppro.climbing.domain.auth.AuthTokenRepository;
 import pl.nextsteppro.climbing.domain.course.CourseRepository;
 import pl.nextsteppro.climbing.domain.event.Event;
 import pl.nextsteppro.climbing.domain.event.EventRepository;
@@ -26,14 +24,11 @@ import pl.nextsteppro.climbing.domain.timeslot.TimeSlotRepository;
 import pl.nextsteppro.climbing.domain.trainingrequest.TrainingRequest;
 import pl.nextsteppro.climbing.domain.trainingrequest.TrainingRequestRepository;
 import pl.nextsteppro.climbing.domain.user.User;
-import pl.nextsteppro.climbing.domain.user.UserRole;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.domain.waitlist.EventWaitlistRepository;
 import pl.nextsteppro.climbing.domain.waitlist.WaitlistRepository;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
-import pl.nextsteppro.climbing.infrastructure.mail.AuthMailService;
 import pl.nextsteppro.climbing.infrastructure.mail.MailService;
-import pl.nextsteppro.climbing.infrastructure.security.JwtAuthenticationFilter;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -46,7 +41,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -61,9 +55,9 @@ import static org.mockito.Mockito.when;
  * reservations — the guard must not count them a second time via the invite
  * list, otherwise a full slot/event with a used invitation rejects every edit.
  *
- * Also covers the two other guards on the same paths: unverified accounts cannot be bound to
- * anything (invites, manual sign-ups, roles), and the admin-side account deletion has to release
- * seats through the shared service.
+ * Also covers the other guard on the same paths: unverified accounts cannot be bound to an
+ * invite or a manual sign-up. The same guard on roles and the account deletion are in
+ * {@code AdminUserServiceTest}, with the methods they test.
  *
  * <p>Plus the invitation mail itself, which shares these paths: who it skips and why, and the fact
  * that a moved term forgets an invitation was ever sent.
@@ -77,23 +71,17 @@ class AdminServiceInviteSyncTest {
     @Mock private ReservationRepository reservationRepository;
     @Mock private GuestReservationRepository guestReservationRepository;
     @Mock private UserRepository userRepository;
-    @Mock private AuthTokenRepository authTokenRepository;
     @Mock private MailService mailService;
     @Mock private ActivityLogService activityLogService;
-    @Mock private JwtAuthenticationFilter jwtAuthenticationFilter;
     @Mock private MessageService msg;
     @Mock private WaitlistRepository waitlistRepository;
     @Mock private EventWaitlistRepository eventWaitlistRepository;
-    @Mock private AuthMailService authMailService;
     @Mock private WaitlistService waitlistService;
     @Mock private EventWaitlistService eventWaitlistService;
-    @Mock private UserSeatReleaseService userSeatReleaseService;
     @Mock private pl.nextsteppro.climbing.api.trainingcalendar.CommentFileSupport commentFileSupport;
-    @Mock private pl.nextsteppro.climbing.api.trainingcalendar.AttachmentSupport attachmentSupport;
     @Mock private ReservedSeatRepository reservedSeatRepository;
     @Mock private TrainingRequestRepository trainingRequestRepository;
     @Mock private pl.nextsteppro.climbing.api.trainingcalendar.TrainingCalendarService trainingCalendarService;
-    @Mock private pl.nextsteppro.climbing.api.contact.ContactConversationErasure contactConversationErasure;
 
     private AdminService adminService;
 
@@ -117,26 +105,20 @@ class AdminServiceInviteSyncTest {
             reservationRepository,
             guestReservationRepository,
             userRepository,
-            authTokenRepository,
             mailService,
             activityLogService,
-            jwtAuthenticationFilter,
             msg,
             waitlistRepository,
             eventWaitlistRepository,
-            authMailService,
             waitlistService,
             eventWaitlistService,
-            userSeatReleaseService,
             commentFileSupport,
-            attachmentSupport,
             reservedSeatRepository,
             trainingRequestRepository,
             trainingCalendarService,
             null, // unassigned-session count: notifications only, not exercised here
             null, // reschedule requests: only the cancel paths and notifications touch them
-            null, // contact conversations: notifications only
-            contactConversationErasure
+            null  // contact conversations: notifications only
         );
 
         adminId = UUID.randomUUID();
@@ -459,105 +441,6 @@ class AdminServiceInviteSyncTest {
         assertThrows(IllegalArgumentException.class, () -> adminService.addRegisteredParticipantToEvent(
             eventId, new AddRegisteredParticipantRequest(unverifiedUser.getId(), 1, null)));
         verify(reservationRepository, never()).save(any());
-    }
-
-    @Test
-    void shouldRejectMakeAdminWhenAccountIsUnverified() {
-        // Given
-        when(userRepository.findById(unverifiedUser.getId())).thenReturn(Optional.of(unverifiedUser));
-        when(msg.get("admin.user.unverified", unverifiedUser.getFullName())).thenReturn("unverified");
-
-        // When & Then
-        assertThrows(IllegalArgumentException.class, () ->
-            adminService.makeAdmin(adminId, unverifiedUser.getId()));
-        verify(userRepository, never()).save(any(User.class));
-    }
-
-    @Test
-    void shouldRejectGrantingAthleteFlagWhenAccountIsUnverified() {
-        // Given
-        when(userRepository.findById(unverifiedUser.getId())).thenReturn(Optional.of(unverifiedUser));
-        when(msg.get("admin.user.unverified", unverifiedUser.getFullName())).thenReturn("unverified");
-
-        // When & Then
-        assertThrows(IllegalArgumentException.class, () ->
-            adminService.setAthlete(adminId, unverifiedUser.getId(), true));
-        verify(userRepository, never()).save(any(User.class));
-    }
-
-    @Test
-    void shouldAllowRevokingAthleteFlagFromUnverifiedAccount() {
-        // Given: a flag granted before the guard existed — taking it back must stay possible,
-        // or the guard would trap the very state it forbids
-        unverifiedUser.setAthlete(true);
-        when(userRepository.findById(unverifiedUser.getId())).thenReturn(Optional.of(unverifiedUser));
-        when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
-
-        // When
-        adminService.setAthlete(adminId, unverifiedUser.getId(), false);
-
-        // Then
-        verify(userRepository).save(unverifiedUser);
-    }
-
-    // ========== REGRESSION: admin-side account deletion ==========
-
-    @Test
-    void shouldReleaseSeatsAndNotifyWaitlistsWhenAdminDeletesUser() {
-        // Given — the admin path used to cancel the reservations with a bare bulk UPDATE and stop
-        // there: no waitlist was ever told, so a queue could sit idle on seats that had just been
-        // freed. The self-service path (UserService.deleteAccount) always did this properly.
-        UUID victimId = UUID.randomUUID();
-        User victim = new User("victim@example.com", "Vic", "Tim", "+48222222222", "victim");
-        setId(victim, victimId);
-
-        when(userRepository.findById(victimId)).thenReturn(Optional.of(victim));
-        when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
-
-        // When
-        adminService.deleteUser(adminId, victimId);
-
-        // Then
-        verify(userSeatReleaseService).releaseSeatsAndNotifyWaitlists(victimId);
-        verify(userRepository).delete(victim);
-        verify(jwtAuthenticationFilter).evictUser(victimId);
-    }
-
-    @Test
-    void shouldReleaseSeatsBeforeDeletingWhenAdminDeletesUser() {
-        // Given — the reservations cascade away with the user, so the seats have to be released
-        // and re-offered while the rows still exist.
-        UUID victimId = UUID.randomUUID();
-        User victim = new User("victim2@example.com", "Vic", "Tim", "+48333333333", "victim2");
-        setId(victim, victimId);
-
-        when(userRepository.findById(victimId)).thenReturn(Optional.of(victim));
-        when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
-
-        // When
-        adminService.deleteUser(adminId, victimId);
-
-        // Then
-        var inOrder = inOrder(userSeatReleaseService, contactConversationErasure, userRepository);
-        inOrder.verify(userSeatReleaseService).releaseSeatsAndNotifyWaitlists(victimId);
-        // Twin of the self-deletion path: what they wrote signed out goes too, before the user row
-        inOrder.verify(contactConversationErasure).eraseChatOf(victim);
-        inOrder.verify(userRepository).delete(victim);
-    }
-
-    @Test
-    void shouldRefuseToDeleteAnotherAdmin() {
-        UUID otherAdminId = UUID.randomUUID();
-        User otherAdmin = new User("admin2@example.com", "Other", "Admin", "+48444444444", "admin2");
-        setId(otherAdmin, otherAdminId);
-        otherAdmin.setRole(UserRole.ADMIN);
-
-        when(userRepository.findById(otherAdminId)).thenReturn(Optional.of(otherAdmin));
-        when(msg.get("admin.user.cannot.delete.admin")).thenReturn("Cannot delete an admin");
-
-        assertThrows(IllegalStateException.class, () -> adminService.deleteUser(adminId, otherAdminId));
-        verify(userSeatReleaseService, never()).releaseSeatsAndNotifyWaitlists(any());
-        verify(userRepository, never()).delete(any(User.class));
     }
 
     // ========== INVITATION MAILS ==========
