@@ -86,3 +86,38 @@ describe('BioBlockEditor — replacing a photo from disk', () => {
   })
 })
 
+/* Rows were keyed by index, so a moved block left its editor's own state — the preview switch —
+   on the position it vacated: after "move down" the preview showed on the OTHER block. */
+describe('BioBlockEditor — moving a block', () => {
+  it('takes the block’s preview along with it', async () => {
+    const user = userEvent.setup()
+    render(<Wrapped initial={[{ type: 'text', content: 'Pierwszy' }, { type: 'text', content: 'Drugi' }]} />)
+
+    await user.click(screen.getAllByRole('button', { name: 'richText.preview' })[0])
+    expect(screen.queryByDisplayValue('Pierwszy')).toBeNull()
+
+    await user.click(screen.getAllByTitle('editorUi.bio.moveDown')[0])
+
+    expect(latest.map((b) => (b.type === 'text' ? b.content : ''))).toEqual(['Drugi', 'Pierwszy'])
+    // Still previewing the block that moved, and the one that took its place still editable.
+    expect(screen.queryByDisplayValue('Pierwszy')).toBeNull()
+    expect(screen.getByDisplayValue('Drugi')).toBeTruthy()
+  })
+
+  // The photo lands after an await; keys read from the click's render put the old order back.
+  it('keeps the preview on the moved block when a photo lands after the move', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<Wrapped initial={[{ type: 'text', content: 'Pierwszy' }, { type: 'text', content: 'Drugi' }]} />)
+    await user.click(screen.getByText('editorUi.bio.disk'))
+    pickFromDisk(container)
+
+    await user.click(screen.getAllByRole('button', { name: 'richText.preview' })[0])
+    await user.click(screen.getAllByTitle('editorUi.bio.moveDown')[0])
+    await act(async () => finishUpload('/new.png'))
+
+    expect(latest.map((b) => (b.type === 'text' ? b.content : b.url))).toEqual(['Drugi', 'Pierwszy', '/new.png'])
+    expect(screen.queryByDisplayValue('Pierwszy')).toBeNull()
+    expect(screen.getByDisplayValue('Drugi')).toBeTruthy()
+  })
+})
+
