@@ -15,6 +15,7 @@ import { athleteAdapter } from '../components/training/trainingCalendarAdapter'
 import { athleteAscentAdapter } from '../components/ascents/ascentAdapter'
 import { TrainingConsentGate } from '../components/training/TrainingConsentGate'
 import { getErrorMessage } from '../utils/errors'
+import { invalidateEventBooking, invalidateSlotBooking } from '../utils/bookingInvalidation'
 import { LoadingSpinner } from '../components/ui/LoadingSpinner'
 import { QueryError } from '../components/ui/QueryError'
 import { Button } from '../components/ui/Button'
@@ -144,18 +145,12 @@ export function MyReservationsPage() {
 
   const cancelMutation = useMutation({
     mutationFn: reservationApi.cancel,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['reservations'] })
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
-    },
+    onSuccess: () => invalidateSlotBooking(queryClient),
   })
 
   const cancelEventMutation = useMutation({
     mutationFn: reservationApi.cancelForEvent,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['reservations'] })
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
-    },
+    onSuccess: () => invalidateEventBooking(queryClient),
   })
 
   const { data: waitlistData } = useQuery({
@@ -190,34 +185,22 @@ export function MyReservationsPage() {
 
   const confirmOfferMutation = useMutation({
     mutationFn: reservationApi.confirmWaitlistOffer,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['reservations'] })
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
-    },
+    onSuccess: () => invalidateSlotBooking(queryClient),
   })
 
   const leaveWaitlistMutation = useMutation({
     mutationFn: reservationApi.leaveWaitlist,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['reservations', 'waitlist'] })
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
-    },
+    onSuccess: () => invalidateSlotBooking(queryClient),
   })
 
   const confirmEventOfferMutation = useMutation({
     mutationFn: reservationApi.confirmEventWaitlistOffer,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['reservations'] })
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
-    },
+    onSuccess: () => invalidateEventBooking(queryClient),
   })
 
   const leaveEventWaitlistMutation = useMutation({
     mutationFn: reservationApi.leaveEventWaitlist,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['reservations', 'event-waitlist'] })
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
-    },
+    onSuccess: () => invalidateEventBooking(queryClient),
   })
 
   if (isLoading) {
@@ -248,16 +231,12 @@ export function MyReservationsPage() {
 
   const handleSlotModalClose = () => {
     setSelectedSlotId(null)
-    queryClient.invalidateQueries({ queryKey: ['reservations'] })
-    queryClient.invalidateQueries({ queryKey: ['calendar'] })
-    queryClient.invalidateQueries({ queryKey: ['invitations'] })
+    invalidateSlotBooking(queryClient)
   }
 
   const handleEventModalClose = () => {
     setSelectedEventId(null)
-    queryClient.invalidateQueries({ queryKey: ['reservations'] })
-    queryClient.invalidateQueries({ queryKey: ['calendar'] })
-    queryClient.invalidateQueries({ queryKey: ['invitations'] })
+    invalidateEventBooking(queryClient)
   }
 
   return (
@@ -519,8 +498,7 @@ function UpcomingReservations({
     mutationFn: ({ id, participants }: { id: string; participants: number }) =>
       reservationApi.updateParticipants(id, participants),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['reservations'] })
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      invalidateSlotBooking(queryClient)
       setEditingId(null)
     },
   })
@@ -529,8 +507,7 @@ function UpcomingReservations({
     mutationFn: ({ id, participants }: { id: string; participants: number }) =>
       reservationApi.updateEventParticipants(id, participants),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['reservations'] })
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      invalidateEventBooking(queryClient)
       setEditingId(null)
     },
   })
