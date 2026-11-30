@@ -7,6 +7,7 @@ import { useTheme } from '../context/ThemeContext'
 import { useToast } from '../context/ToastContext'
 import { authApi } from '../api/client'
 import { getErrorMessage } from '../utils/errors'
+import { AVATAR_ACCEPT, avatarSource } from '../utils/avatarSource'
 import { validatePhone, validateName } from '../utils/validation'
 import { Camera, Moon, Sun, Monitor, Trash2, LogOut } from 'lucide-react'
 import { Button } from '../components/ui/Button'
@@ -72,15 +73,23 @@ function AvatarSection({
   const [cropSrc, setCropSrc] = useState<string | null>(null)
   const [removing, setRemoving] = useState(false)
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = '' // allow picking the same file again
     if (!file) return
-    if (!file.type.startsWith('image/')) {
+    let source: Blob | null
+    try {
+      source = await avatarSource(file)
+    } catch (err) {
+      // A HEIC this browser cannot decode: the message says what to do instead.
+      showToast(getErrorMessage(err), 'error')
+      return
+    }
+    if (!source) {
       showToast(t('avatar.invalidType'), 'error')
       return
     }
-    setCropSrc(URL.createObjectURL(file))
+    setCropSrc(URL.createObjectURL(source))
   }
 
   const closeCropper = () => {
@@ -150,7 +159,7 @@ function AvatarSection({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept={AVATAR_ACCEPT}
         onChange={handleFileChange}
         className="hidden"
       />
