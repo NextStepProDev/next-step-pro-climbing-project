@@ -5,7 +5,7 @@
     "upload": "Añadir foto",
     "change": "Cambiar foto",
     "remove": "Quitar foto",
-    "formatHint": "JPG, PNG o WebP. La recortarás en un círculo.",
+    "formatHint": "JPG, PNG, WebP o una foto de iPhone (HEIC). La recortarás en un círculo.",
     "cropTitle": "Recorta tu foto",
     "cropHint": "Arrastra la foto para colocarla y acerca con el control deslizante. El avatar se guarda tal como lo encuadres.",
     "zoom": "Zoom",
@@ -15,7 +15,7 @@
     "save": "Guardar foto",
     "saved": "Foto de perfil actualizada",
     "removed": "Foto de perfil eliminada",
-    "invalidType": "Elige un archivo de imagen (JPG, PNG o WebP)"
+    "invalidType": "Elige un archivo de imagen (JPG, PNG, WebP o HEIC de iPhone)"
   },
   "profile": {
     "title": "Datos del perfil",

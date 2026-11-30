@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Send, MessageSquare, Paperclip, X, Pencil } from 'lucide-react'
@@ -156,6 +156,16 @@ export function CommentThread({ target, api, onPosted, onDirtyChange }: CommentT
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editDraft, setEditDraft] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
+  const attachButton = useRef<HTMLButtonElement>(null)
+  // Set by a staged file's remove button, which unmounts with its row and would drop keyboard
+  // focus on <body>; the attach button takes it back once the row is gone.
+  const refocusAttach = useRef(false)
+  const listRef = useRef<HTMLDivElement>(null)
+  // Whether the next change to the list should land on the newest message. True on open (a chat
+  // reads from the bottom), true after my own send (otherwise the new bubble lands below the fold
+  // and looks unsent), and otherwise it follows the reader: the thread polls every 15 s, and someone
+  // scrolled up to an older message must not be yanked down by the other side's reply.
+  const stickToBottom = useRef(true)
   // Destructured at the call site: reaching for `composer.ref` inside the JSX reads as accessing
   // a ref during render, which the react-hooks lint rule refuses (rightly — it cannot tell that
   // this is the ref OBJECT and not its `.current`).
@@ -174,6 +184,25 @@ export function CommentThread({ target, api, onPosted, onDirtyChange }: CommentT
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey })
 
+  // Layout effect, not a plain one: the jump happens before paint, so the thread never flashes at
+  // the top first.
+  useLayoutEffect(() => {
+    const list = listRef.current
+    if (list && stickToBottom.current) list.scrollTop = list.scrollHeight
+  }, [comments])
+
+  const trackScroll = () => {
+    const list = listRef.current
+    if (!list) return
+    stickToBottom.current = list.scrollHeight - list.scrollTop - list.clientHeight < 24
+  }
+
+  useEffect(() => {
+    if (!refocusAttach.current) return
+    refocusAttach.current = false
+    attachButton.current?.focus()
+  }, [staged])
+
   const postMutation = useMutation({
     // JSON when it is only words, multipart when anything is attached. The choice lives in the
     // adapter so this component never learns which role it is rendering for.
@@ -185,6 +214,7 @@ export function CommentThread({ target, api, onPosted, onDirtyChange }: CommentT
     // blanking it on success threw away whatever was typed (or attached) after pressing Send — a
     // second thought lost without a trace. Whatever was added in the meantime stays.
     onSuccess: (_result, sent) => {
+      stickToBottom.current = true
       setDraft((current) => remainderAfterSent(current, sent.body))
       setStaged((current) => current.filter((file) => !sent.files.includes(file)))
       invalidate()
@@ -282,7 +312,7 @@ export function CommentThread({ target, api, onPosted, onDirtyChange }: CommentT
       ) : !comments || comments.length === 0 ? (
         <p className="text-sm text-surface-500 py-2">{t('comments.empty')}</p>
       ) : (
-        <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+        <div ref={listRef} onScroll={trackScroll} className="space-y-2 max-h-64 overflow-y-auto pr-1">
           {comments.map((comment) => (
             <CommentBubble
               key={comment.id}
@@ -326,7 +356,10 @@ export function CommentThread({ target, api, onPosted, onDirtyChange }: CommentT
               <span className="max-w-[10rem] truncate">{file.name}</span>
               <button
                 type="button"
-                onClick={() => setStaged(current => current.filter((_, i) => i !== index))}
+                onClick={() => {
+                  refocusAttach.current = true
+                  setStaged(current => current.filter((_, i) => i !== index))
+                }}
                 aria-label={t('comments.fileRemove')}
                 className="p-0.5 rounded hover:bg-surface-700 text-surface-400"
               >
@@ -347,6 +380,7 @@ export function CommentThread({ target, api, onPosted, onDirtyChange }: CommentT
           className="hidden"
         />
         <button
+          ref={attachButton}
           type="button"
           onClick={() => fileInput.current?.click()}
           disabled={staged.length >= MAX_FILES || picking}
@@ -411,6 +445,18 @@ function CommentBubble({
 }) {
   const { t } = useTranslation('training')
   const { ref: editorRef, applyEdit: applyEditorEdit } = useCaretRestore()
+  const pencil = useRef<HTMLButtonElement>(null)
+  const wasEditing = useRef(false)
+  // Cancel and Save unmount with the editor, which drops keyboard focus on <body>; the pencil takes
+  // it back. Only when focus was actually lost: opening another message's editor moves focus there,
+  // and closing this one must not pull it back.
+  useEffect(() => {
+    if (wasEditing.current && !edit.editing
+      && (document.activeElement === null || document.activeElement === document.body)) {
+      pencil.current?.focus()
+    }
+    wasEditing.current = edit.editing
+  }, [edit.editing])
   // Only the author, and only where there are words to correct: a message that is nothing but a
   // photo would have to grow a caption, which is a new message rather than a correction.
   const canEdit = comment.mine && comment.body !== null
@@ -495,6 +541,7 @@ function CommentBubble({
         <div className="flex items-center justify-end gap-1.5 text-[10px] text-surface-500 mt-0.5">
           {canEdit && !edit.editing && (
             <button
+              ref={pencil}
               type="button"
               onClick={edit.onStart}
               aria-label={t('comments.edit')}

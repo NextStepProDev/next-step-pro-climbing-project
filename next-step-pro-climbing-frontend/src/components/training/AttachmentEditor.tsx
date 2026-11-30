@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileText, Image as ImageIcon, Link2, Loader2, Plus, Upload, X } from 'lucide-react'
 import { getErrorMessage } from '../../utils/errors'
+import { isHeic, toUploadableImage } from '../../utils/imageUtils'
 import type { AttachmentInput } from '../../types'
 
 /** Mirrors TrainingAttachment.MAX_PER_TRAINING on the backend. */
 const MAX_ATTACHMENTS = 6
-const ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp'
+// HEIC by type and by extension: an iPhone photo is what a coach most often has at hand, and a
+// browser that knows no MIME type for it would otherwise grey it out in the picker.
+const ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif'
 
 interface AttachmentEditorProps {
   value: AttachmentInput[]
@@ -68,7 +71,9 @@ export function AttachmentEditor({ value, onChange, onUpload }: AttachmentEditor
     const uploaded: AttachmentInput[] = []
     try {
       for (const file of picked) {
-        const up = await onUpload(file)
+        // Only a HEIC is converted: the server has no decoder for it (desktop Chrome reports it with
+        // no type, hence isHeic reading the extension too). Everything else goes as it always did.
+        const up = await onUpload(isHeic(file) ? await toUploadableImage(file) : file)
         uploaded.push({
           kind: 'FILE',
           filename: up.filename,

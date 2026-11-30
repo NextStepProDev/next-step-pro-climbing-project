@@ -9,6 +9,13 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
 }))
 
+// jsdom has no canvas codecs; what matters is which files go through the conversion at all.
+const converted = new File(['jpeg'], 'IMG_0412.jpg', { type: 'image/jpeg' })
+vi.mock('../../utils/imageUtils', async () => {
+  const actual = await vi.importActual<typeof import('../../utils/imageUtils')>('../../utils/imageUtils')
+  return { ...actual, toUploadableImage: vi.fn(async () => converted) }
+})
+
 const onChange = vi.fn()
 const onUpload = vi.fn()
 
@@ -151,5 +158,34 @@ describe('AttachmentEditor', () => {
     expect(screen.queryByText('form.attachmentUpload')).not.toBeInTheDocument()
     expect(screen.queryByText('form.attachmentAdd')).not.toBeInTheDocument()
     expect(fileInput(container)).toBeNull()
+  })
+
+  /**
+   * Found in the twin apps: an iPhone photo straight off the phone. The picker greyed `.heic` out,
+   * and a HEIC sent as it is reaches a server with no HEIC decoder. Desktop Chrome reports it with
+   * no type at all, so the extension has to count too.
+   */
+  it('turns an iPhone photo into a JPEG before uploading it', async () => {
+    const user = userEvent.setup()
+    onUpload.mockResolvedValueOnce(stored('IMG_0412.jpg'))
+    const { container } = renderEditor()
+
+    await user.upload(fileInput(container), new File(['heic'], 'IMG_0412.HEIC', { type: '' }))
+
+    await waitFor(() => expect(onUpload).toHaveBeenCalledWith(converted))
+  })
+
+  it('sends a PDF and an ordinary photo as they are', async () => {
+    const user = userEvent.setup()
+    onUpload.mockResolvedValueOnce(stored('plan.pdf')).mockResolvedValueOnce(stored('a.jpg'))
+    const { container } = renderEditor()
+    const pdf = new File(['%PDF'], 'plan.pdf', { type: 'application/pdf' })
+    const photo = jpeg('a.jpg')
+
+    await user.upload(fileInput(container), [pdf, photo])
+
+    await waitFor(() => expect(onUpload).toHaveBeenCalledTimes(2))
+    expect(onUpload).toHaveBeenNthCalledWith(1, pdf)
+    expect(onUpload).toHaveBeenNthCalledWith(2, photo)
   })
 })
