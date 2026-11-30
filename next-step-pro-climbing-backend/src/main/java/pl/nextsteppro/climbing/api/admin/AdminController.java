@@ -33,18 +33,21 @@ public class AdminController {
     private final AdminUserService adminUserService;
     private final AdminNotificationService adminNotificationService;
     private final AdminWaitlistQueryService adminWaitlistQueryService;
+    private final AdminInviteService adminInviteService;
     private final ActivityLogService activityLogService;
     private final GuestAssignmentService guestAssignmentService;
 
     public AdminController(AdminService adminService, AdminUserService adminUserService,
                            AdminNotificationService adminNotificationService,
                            AdminWaitlistQueryService adminWaitlistQueryService,
+                           AdminInviteService adminInviteService,
                            ActivityLogService activityLogService,
                            GuestAssignmentService guestAssignmentService) {
         this.adminService = adminService;
         this.adminUserService = adminUserService;
         this.adminNotificationService = adminNotificationService;
         this.adminWaitlistQueryService = adminWaitlistQueryService;
+        this.adminInviteService = adminInviteService;
         this.activityLogService = activityLogService;
         this.guestAssignmentService = guestAssignmentService;
     }
@@ -231,7 +234,7 @@ public class AdminController {
     @GetMapping("/slots/{slotId}/invites")
     public ResponseEntity<List<InvitedUserDto>> getSlotInvites(
             @Parameter(description = "Slot UUID") @PathVariable UUID slotId) {
-        return ResponseEntity.ok(adminService.getSlotInvites(slotId));
+        return ResponseEntity.ok(adminInviteService.getSlotInvites(slotId));
     }
 
     @Tag(name = "Admin - Slots")
@@ -243,7 +246,7 @@ public class AdminController {
     public ResponseEntity<NotifyInvitesResult> notifySlotInvites(
             @Parameter(description = "Slot UUID") @PathVariable UUID slotId,
             @Parameter(description = "Skip people already sent an invitation") @RequestParam(defaultValue = "true") boolean onlyUnnotified) {
-        return ResponseEntity.ok(adminService.notifySlotInvites(slotId, onlyUnnotified));
+        return ResponseEntity.ok(adminInviteService.notifySlotInvites(slotId, onlyUnnotified));
     }
 
     @Tag(name = "Admin - Slots")
@@ -432,7 +435,7 @@ public class AdminController {
     @GetMapping("/events/{eventId}/invites")
     public ResponseEntity<List<InvitedUserDto>> getEventInvites(
             @Parameter(description = "Event UUID") @PathVariable UUID eventId) {
-        return ResponseEntity.ok(adminService.getEventInvites(eventId));
+        return ResponseEntity.ok(adminInviteService.getEventInvites(eventId));
     }
 
     @Tag(name = "Admin - Events")
@@ -444,7 +447,7 @@ public class AdminController {
     public ResponseEntity<NotifyInvitesResult> notifyEventInvites(
             @Parameter(description = "Event UUID") @PathVariable UUID eventId,
             @Parameter(description = "Skip people already sent an invitation") @RequestParam(defaultValue = "true") boolean onlyUnnotified) {
-        return ResponseEntity.ok(adminService.notifyEventInvites(eventId, onlyUnnotified));
+        return ResponseEntity.ok(adminInviteService.notifyEventInvites(eventId, onlyUnnotified));
     }
 
     // ==================== Reservations Overview ====================

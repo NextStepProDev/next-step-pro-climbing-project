@@ -83,6 +83,7 @@ class AdminServiceInviteSyncTest {
     @Mock private TrainingRequestRepository trainingRequestRepository;
 
     private AdminService adminService;
+    private AdminInviteService adminInviteService;
 
     private UUID adminId;
     private UUID slotId;
@@ -97,6 +98,11 @@ class AdminServiceInviteSyncTest {
 
     @BeforeEach
     void setUp() {
+        // The real invite service over the same mocks: the create and edit paths call it, and
+        // these tests check what those calls do, not that they were made.
+        adminInviteService = new AdminInviteService(timeSlotRepository, eventRepository, reservationRepository,
+            guestReservationRepository, reservedSeatRepository, trainingRequestRepository, userRepository,
+            mailService, waitlistService, eventWaitlistService, msg);
         adminService = new AdminService(
             timeSlotRepository,
             eventRepository,
@@ -114,7 +120,8 @@ class AdminServiceInviteSyncTest {
             commentFileSupport,
             reservedSeatRepository,
             trainingRequestRepository,
-            null  // reschedule requests: only the cancel paths touch them
+            null, // reschedule requests: only the cancel paths touch them
+            adminInviteService
         );
 
         adminId = UUID.randomUUID();
@@ -459,7 +466,7 @@ class AdminServiceInviteSyncTest {
             .thenReturn(List.of(new ReservedSeat(slot, invitedUser), new ReservedSeat(slot, other)));
 
         // When
-        adminService.notifySlotInvites(slotId, true);
+        adminInviteService.notifySlotInvites(slotId, true);
 
         // Then
         verify(mailService).sendSlotInvitationNotification(eq(invitedUser), eq(slot), any(), eq(proposal.proposedTerm()));
@@ -478,7 +485,7 @@ class AdminServiceInviteSyncTest {
         when(reservedSeatRepository.findBySlotIdWithUser(slotId)).thenReturn(List.of(new ReservedSeat(slot, invitedUser)));
 
         // When
-        adminService.notifySlotInvites(slotId, true);
+        adminInviteService.notifySlotInvites(slotId, true);
 
         // Then: nothing moved, so the mail must not claim it did
         verify(mailService).sendSlotInvitationNotification(eq(invitedUser), eq(slot), any(), isNull());
@@ -498,7 +505,7 @@ class AdminServiceInviteSyncTest {
             .thenReturn(List.of(new ReservedSeat(slot, invitedUser), new ReservedSeat(slot, optedOut)));
 
         // When
-        NotifyInvitesResult result = adminService.notifySlotInvites(slotId, true);
+        NotifyInvitesResult result = adminInviteService.notifySlotInvites(slotId, true);
 
         // Then: the count reported to the admin is the number of mails that left, and the person
         // who will never receive one is named as skipped rather than silently dropped.
@@ -518,7 +525,7 @@ class AdminServiceInviteSyncTest {
             .thenReturn(List.of(new ReservedSeat(slot, invitedUser)));
 
         // When
-        NotifyInvitesResult result = adminService.notifySlotInvites(slotId, true);
+        NotifyInvitesResult result = adminInviteService.notifySlotInvites(slotId, true);
 
         // Then: nothing sent and nothing to explain — "skipped" is reserved for the opt-out,
         // which is the only skip the admin can act on.
