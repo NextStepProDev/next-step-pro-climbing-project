@@ -24,12 +24,13 @@ import { SlotDetailModal } from '../components/calendar/SlotDetailModal'
 import { EventSignupModal } from '../components/calendar/EventSignupModal'
 import { AddToCalendarButton } from '../components/ui/AddToCalendarButton'
 import { parseCalendarDate } from '../utils/calendarDate'
+import { eventWaitlistRow, slotWaitlistRow, type WaitlistRow } from './waitlistRows'
 import { AcceptedAtOtherTimeNotice, InvitationMovedNotice } from '../components/calendar/ProposalMovedNotice'
 import { MySubscriptionCard } from '../components/subscription/MySubscriptionCard'
 import { RescheduleRequestModal, type RescheduleTarget } from '../components/calendar/RescheduleRequestModal'
 import { PendingRescheduleNotice } from '../components/calendar/PendingRescheduleNotice'
 import { useMyPendingReschedules } from '../hooks/useMyPendingReschedules'
-import type { MyReservations, MyInvitation, WaitlistEntry, EventWaitlistEntry, TrainingRequest } from '../types'
+import type { MyReservations, MyInvitation, TrainingRequest } from '../types'
 import { decodeHtmlEntities } from '../utils/htmlEntities'
 
 const TrainingCalendarSection = lazy(() =>
@@ -46,6 +47,7 @@ export function MyReservationsPage() {
   const { t } = useTranslation('reservations')
   const { t: tTraining } = useTranslation('training')
   const { t: tAscents } = useTranslation('ascents')
+  const locale = useDateLocale()
   const { user, refreshUser } = useAuth()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -341,7 +343,7 @@ export function MyReservationsPage() {
       {/* PENDING_CONFIRMATION section — highest priority */}
       {waitlistData && waitlistData.some(w => w.status === 'PENDING_CONFIRMATION') && (
         <WaitlistPendingSection
-          entries={waitlistData.filter(w => w.status === 'PENDING_CONFIRMATION')}
+          rows={waitlistData.filter(w => w.status === 'PENDING_CONFIRMATION').map(w => slotWaitlistRow(w, locale))}
           confirmMutation={confirmOfferMutation}
           leaveMutation={leaveWaitlistMutation}
         />
@@ -350,15 +352,15 @@ export function MyReservationsPage() {
       {/* WAITING section — the waitlist */}
       {waitlistData && waitlistData.some(w => w.status === 'WAITING') && (
         <WaitlistWaitingSection
-          entries={waitlistData.filter(w => w.status === 'WAITING')}
+          rows={waitlistData.filter(w => w.status === 'WAITING').map(w => slotWaitlistRow(w, locale))}
           leaveMutation={leaveWaitlistMutation}
         />
       )}
 
       {/* Event waitlist — PENDING_CONFIRMATION */}
       {eventWaitlistData && eventWaitlistData.some(w => w.status === 'PENDING_CONFIRMATION') && (
-        <EventWaitlistPendingSection
-          entries={eventWaitlistData.filter(w => w.status === 'PENDING_CONFIRMATION')}
+        <WaitlistPendingSection
+          rows={eventWaitlistData.filter(w => w.status === 'PENDING_CONFIRMATION').map(w => eventWaitlistRow(w, locale))}
           confirmMutation={confirmEventOfferMutation}
           leaveMutation={leaveEventWaitlistMutation}
         />
@@ -366,8 +368,8 @@ export function MyReservationsPage() {
 
       {/* Event waitlist — WAITING */}
       {eventWaitlistData && eventWaitlistData.some(w => w.status === 'WAITING') && (
-        <EventWaitlistWaitingSection
-          entries={eventWaitlistData.filter(w => w.status === 'WAITING')}
+        <WaitlistWaitingSection
+          rows={eventWaitlistData.filter(w => w.status === 'WAITING').map(w => eventWaitlistRow(w, locale))}
           leaveMutation={leaveEventWaitlistMutation}
         />
       )}
@@ -1129,17 +1131,22 @@ function InvitationsSection({
   )
 }
 
+/** A mutation as the waitlist sections use it: started with an id, spinning while it runs. */
+interface IdAction {
+  mutate: (id: string) => void
+  isPending: boolean
+}
+
 function WaitlistPendingSection({
-  entries,
+  rows,
   confirmMutation,
   leaveMutation,
 }: {
-  entries: WaitlistEntry[]
-  confirmMutation: ReturnType<typeof useMutation<{ reservationId: string; success: boolean; message: string }, Error, string>>
-  leaveMutation: ReturnType<typeof useMutation<void, Error, string>>
+  rows: WaitlistRow[]
+  confirmMutation: IdAction
+  leaveMutation: IdAction
 }) {
   const { t } = useTranslation('reservations')
-  const locale = useDateLocale()
 
   return (
     <div className="mb-6 space-y-3">
@@ -1147,7 +1154,7 @@ function WaitlistPendingSection({
         <Clock3 className="w-4 h-4" />
         {t('waitlist.pending.title')}
       </h2>
-      {entries.map((entry) => (
+      {rows.map((entry) => (
         <div
           key={entry.id}
           className="bg-amber-500/5 rounded-xl border-2 border-amber-500/30 p-4 sm:p-5"
@@ -1156,14 +1163,11 @@ function WaitlistPendingSection({
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-1">
                 <Clock3 className="w-4 h-4 text-amber-400" />
-                <span className="font-medium text-surface-100 capitalize">
-                  {format(parseCalendarDate(entry.slotDate), 'EEEE, d MMMM yyyy', { locale })}
-                </span>
+                {entry.title}
               </div>
               <div className="flex items-center gap-2 text-surface-400 text-sm">
-                <Clock className="w-4 h-4" />
-                <span>{entry.slotStartTime.slice(0, 5)} - {entry.slotEndTime.slice(0, 5)}</span>
-                {entry.slotTitle && <span className="text-primary-400">· {entry.slotTitle}</span>}
+                <entry.whenIcon className="w-4 h-4" />
+                {entry.when}
               </div>
               {entry.confirmationDeadline && (
                 <p className="mt-2 text-amber-300/80 text-sm">
@@ -1187,7 +1191,7 @@ function WaitlistPendingSection({
                 variant="danger"
                 size="sm"
                 loading={leaveMutation.isPending}
-                onClick={() => leaveMutation.mutate(entry.slotId)}
+                onClick={() => leaveMutation.mutate(entry.leaveId)}
               >
                 {t('waitlist.pending.decline')}
               </Button>
@@ -1200,14 +1204,13 @@ function WaitlistPendingSection({
 }
 
 function WaitlistWaitingSection({
-  entries,
+  rows,
   leaveMutation,
 }: {
-  entries: WaitlistEntry[]
-  leaveMutation: ReturnType<typeof useMutation<void, Error, string>>
+  rows: WaitlistRow[]
+  leaveMutation: IdAction
 }) {
   const { t } = useTranslation('reservations')
-  const locale = useDateLocale()
 
   return (
     <div className="mb-6 space-y-3">
@@ -1215,7 +1218,7 @@ function WaitlistWaitingSection({
         <ListX className="w-4 h-4" />
         {t('waitlist.waiting.title')}
       </h2>
-      {entries.map((entry) => (
+      {rows.map((entry) => (
         <div
           key={entry.id}
           className="bg-surface-900 rounded-xl border border-surface-800 p-4 sm:p-5"
@@ -1224,150 +1227,18 @@ function WaitlistWaitingSection({
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-1">
                 <Calendar className="w-4 h-4 text-surface-400" />
-                <span className="font-medium text-surface-100 capitalize">
-                  {format(parseCalendarDate(entry.slotDate), 'EEEE, d MMMM yyyy', { locale })}
-                </span>
+                {entry.title}
               </div>
               <div className="flex items-center gap-2 text-surface-400 text-sm">
-                <Clock className="w-4 h-4" />
-                <span>{entry.slotStartTime.slice(0, 5)} - {entry.slotEndTime.slice(0, 5)}</span>
-                {entry.slotTitle && <span className="text-primary-400">· {entry.slotTitle}</span>}
+                <entry.whenIcon className="w-4 h-4" />
+                {entry.when}
               </div>
             </div>
             <Button
               variant="secondary"
               size="sm"
               loading={leaveMutation.isPending}
-              onClick={() => leaveMutation.mutate(entry.slotId)}
-            >
-              {t('waitlist.waiting.leave')}
-            </Button>
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function EventWaitlistPendingSection({
-  entries,
-  confirmMutation,
-  leaveMutation,
-}: {
-  entries: EventWaitlistEntry[]
-  confirmMutation: ReturnType<typeof useMutation<{ eventId: string; success: boolean; message: string; slotsReserved: number }, Error, string>>
-  leaveMutation: ReturnType<typeof useMutation<void, Error, string>>
-}) {
-  const { t } = useTranslation('reservations')
-  const locale = useDateLocale()
-
-  return (
-    <div className="mb-6 space-y-3">
-      <h2 className="text-sm font-semibold text-amber-400 uppercase tracking-wider flex items-center gap-2">
-        <Clock3 className="w-4 h-4" />
-        {t('waitlist.pending.title')}
-      </h2>
-      {entries.map((entry) => (
-        <div
-          key={entry.id}
-          className="bg-amber-500/5 rounded-xl border-2 border-amber-500/30 p-4 sm:p-5"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-1">
-                <Clock3 className="w-4 h-4 text-amber-400" />
-                <span className="font-medium text-surface-100">{entry.eventTitle}</span>
-              </div>
-              <div className="flex items-center gap-2 text-surface-400 text-sm">
-                <Calendar className="w-4 h-4" />
-                <span>
-                  {format(parseCalendarDate(entry.eventStartDate), 'd MMMM', { locale })}
-                  {entry.eventStartDate !== entry.eventEndDate && (
-                    <> – {format(parseCalendarDate(entry.eventEndDate), 'd MMMM yyyy', { locale })}</>
-                  )}
-                  {entry.eventStartDate === entry.eventEndDate && (
-                    <> {format(parseCalendarDate(entry.eventStartDate), 'yyyy', { locale })}</>
-                  )}
-                </span>
-              </div>
-              {entry.confirmationDeadline && (
-                <p className="mt-2 text-amber-300/80 text-sm">
-                  {t('waitlist.pending.deadline')}{' '}
-                  <span className="font-semibold">
-                    {format(new Date(entry.confirmationDeadline), 'dd.MM.yyyy HH:mm')}
-                  </span>
-                </p>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="primary"
-                size="sm"
-                loading={confirmMutation.isPending}
-                onClick={() => confirmMutation.mutate(entry.id)}
-              >
-                {t('waitlist.pending.confirm')}
-              </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                loading={leaveMutation.isPending}
-                onClick={() => leaveMutation.mutate(entry.eventId)}
-              >
-                {t('waitlist.pending.decline')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function EventWaitlistWaitingSection({
-  entries,
-  leaveMutation,
-}: {
-  entries: EventWaitlistEntry[]
-  leaveMutation: ReturnType<typeof useMutation<void, Error, string>>
-}) {
-  const { t } = useTranslation('reservations')
-  const locale = useDateLocale()
-
-  return (
-    <div className="mb-6 space-y-3">
-      <h2 className="text-sm font-medium text-surface-400 uppercase tracking-wider flex items-center gap-2">
-        <ListX className="w-4 h-4" />
-        {t('waitlist.waiting.title')}
-      </h2>
-      {entries.map((entry) => (
-        <div
-          key={entry.id}
-          className="bg-surface-900 rounded-xl border border-surface-800 p-4 sm:p-5"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-1">
-                <Calendar className="w-4 h-4 text-surface-400" />
-                <span className="font-medium text-surface-100">{entry.eventTitle}</span>
-              </div>
-              <div className="flex items-center gap-2 text-surface-400 text-sm">
-                <span>
-                  {format(parseCalendarDate(entry.eventStartDate), 'd MMMM', { locale })}
-                  {entry.eventStartDate !== entry.eventEndDate && (
-                    <> – {format(parseCalendarDate(entry.eventEndDate), 'd MMMM yyyy', { locale })}</>
-                  )}
-                  {entry.eventStartDate === entry.eventEndDate && (
-                    <> {format(parseCalendarDate(entry.eventStartDate), 'yyyy', { locale })}</>
-                  )}
-                </span>
-              </div>
-            </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={leaveMutation.isPending}
-              onClick={() => leaveMutation.mutate(entry.eventId)}
+              onClick={() => leaveMutation.mutate(entry.leaveId)}
             >
               {t('waitlist.waiting.leave')}
             </Button>
