@@ -23,8 +23,6 @@ import pl.nextsteppro.climbing.domain.reservedseat.ReservedSeat;
 import pl.nextsteppro.climbing.domain.reservedseat.ReservedSeatRepository;
 import pl.nextsteppro.climbing.domain.timeslot.TimeSlot;
 import pl.nextsteppro.climbing.domain.timeslot.TimeSlotRepository;
-import pl.nextsteppro.climbing.domain.trainingrequest.ProposedTerm;
-import pl.nextsteppro.climbing.domain.trainingrequest.TrainingRequest;
 import pl.nextsteppro.climbing.domain.trainingrequest.TrainingRequestRepository;
 import pl.nextsteppro.climbing.domain.trainingrequest.TrainingRequestStatus;
 import pl.nextsteppro.climbing.domain.user.User;
@@ -50,7 +48,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -82,6 +79,7 @@ public class AdminService {
     private final ReservedSeatRepository reservedSeatRepository;
     private final TrainingRequestRepository trainingRequestRepository;
     private final RescheduleRequestRepository rescheduleRequestRepository;
+    private final AdminInviteService adminInviteService;
 
     public AdminService(TimeSlotRepository timeSlotRepository,
                        EventRepository eventRepository,
@@ -99,7 +97,9 @@ public class AdminService {
                        CommentFileSupport commentFileSupport,
                        ReservedSeatRepository reservedSeatRepository,
                        TrainingRequestRepository trainingRequestRepository,
-                       RescheduleRequestRepository rescheduleRequestRepository) {
+                       RescheduleRequestRepository rescheduleRequestRepository,
+                       AdminInviteService adminInviteService) {
+        this.adminInviteService = adminInviteService;
         this.rescheduleRequestRepository = rescheduleRequestRepository;
         this.timeSlotRepository = timeSlotRepository;
         this.eventRepository = eventRepository;
@@ -153,7 +153,7 @@ public class AdminService {
 
         // Nobody is invited to an absence — the picker is hidden, and this makes the API agree.
         if (request.invitedUserIds() != null && !slot.isUnavailable()) {
-            syncSlotInvites(slot, request.invitedUserIds());
+            adminInviteService.syncSlotInvites(slot, request.invitedUserIds());
         }
 
         if (request.trainingRequestId() != null) {
@@ -234,9 +234,9 @@ public class AdminService {
 
         // An absence keeps no held seats; anything the admin had invited is released here.
         if (slot.isUnavailable()) {
-            syncSlotInvites(slot, List.of());
+            adminInviteService.syncSlotInvites(slot, List.of());
         } else if (request.invitedUserIds() != null) {
-            syncSlotInvites(slot, request.invitedUserIds());
+            adminInviteService.syncSlotInvites(slot, request.invitedUserIds());
         }
 
         User admin = requireUser(adminId);
@@ -256,7 +256,7 @@ public class AdminService {
             || !oldStart.equals(slot.getStartTime())
             || !oldEnd.equals(slot.getEndTime());
         if (termMoved && !slot.isUnavailable()) {
-            clearInviteNotifications(reservedSeatRepository.findBySlotIdWithUser(slotId));
+            adminInviteService.clearInviteNotifications(reservedSeatRepository.findBySlotIdWithUser(slotId));
         }
 
         // A slot that is over — before AND after the edit — must not mail its participants.
@@ -553,7 +553,7 @@ public class AdminService {
         event = eventRepository.save(event);
 
         if (request.invitedUserIds() != null) {
-            syncEventInvites(event, request.invitedUserIds());
+            adminInviteService.syncEventInvites(event, request.invitedUserIds());
         }
 
         if (request.trainingRequestId() != null) {
@@ -664,7 +664,7 @@ public class AdminService {
         event = eventRepository.save(event);
 
         if (request.invitedUserIds() != null) {
-            syncEventInvites(event, request.invitedUserIds());
+            adminInviteService.syncEventInvites(event, request.invitedUserIds());
         }
 
         if (!oldStartDate.equals(event.getStartDate()) || !oldEndDate.equals(event.getEndDate())) {
@@ -682,7 +682,7 @@ public class AdminService {
             || !Objects.equals(oldStartTime, event.getStartTime())
             || !Objects.equals(oldEndTime, event.getEndTime());
         if (termMoved) {
-            clearInviteNotifications(reservedSeatRepository.findByEventIdWithUser(eventId));
+            adminInviteService.clearInviteNotifications(reservedSeatRepository.findByEventIdWithUser(eventId));
         }
 
         User admin = requireUser(adminId);
@@ -918,128 +918,6 @@ public class AdminService {
         return occupancy.perSlot(slots.stream().map(TimeSlot::getId).toList());
     }
 
-    // ---- Invitations (held seats) ----
-
-    @Transactional(readOnly = true)
-    public List<InvitedUserDto> getSlotInvites(UUID slotId) {
-        // One query for the whole list, not one per invitee: the notify loop needs exactly the
-        // same answer, and the read serving the edit form must agree with it or the button
-        // promises mail to people the send skips.
-        Set<UUID> booked = new HashSet<>(reservationRepository.findConfirmedUserIdsByTimeSlotId(slotId));
-        return reservedSeatRepository.findBySlotIdWithUser(slotId).stream()
-            .map(rs -> toInvitedUserDto(rs, booked))
-            .toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<InvitedUserDto> getEventInvites(UUID eventId) {
-        Set<UUID> booked = new HashSet<>(reservationRepository.findConfirmedUserIdsByEventId(eventId));
-        return reservedSeatRepository.findByEventIdWithUser(eventId).stream()
-            .map(rs -> toInvitedUserDto(rs, booked))
-            .toList();
-    }
-
-    private InvitedUserDto toInvitedUserDto(ReservedSeat rs, Set<UUID> bookedUserIds) {
-        User user = rs.getUser();
-        return new InvitedUserDto(
-            user.getId(),
-            user.getFullName(),
-            user.getEmail(),
-            rs.getNotifiedAt(),
-            user.isEmailNotificationsEnabled(),
-            bookedUserIds.contains(user.getId()));
-    }
-
-    /**
-     * Manual sending of invitation emails to people with a held seat in the slot.
-     * Sends only to "pending" invitations (recipient has no confirmed reservation yet) —
-     * whoever already booked got a regular confirmation. {@code onlyUnnotified} skips people
-     * already invited (re-send after adding new invitees without spamming the rest).
-     *
-     * <p>Somebody who switched emails off is skipped and counted separately rather than silently
-     * dropped. The preference is checked here, before the {@code @Async} call, for the same reason
-     * the slot-edit mail counts that way: a number reported to the admin has to be the number of
-     * mails that left. Their seat is still held and their in-app invitation still stands — this
-     * decides only whether we write to them.
-     */
-    public NotifyInvitesResult notifySlotInvites(UUID slotId, boolean onlyUnnotified) {
-        TimeSlot slot = requireSlot(slotId);
-        String displayTitle = slot.getDisplayTitle();
-        // Hoisted out of the loop, as the event twin already was: this ran one existence query per
-        // invitee on a single button press.
-        Set<UUID> confirmedUserIds = new HashSet<>(reservationRepository.findConfirmedUserIdsByTimeSlotId(slotId));
-        Map<UUID, ProposedTerm> movedProposals = movedProposalsByUser(trainingRequestRepository.findAcceptedBySlotId(slotId));
-        int sent = 0;
-        int skipped = 0;
-        for (ReservedSeat rs : reservedSeatRepository.findBySlotIdWithUser(slotId)) {
-            if (onlyUnnotified && rs.getNotifiedAt() != null) continue;
-            if (confirmedUserIds.contains(rs.getUser().getId())) continue;
-            if (!rs.getUser().isEmailNotificationsEnabled()) {
-                skipped++;
-                continue;
-            }
-            mailService.sendSlotInvitationNotification(rs.getUser(), slot, displayTitle, movedProposals.get(rs.getUser().getId()));
-            rs.markNotified();
-            sent++;
-        }
-        return new NotifyInvitesResult(sent, skipped);
-    }
-
-    /** Like {@link #notifySlotInvites}, but for event invitations. */
-    public NotifyInvitesResult notifyEventInvites(UUID eventId, boolean onlyUnnotified) {
-        Event event = requireEvent(eventId);
-        // Hoisted out of the loop: this used to run a full JOIN FETCH over every confirmed
-        // reservation of the event once per invitee — 20 invitees meant 20 identical queries on
-        // one button press. Same projection syncEventInvites already uses.
-        Set<UUID> confirmedUserIds = new HashSet<>(reservationRepository.findConfirmedUserIdsByEventId(eventId));
-        Map<UUID, ProposedTerm> movedProposals = movedProposalsByUser(trainingRequestRepository.findAcceptedByEventId(eventId));
-        int sent = 0;
-        int skipped = 0;
-        for (ReservedSeat rs : reservedSeatRepository.findByEventIdWithUser(eventId)) {
-            if (onlyUnnotified && rs.getNotifiedAt() != null) continue;
-            if (confirmedUserIds.contains(rs.getUser().getId())) continue;
-            if (!rs.getUser().isEmailNotificationsEnabled()) {
-                skipped++;
-                continue;
-            }
-            mailService.sendEventInvitationNotification(rs.getUser(), event, movedProposals.get(rs.getUser().getId()));
-            rs.markNotified();
-            sent++;
-        }
-        return new NotifyInvitesResult(sent, skipped);
-    }
-
-    /**
-     * Whose invitation answers their own proposal at other hours than they asked for — the mail
-     * then says so ({@link TrainingRequest#agreedTermDiffers}). Resolved to plain values here,
-     * before the {@code @Async} hand-off, where the request's persistence context is still open.
-     */
-    private static Map<UUID, ProposedTerm> movedProposalsByUser(List<TrainingRequest> accepted) {
-        Map<UUID, ProposedTerm> moved = new HashMap<>();
-        for (TrainingRequest tr : accepted) {
-            if (tr.agreedTermDiffers()) {
-                moved.putIfAbsent(tr.getUser().getId(), tr.proposedTerm());
-            }
-        }
-        return moved;
-    }
-
-    /**
-     * Forgets that invitations were mailed, because the term they describe has moved. Called from
-     * both edit paths when the date or the time changed — and only then: a new title or seat count
-     * does not invalidate the message sitting in the recipient's mailbox, nor the calendar entry
-     * its ICS attachment created.
-     *
-     * <p>No mail goes out here. The recipient already sees the current term in their in-app
-     * "Invitations" section; it is the mailbox that has gone stale, and re-sending is one click
-     * away once the list says "not sent" again.
-     */
-    private void clearInviteNotifications(List<ReservedSeat> seats) {
-        for (ReservedSeat rs : seats) {
-            if (rs.getNotifiedAt() != null) rs.clearNotified();
-        }
-    }
-
     /**
      * Links a freshly created slot/event with a training request (status ACCEPTED + link).
      * Deliberately tolerant of a missing request (it may have been withdrawn by the user
@@ -1099,8 +977,8 @@ public class AdminService {
      * Seats already promised to somebody else and not yet taken.
      *
      * <p>⚠️ Adding a participant has to subtract these, and used not to. The inverse guard has
-     * always existed — {@code syncSlotInvites} refuses to issue more invitations than there are
-     * seats — so the two directions disagreed: you could not over-invite, but you could hand an
+     * always existed — {@code AdminInviteService.syncSlotInvites} refuses to issue more
+     * invitations than there are seats — so the two directions disagreed: you could not over-invite, but you could hand an
      * invitee's seat to somebody else. What that produced, reproduced on a two-seat slot: the
      * invitee's own screen said FULL and "held for you" at the same time, booking answered "no
      * seats free", their only remaining route was the waitlist for a seat they had been promised,
@@ -1111,7 +989,7 @@ public class AdminService {
      * held FOR them is exactly what they are taking, so an admin signing up the guest they invited
      * must go through. And a holder who has already booked is counted in the confirmed figure —
      * counting their invitation too would subtract one person twice, which is the double-count
-     * {@code syncSlotInvites} spells out on its own limit.
+     * {@code AdminInviteService.syncSlotInvites} spells out on its own limit.
      */
     private int pendingSeatsHeldForOthers(List<ReservedSeat> heldSeats,
                                           List<UUID> confirmedUserIds,
@@ -1133,91 +1011,6 @@ public class AdminService {
         return heldForOthers > 0
             ? msg.get("admin.participant.seats.held", String.valueOf(heldForOthers))
             : msg.get("reservation.spots.available", available, requested);
-    }
-
-    /** Sets exactly the given set of invitees for the slot (diff: adds/removes). */
-    private void syncSlotInvites(TimeSlot slot, List<UUID> desiredUserIds) {
-        Set<UUID> desired = new LinkedHashSet<>(desiredUserIds);
-        int confirmed = occupancy.ofSlot(slot.getId());
-        // An invitee who already booked is counted in `confirmed` — only pending
-        // invitations count towards the limit, otherwise a full slot with a used
-        // invitation would reject every edit (double-counting the same person).
-        Set<UUID> confirmedUserIds = new HashSet<>(reservationRepository.findConfirmedUserIdsByTimeSlotId(slot.getId()));
-        long pendingDesired = desired.stream().filter(id -> !confirmedUserIds.contains(id)).count();
-        if (pendingDesired + confirmed > slot.getMaxParticipants()) {
-            throw new IllegalStateException(msg.get("admin.invites.too.many", String.valueOf(slot.getMaxParticipants())));
-        }
-
-        Set<UUID> existingUserIds = new HashSet<>();
-        boolean removedAny = false;
-        for (ReservedSeat rs : reservedSeatRepository.findBySlotIdWithUser(slot.getId())) {
-            UUID uid = rs.getUser().getId();
-            existingUserIds.add(uid);
-            if (!desired.contains(uid)) {
-                reservedSeatRepository.delete(rs);
-                removedAny = true;
-            }
-        }
-        for (UUID uid : desired) {
-            if (!existingUserIds.contains(uid)) {
-                User user = userRepository.findById(uid)
-                    .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
-                // Only the newly added are checked. The front always submits the full invitee list,
-                // so validating all of them would turn a slot carrying an invitation issued before
-                // this guard existed into a slot nobody can edit — the same trap the invitation
-                // limit hit when it counted invitees who had already booked.
-                VerifiedAccounts.require(user, msg);
-                reservedSeatRepository.save(new ReservedSeat(slot, user));
-            }
-        }
-        // Removing an invitation frees the seat for everyone — notify the waitlist.
-        if (removedAny) {
-            waitlistService.notifyAll(slot.getId());
-            if (slot.belongsToEvent()) {
-                eventWaitlistService.notifyAll(slot.getEvent().getId());
-            }
-        }
-    }
-
-    /** Sets exactly the given set of invitees for the event (diff: adds/removes). */
-    private void syncEventInvites(Event event, List<UUID> desiredUserIds) {
-        Set<UUID> desired = new LinkedHashSet<>(desiredUserIds);
-        int maxConfirmed = occupancy.ofEvent(event.getId(), timeSlotRepository.findByEventId(event.getId()));
-        // As in syncSlotInvites: an invitee with a confirmed event reservation is already
-        // counted in maxConfirmed — only pending invitations count towards the limit.
-        Set<UUID> confirmedUserIds = new HashSet<>(reservationRepository.findConfirmedUserIdsByEventId(event.getId()));
-        long pendingDesired = desired.stream().filter(id -> !confirmedUserIds.contains(id)).count();
-        if (pendingDesired + maxConfirmed > event.getMaxParticipants()) {
-            throw new IllegalStateException(msg.get("admin.invites.too.many", String.valueOf(event.getMaxParticipants())));
-        }
-
-        Set<UUID> existingUserIds = new HashSet<>();
-        boolean removedAny = false;
-        for (ReservedSeat rs : reservedSeatRepository.findByEventIdWithUser(event.getId())) {
-            UUID uid = rs.getUser().getId();
-            existingUserIds.add(uid);
-            if (!desired.contains(uid)) {
-                reservedSeatRepository.delete(rs);
-                removedAny = true;
-            }
-        }
-        for (UUID uid : desired) {
-            if (!existingUserIds.contains(uid)) {
-                User user = userRepository.findById(uid)
-                    .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
-                // Newly added only — see the note in syncSlotInvites.
-                VerifiedAccounts.require(user, msg);
-                reservedSeatRepository.save(new ReservedSeat(event, user));
-            }
-        }
-        if (removedAny) {
-            eventWaitlistService.notifyAll(event.getId());
-            // A released seat frees every day of the event, and people can queue on a day-slot too —
-            // the slot twin and every other seat-freeing path here wake both queues.
-            for (TimeSlot eventSlot : timeSlotRepository.findByEventId(event.getId())) {
-                waitlistService.notifyAll(eventSlot.getId());
-            }
-        }
     }
 
     @Transactional(readOnly = true)

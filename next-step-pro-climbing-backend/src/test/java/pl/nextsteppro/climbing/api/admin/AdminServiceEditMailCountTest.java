@@ -70,6 +70,7 @@ class AdminServiceEditMailCountTest {
     @Mock private TrainingRequestRepository trainingRequestRepository;
 
     private AdminService adminService;
+    private AdminInviteService adminInviteService;
 
     private UUID adminId;
     private UUID slotId;
@@ -82,6 +83,11 @@ class AdminServiceEditMailCountTest {
 
     @BeforeEach
     void setUp() {
+        // The real invite service over the same mocks: the create and edit paths call it, and
+        // these tests check what those calls do, not that they were made.
+        adminInviteService = new AdminInviteService(timeSlotRepository, eventRepository, reservationRepository,
+            guestReservationRepository, reservedSeatRepository, trainingRequestRepository, userRepository,
+            mailService, waitlistService, eventWaitlistService, msg);
         adminService = new AdminService(
             timeSlotRepository,
             eventRepository,
@@ -99,7 +105,8 @@ class AdminServiceEditMailCountTest {
             null, // comment attachments: not exercised here
             reservedSeatRepository,
             trainingRequestRepository,
-            null  // reschedule requests: only the cancel paths touch them
+            null, // reschedule requests: only the cancel paths touch them
+            adminInviteService
         );
 
         adminId = UUID.randomUUID();
