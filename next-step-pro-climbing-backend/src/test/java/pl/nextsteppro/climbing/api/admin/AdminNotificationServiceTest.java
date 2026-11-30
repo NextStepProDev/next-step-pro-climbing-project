@@ -27,11 +27,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Unit tests for AdminService.getNotifications — badge counters (pending training requests,
+ * Unit tests for AdminNotificationService.getNotifications — badge counters (pending training requests,
  * new reservations and new waitlist signups since the per-admin "seen" marker).
  */
 @ExtendWith(MockitoExtension.class)
-class AdminServiceNotificationsTest {
+class AdminNotificationServiceTest {
 
     @Mock private ReservationRepository reservationRepository;
     @Mock private UserRepository userRepository;
@@ -43,16 +43,15 @@ class AdminServiceNotificationsTest {
     @Mock private pl.nextsteppro.climbing.domain.reschedule.RescheduleRequestRepository rescheduleRequestRepository;
     @Mock private pl.nextsteppro.climbing.domain.contact.ContactConversationRepository contactConversationRepository;
 
-    private AdminService adminService;
+    private AdminNotificationService adminNotificationService;
 
     @BeforeEach
     void setUp() {
-        adminService = new AdminService(
-            null, null, null, reservationRepository, null,
-            userRepository, null, null, null,
-            waitlistRepository, eventWaitlistRepository, null, null, null, null,
+        adminNotificationService = new AdminNotificationService(
+            userRepository, reservationRepository, waitlistRepository, eventWaitlistRepository,
             trainingRequestRepository, trainingCalendarService, unassignedSessionCounter,
-            rescheduleRequestRepository, contactConversationRepository);
+            rescheduleRequestRepository, contactConversationRepository,
+            null); // messages: only a missing admin reaches them, not exercised here
     }
 
     /**
@@ -70,7 +69,7 @@ class AdminServiceNotificationsTest {
         when(unassignedSessionCounter.countUnassigned(any())).thenReturn(2);
 
         // When
-        AdminNotificationsDto notifications = adminService.getNotifications(adminId);
+        AdminNotificationsDto notifications = adminNotificationService.getNotifications(adminId);
 
         // Then
         assertEquals(2, notifications.unassignedSessions());
@@ -93,7 +92,7 @@ class AdminServiceNotificationsTest {
         when(eventWaitlistRepository.countActiveCreatedAfter(seenAt)).thenReturn(4);
 
         // When
-        AdminNotificationsDto notifications = adminService.getNotifications(adminId);
+        AdminNotificationsDto notifications = adminNotificationService.getNotifications(adminId);
 
         // Then
         assertEquals(2, notifications.pendingRequests());
@@ -115,7 +114,7 @@ class AdminServiceNotificationsTest {
         when(eventWaitlistRepository.countActiveCreatedAfter(seenAt)).thenReturn(0);
 
         // When
-        AdminNotificationsDto notifications = adminService.getNotifications(adminId);
+        AdminNotificationsDto notifications = adminNotificationService.getNotifications(adminId);
 
         // Then
         assertEquals(0, notifications.newWaitlistEntries());

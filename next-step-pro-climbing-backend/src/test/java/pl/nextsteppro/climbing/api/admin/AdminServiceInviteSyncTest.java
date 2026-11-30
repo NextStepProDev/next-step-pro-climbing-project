@@ -81,7 +81,6 @@ class AdminServiceInviteSyncTest {
     @Mock private pl.nextsteppro.climbing.api.trainingcalendar.CommentFileSupport commentFileSupport;
     @Mock private ReservedSeatRepository reservedSeatRepository;
     @Mock private TrainingRequestRepository trainingRequestRepository;
-    @Mock private pl.nextsteppro.climbing.api.trainingcalendar.TrainingCalendarService trainingCalendarService;
 
     private AdminService adminService;
 
@@ -115,10 +114,7 @@ class AdminServiceInviteSyncTest {
             commentFileSupport,
             reservedSeatRepository,
             trainingRequestRepository,
-            trainingCalendarService,
-            null, // unassigned-session count: notifications only, not exercised here
-            null, // reschedule requests: only the cancel paths and notifications touch them
-            null  // contact conversations: notifications only
+            null  // reschedule requests: only the cancel paths touch them
         );
 
         adminId = UUID.randomUUID();

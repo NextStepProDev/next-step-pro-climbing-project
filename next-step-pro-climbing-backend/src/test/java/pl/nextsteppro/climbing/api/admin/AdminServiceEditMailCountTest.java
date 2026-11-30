@@ -68,7 +68,6 @@ class AdminServiceEditMailCountTest {
     @Mock private EventWaitlistService eventWaitlistService;
     @Mock private ReservedSeatRepository reservedSeatRepository;
     @Mock private TrainingRequestRepository trainingRequestRepository;
-    @Mock private pl.nextsteppro.climbing.api.trainingcalendar.TrainingCalendarService trainingCalendarService;
 
     private AdminService adminService;
 
@@ -100,10 +99,7 @@ class AdminServiceEditMailCountTest {
             null, // comment attachments: not exercised here
             reservedSeatRepository,
             trainingRequestRepository,
-            trainingCalendarService,
-            null, // unassigned-session count: notifications only, not exercised here
-            null, // reschedule requests: only the cancel paths and notifications touch them
-            null  // contact conversations: notifications only
+            null  // reschedule requests: only the cancel paths touch them
         );
 
         adminId = UUID.randomUUID();
