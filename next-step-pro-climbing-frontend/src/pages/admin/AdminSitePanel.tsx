@@ -36,8 +36,8 @@ export function AdminSitePanel() {
       <HeroImageSection variant="mobile" />
 
       {/* Badge section */}
-      <BadgeSection />
-      <BadgeLeftSection />
+      <BadgeSection side="right" />
+      <BadgeSection side="left" />
 
       {/* "Where I teach now" section */}
       <LocationSection />
@@ -336,153 +336,48 @@ function HeroImageSection({ variant }: { variant: 'desktop' | 'mobile' }) {
   )
 }
 
-function BadgeSection() {
-  const { t } = useTranslation('admin')
-  const queryClient = useQueryClient()
-
-  const [showMediaPicker, setShowMediaPicker] = useState(false)
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
-  const [linkInput, setLinkInput] = useState<string | null>(null)
-  const [linkDirty, setLinkDirty] = useState(false)
-
-  const { data: badge, isLoading } = useQuery({
+/*
+ * The home page carries two badges, right and left. Their sections were the same 145 lines twice,
+ * differing only in this table — the pattern HeroImageSection already uses for its two images.
+ * The translation keys stay whole literals so the i18n gates can still find them by name.
+ */
+const BADGE_SIDES = {
+  right: {
     queryKey: ['admin', 'badge'],
-    queryFn: adminSiteApi.getBadge,
-  })
-
-  const displayLink = linkInput ?? badge?.linkUrl ?? ''
-
-  const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ['admin', 'badge'] })
-    queryClient.invalidateQueries({ queryKey: ['homeSettings'] })
-  }
-
-  const setUrlMutation = useMutation({
-    mutationFn: ({ url, linkUrl }: { url: string; linkUrl?: string }) =>
-      adminSiteApi.setBadgeUrl(url, linkUrl),
-    onSuccess: () => { setLinkInput(null); setLinkDirty(false); invalidate() },
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: adminSiteApi.deleteBadge,
-    onSuccess: () => {
-      setShowDeleteConfirm(false)
-      setLinkInput(null)
-      setLinkDirty(false)
-      invalidate()
+    get: adminSiteApi.getBadge,
+    setUrl: adminSiteApi.setBadgeUrl,
+    remove: adminSiteApi.deleteBadge,
+    labels: {
+      title: 'site.badgeTitle',
+      description: 'site.badgeDescription',
+      none: 'site.noBadge',
+      pick: 'site.pickBadgeFromLibrary',
+      remove: 'site.deleteBadge',
+      confirmTitle: 'site.deleteBadgeConfirmTitle',
+      confirmMessage: 'site.deleteBadgeConfirmMessage',
     },
-  })
+  },
+  left: {
+    queryKey: ['admin', 'badgeLeft'],
+    get: adminSiteApi.getBadgeLeft,
+    setUrl: adminSiteApi.setBadgeLeftUrl,
+    remove: adminSiteApi.deleteBadgeLeft,
+    labels: {
+      title: 'site.badgeLeftTitle',
+      description: 'site.badgeLeftDescription',
+      none: 'site.noBadgeLeft',
+      pick: 'site.pickBadgeLeftFromLibrary',
+      remove: 'site.deleteBadgeLeft',
+      confirmTitle: 'site.deleteBadgeLeftConfirmTitle',
+      confirmMessage: 'site.deleteBadgeLeftConfirmMessage',
+    },
+  },
+} as const
 
-  const handleAssetSelect = (asset: AssetDto) => {
-    setShowMediaPicker(false)
-    setUrlMutation.mutate({ url: asset.url, linkUrl: displayLink || undefined })
-  }
-
-  const handleLinkSave = () => {
-    if (!badge?.imageUrl) return
-    setUrlMutation.mutate({ url: badge.imageUrl, linkUrl: displayLink || undefined })
-  }
-
-  const savedUrl = badge?.imageUrl ?? null
-  const isBusy = setUrlMutation.isPending || deleteMutation.isPending
-
-  return (
-    <>
-      <section className="bg-surface-800 border border-surface-700 rounded-lg p-6 space-y-4">
-        <h3 className="text-base font-semibold text-surface-100">
-          {t('site.badgeTitle')}
-        </h3>
-        <p className="text-surface-400 text-sm">
-          {t('site.badgeDescription')}
-        </p>
-
-        {isLoading ? (
-          <div className="w-24 h-24 rounded-lg bg-surface-900 border border-surface-700 flex items-center justify-center">
-            <span className="text-surface-500 text-xs">{t('site.loading')}</span>
-          </div>
-        ) : savedUrl ? (
-          <div className="inline-flex items-center gap-4 bg-surface-900 border border-surface-700 rounded-lg p-4">
-            <img
-              src={savedUrl}
-              alt={t('teamAdmin.badgeAlt')}
-              className="w-20 h-20 object-contain rounded"
-            />
-          </div>
-        ) : (
-          <div className="w-24 h-24 rounded-lg bg-surface-900 border border-surface-700 flex flex-col items-center justify-center gap-1 text-surface-500">
-            <Shield className="w-8 h-8" />
-            <span className="text-xs">{t('site.noBadge')}</span>
-          </div>
-        )}
-
-        {savedUrl && (
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-surface-300">
-              {t('site.badgeLinkLabel')}
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="url"
-                value={displayLink}
-                onChange={e => { setLinkInput(e.target.value); setLinkDirty(true) }}
-                placeholder="https://..."
-                className="flex-1 rounded-lg bg-surface-900 border border-surface-700 px-3 py-2 text-sm text-surface-100 placeholder-surface-500 focus:border-primary-500 focus:outline-none"
-              />
-              {linkDirty && (
-                <Button onClick={handleLinkSave} disabled={isBusy}>
-                  <Save className="w-4 h-4 mr-2" />
-                  {t('site.save')}
-                </Button>
-              )}
-            </div>
-            <p className="text-xs text-surface-500">{t('site.badgeLinkHint')}</p>
-          </div>
-        )}
-
-        <div className="flex flex-wrap gap-3">
-          <Button
-            variant="secondary"
-            onClick={() => setShowMediaPicker(true)}
-            disabled={isBusy}
-          >
-            <Library className="w-4 h-4 mr-2" />
-            {t('site.pickBadgeFromLibrary')}
-          </Button>
-
-          {savedUrl && (
-            <Button
-              variant="danger"
-              onClick={() => setShowDeleteConfirm(true)}
-              disabled={isBusy}
-            >
-              <Trash2 className="w-4 h-4 mr-2" />
-              {t('site.deleteBadge')}
-            </Button>
-          )}
-        </div>
-      </section>
-
-      <MediaPickerModal
-        isOpen={showMediaPicker}
-        onClose={() => setShowMediaPicker(false)}
-        onSelect={handleAssetSelect}
-      />
-
-      <ConfirmModal
-        isOpen={showDeleteConfirm}
-        title={t('site.deleteBadgeConfirmTitle')}
-        message={t('site.deleteBadgeConfirmMessage')}
-        confirmText={t('site.deleteBadge')}
-        onConfirm={() => deleteMutation.mutate()}
-        onClose={() => setShowDeleteConfirm(false)}
-      />
-    </>
-  )
-}
-
-function BadgeLeftSection() {
+export function BadgeSection({ side }: { side: keyof typeof BADGE_SIDES }) {
   const { t } = useTranslation('admin')
   const queryClient = useQueryClient()
+  const { queryKey, get, setUrl, remove, labels } = BADGE_SIDES[side]
 
   const [showMediaPicker, setShowMediaPicker] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
@@ -490,25 +385,24 @@ function BadgeLeftSection() {
   const [linkDirty, setLinkDirty] = useState(false)
 
   const { data: badge, isLoading } = useQuery({
-    queryKey: ['admin', 'badgeLeft'],
-    queryFn: adminSiteApi.getBadgeLeft,
+    queryKey: [...queryKey],
+    queryFn: get,
   })
 
   const displayLink = linkInput ?? badge?.linkUrl ?? ''
 
   const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ['admin', 'badgeLeft'] })
+    queryClient.invalidateQueries({ queryKey: [...queryKey] })
     queryClient.invalidateQueries({ queryKey: ['homeSettings'] })
   }
 
   const setUrlMutation = useMutation({
-    mutationFn: ({ url, linkUrl }: { url: string; linkUrl?: string }) =>
-      adminSiteApi.setBadgeLeftUrl(url, linkUrl),
+    mutationFn: ({ url, linkUrl }: { url: string; linkUrl?: string }) => setUrl(url, linkUrl),
     onSuccess: () => { setLinkInput(null); setLinkDirty(false); invalidate() },
   })
 
   const deleteMutation = useMutation({
-    mutationFn: adminSiteApi.deleteBadgeLeft,
+    mutationFn: remove,
     onSuccess: () => {
       setShowDeleteConfirm(false)
       setLinkInput(null)
@@ -534,10 +428,10 @@ function BadgeLeftSection() {
     <>
       <section className="bg-surface-800 border border-surface-700 rounded-lg p-6 space-y-4">
         <h3 className="text-base font-semibold text-surface-100">
-          {t('site.badgeLeftTitle')}
+          {t(labels.title)}
         </h3>
         <p className="text-surface-400 text-sm">
-          {t('site.badgeLeftDescription')}
+          {t(labels.description)}
         </p>
 
         {isLoading ? (
@@ -555,7 +449,7 @@ function BadgeLeftSection() {
         ) : (
           <div className="w-24 h-24 rounded-lg bg-surface-900 border border-surface-700 flex flex-col items-center justify-center gap-1 text-surface-500">
             <Shield className="w-8 h-8" />
-            <span className="text-xs">{t('site.noBadgeLeft')}</span>
+            <span className="text-xs">{t(labels.none)}</span>
           </div>
         )}
 
@@ -590,7 +484,7 @@ function BadgeLeftSection() {
             disabled={isBusy}
           >
             <Library className="w-4 h-4 mr-2" />
-            {t('site.pickBadgeLeftFromLibrary')}
+            {t(labels.pick)}
           </Button>
 
           {savedUrl && (
@@ -600,7 +494,7 @@ function BadgeLeftSection() {
               disabled={isBusy}
             >
               <Trash2 className="w-4 h-4 mr-2" />
-              {t('site.deleteBadgeLeft')}
+              {t(labels.remove)}
             </Button>
           )}
         </div>
@@ -614,9 +508,9 @@ function BadgeLeftSection() {
 
       <ConfirmModal
         isOpen={showDeleteConfirm}
-        title={t('site.deleteBadgeLeftConfirmTitle')}
-        message={t('site.deleteBadgeLeftConfirmMessage')}
-        confirmText={t('site.deleteBadgeLeft')}
+        title={t(labels.confirmTitle)}
+        message={t(labels.confirmMessage)}
+        confirmText={t(labels.remove)}
         onConfirm={() => deleteMutation.mutate()}
         onClose={() => setShowDeleteConfirm(false)}
       />
