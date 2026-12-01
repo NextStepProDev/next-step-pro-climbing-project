@@ -5,6 +5,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import pl.nextsteppro.climbing.domain.user.Emails;
+
 import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -23,7 +25,7 @@ public class AdminEmailConfig {
                 : Arrays.stream(raw.split(","))
                         .map(String::trim)
                         .filter(s -> !s.isEmpty())
-                        .map(String::toLowerCase)
+                        .map(Emails::normalize)
                         .collect(Collectors.toUnmodifiableSet());
     }
 
@@ -42,6 +44,6 @@ public class AdminEmailConfig {
     }
 
     public boolean isAdminEmail(String email) {
-        return email != null && adminEmails.contains(email.toLowerCase().trim());
+        return email != null && adminEmails.contains(Emails.normalize(email));
     }
 }

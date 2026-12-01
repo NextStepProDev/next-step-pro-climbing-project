@@ -12,6 +12,7 @@ import pl.nextsteppro.climbing.domain.auth.TokenType;
 import pl.nextsteppro.climbing.config.AdminEmailConfig;
 import pl.nextsteppro.climbing.domain.newsletter.NewsletterConsentLog;
 import pl.nextsteppro.climbing.domain.newsletter.NewsletterConsentLogRepository;
+import pl.nextsteppro.climbing.domain.user.Emails;
 import pl.nextsteppro.climbing.domain.user.Nicknames;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
@@ -94,7 +95,7 @@ public class AuthService {
 
     @Transactional
     public MessageResponse register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.email())) {
+        if (userRepository.existsByEmail(Emails.normalize(request.email()))) {
             throw new IllegalArgumentException(msg.get("auth.email.exists"));
         }
 
@@ -134,7 +135,7 @@ public class AuthService {
 
     @Transactional(noRollbackFor = {IllegalArgumentException.class, IllegalStateException.class})
     public AuthTokensResponse login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.email()).orElse(null);
+        User user = userRepository.findByEmail(Emails.normalize(request.email())).orElse(null);
 
         // Timing-attack / user-enumeration mitigation: when the account does not exist (or is
         // OAuth-only and has no password), still run a full BCrypt comparison against a dummy hash
@@ -211,7 +212,7 @@ public class AuthService {
 
     @Transactional
     public MessageResponse resendVerification(ResendVerificationRequest request) {
-        User user = userRepository.findByEmail(request.email()).orElse(null);
+        User user = userRepository.findByEmail(Emails.normalize(request.email())).orElse(null);
 
         // Return success even if user doesn't exist (security - don't reveal if email exists)
         if (user == null) {
@@ -277,7 +278,7 @@ public class AuthService {
 
     @Transactional
     public MessageResponse forgotPassword(ForgotPasswordRequest request) {
-        User user = userRepository.findByEmail(request.email()).orElse(null);
+        User user = userRepository.findByEmail(Emails.normalize(request.email())).orElse(null);
 
         // Return success even if user doesn't exist (security)
         if (user == null) {

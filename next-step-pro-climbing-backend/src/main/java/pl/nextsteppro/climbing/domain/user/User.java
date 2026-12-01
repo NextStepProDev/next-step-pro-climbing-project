@@ -137,7 +137,8 @@ public class User {
     protected User() {}
 
     public User(String email, String firstName, String lastName, String phone, String nickname) {
-        this.email = email;
+        // Stored in one case, whichever path creates the account — see Emails.
+        this.email = Emails.normalize(email);
         this.firstName = firstName;
         this.lastName = lastName;
         this.phone = phone;
