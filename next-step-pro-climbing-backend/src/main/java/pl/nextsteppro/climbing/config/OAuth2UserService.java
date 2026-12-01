@@ -10,6 +10,7 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 import pl.nextsteppro.climbing.api.auth.AccountConfirmation;
+import pl.nextsteppro.climbing.domain.user.Emails;
 import pl.nextsteppro.climbing.domain.user.Nicknames;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
@@ -161,7 +162,7 @@ public class OAuth2UserService extends DefaultOAuth2UserService {
         if (email == null || email.isBlank()) {
             throw new OAuth2AuthenticationException("Email not provided by OAuth provider");
         }
-        return email;
+        return Emails.normalize(email);
     }
 
     /**

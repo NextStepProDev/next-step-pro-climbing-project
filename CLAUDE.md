@@ -49,14 +49,14 @@ Aktualna zawartość — `ls`, nie ten plik. Dwa wyjątki warte zapamiętania, b
 
 ## Baza danych — Flyway
 
-**Stan: V111. Następna migracja: V112.** Wszystkie do V111 są na produkcji (deploy 4.83.0, 2026-11-25).
+**Stan: V112. Następna migracja: V113.** Wszystkie do V111 są na produkcji (deploy 4.83.0, 2026-11-25); V112 wjeżdża z 4.86.28.
 Lista migracji: `ls backend/src/main/resources/db/migration/` — poniżej tylko to, czego ze schematu nie widać.
 
 ⚠️ **Nigdy nie modyfikuj zastosowanej migracji** — nawet zmiana komentarza łamie checksum na produkcji.
 
 ### Tabele i kolumny nieoczywiste
 
-- **`users`** — `training_consent_at` (zgoda RODO art. 9 na dane kalendarza; NULL = brak), `role`, `oauth_provider`/`oauth_id`, `preferred_language` (domyślnie `en`, detekcja z przeglądarki), `failed_login_attempts`/`locked_until`, `newsletter_*` (RODO), `newsletter_unsubscribe_token` (stały UUID linku wypisu — patrz `docs/AUTH.md`), `avatar_filename`, `admin_reservations_seen_at` / `admin_users_seen_at` (per-admin znaczniki „przeczytane"; osobne, bo gasi je inna zakładka), `email_verified_at` (po nim liczy się badge nowych kont), **`is_athlete`** (dostęp do kalendarza treningowego; odznaczenie **nie kasuje** danych kalendarza).
+- **`users`** — ⚠️ **`email` zawsze małymi literami i bez spacji** (decyzja 2026-12-01: jedno konto na skrzynkę): każdy adres od człowieka idzie przez `Emails.normalize` przed zapisem i wyszukaniem, a unikat na `lower(email)` (V112) trzyma regułę, gdyby nowa ścieżka o tym zapomniała. **Nie** zrównujemy kropek ani `+tag` — u innych dostawców niż Gmail to różne skrzynki. `training_consent_at` (zgoda RODO art. 9 na dane kalendarza; NULL = brak), `role`, `oauth_provider`/`oauth_id`, `preferred_language` (domyślnie `en`, detekcja z przeglądarki), `failed_login_attempts`/`locked_until`, `newsletter_*` (RODO), `newsletter_unsubscribe_token` (stały UUID linku wypisu — patrz `docs/AUTH.md`), `avatar_filename`, `admin_reservations_seen_at` / `admin_users_seen_at` (per-admin znaczniki „przeczytane"; osobne, bo gasi je inna zakładka), `email_verified_at` (po nim liczy się badge nowych kont), **`is_athlete`** (dostęp do kalendarza treningowego; odznaczenie **nie kasuje** danych kalendarza).
 - **`time_slots`** — `getDisplayTitle()`: `title → event.title → null`. Slot ma **dokładnie jeden kształt**, wymuszony CHECK-ami (V79): `is_availability_window` = okno, w które użytkownik może zaproponować termin (nie slot do rezerwacji), `is_unavailable` = nieobecność, oba naraz zabronione. **`is_blocked` to co innego** — patrz „Niedostępność slotu vs blokada".
 - **`events`** — `start_time`/`end_time` null = całodniowe; `course_id` FK (opcjonalne dowiązanie do kursu z CMS — wtedy tytuł kursu jest źródłem prawdy).
 - **`reservations`** — `created_by_admin` (rezerwacje wpisane ręcznie z panelu; badge „nowe rezerwacje" je pomija — kropka ma świecić tylko dla akcji klientów). ⚠️ UNIQUE (user, slot), więc ponowny zapis po anulowaniu **reużywa wiersz** — robi to wyłącznie `SeatBooking` przez `Reservation.reactivate`, które odnawia `created_at` (po nim liczy się kropka) i nadpisuje uczestników, komentarz i `created_by_admin`.
