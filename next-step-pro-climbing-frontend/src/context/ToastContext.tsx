@@ -71,6 +71,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             }
             <span className="text-sm">{toast.message}</span>
             <button
+              type="button"
+              aria-label={t('close', { ns: 'common' })}
               onClick={() => dismiss(toast.id)}
               className="ml-2 text-surface-400 hover:text-surface-200 transition-colors"
             >

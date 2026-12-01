@@ -8,6 +8,7 @@ import pl.nextsteppro.climbing.config.AppConfig;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 
 import java.time.LocalDate;
+import java.util.Locale;
 import java.util.UUID;
 
 import static pl.nextsteppro.climbing.infrastructure.mail.MailHtml.esc;
@@ -81,7 +82,7 @@ public class ContactMailService {
             esc(msg.getForLang("email.contact.admin.title", ADMIN_LANG)),
             esc(msg.getForLang("email.admin.client", ADMIN_LANG)), esc(senderName),
             esc(msg.getForLang("email.admin.email", ADMIN_LANG)), esc(senderEmail),
-            accountLine, esc(msg.getForLang("email.contact.admin.language", ADMIN_LANG, language.toUpperCase())),
+            accountLine, esc(msg.getForLang("email.contact.admin.language", ADMIN_LANG, language.toUpperCase(Locale.ROOT))),
             contextLine,
             multiline(body),
             esc(msg.getForLang("email.contact.admin.replyHint", ADMIN_LANG)),

@@ -194,7 +194,7 @@ public class SecurityConfig {
     private static Locale resolveLocaleFromRequest(jakarta.servlet.http.HttpServletRequest request) {
         String header = request.getHeader("Accept-Language");
         if (header != null && !header.isEmpty()) {
-            String lang = header.split("[,;_-]")[0].trim().toLowerCase();
+            String lang = header.split("[,;_-]")[0].trim().toLowerCase(Locale.ROOT);
             if ("en".equals(lang)) return Locale.of("en");
             if ("es".equals(lang)) return Locale.of("es");
         }

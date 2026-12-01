@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, act } from '@testing-library/react'
+import { render, screen, act, cleanup } from '@testing-library/react'
 
 // Same stub the other component tests use — keeps the assertions about the toast, not about
 // translation, and avoids booting a second i18next instance in jsdom.
@@ -39,16 +39,25 @@ describe('ToastProvider mutation-error fallback', () => {
   it('falls back to a generic message when the error carried none', () => {
     emit('')
     // Whatever the translation resolves to, the user must not be left with an empty toast.
-    const alert = screen.getByRole('button', { name: '' }).parentElement
+    const alert = screen.getByRole('button', { name: 'close' }).parentElement
     expect(alert?.textContent?.trim().length ?? 0).toBeGreaterThan(0)
   })
 
+  it('names the dismiss button', () => {
+    // An icon-only button: without a label a screen reader announces just "button".
+    emit('Zapisano')
+    expect(screen.getByRole('button', { name: 'close' })).toBeInTheDocument()
+  })
+
   it('stops listening once unmounted', () => {
-    // A listener surviving unmount would stack a duplicate toast per remount.
-    const before = document.querySelectorAll('svg').length
-    emit('first')
-    const after = document.querySelectorAll('svg').length
-    expect(after).toBeGreaterThan(before)
+    // A listener surviving unmount would stack a duplicate toast per remount. The old version of
+    // this test never unmounted anything; it only proved a toast appears.
+    const remove = vi.spyOn(window, 'removeEventListener')
+
+    cleanup()
+
+    expect(remove).toHaveBeenCalledWith('app:mutation-error', expect.any(Function))
+    remove.mockRestore()
   })
 })
 

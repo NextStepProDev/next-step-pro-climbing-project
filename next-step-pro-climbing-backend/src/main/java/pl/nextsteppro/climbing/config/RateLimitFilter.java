@@ -264,7 +264,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private Locale resolveLocale(HttpServletRequest request) {
         String header = request.getHeader("Accept-Language");
         if (header != null && !header.isEmpty()) {
-            String lang = header.split("[,;_-]")[0].trim().toLowerCase();
+            String lang = header.split("[,;_-]")[0].trim().toLowerCase(Locale.ROOT);
             for (Locale supported : SUPPORTED_LOCALES) {
                 if (supported.getLanguage().equals(lang)) {
                     return supported;
