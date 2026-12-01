@@ -5,6 +5,7 @@ import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Enforces a strong-password policy at every point a password is set (registration, reset, change).
@@ -33,7 +34,7 @@ public class PasswordPolicyValidator {
         if (password == null || password.length() < MIN_LENGTH) {
             throw new IllegalArgumentException(msg.get("validation.password.size"));
         }
-        if (containsPersonalData(password.toLowerCase(), email, firstName, lastName)) {
+        if (containsPersonalData(password.toLowerCase(Locale.ROOT), email, firstName, lastName)) {
             throw new IllegalArgumentException(msg.get("validation.password.personal"));
         }
         if (pwnedPasswordChecker.isPwned(password)) {
@@ -53,17 +54,17 @@ public class PasswordPolicyValidator {
     private List<String> personalTokens(String email, String firstName, String lastName) {
         List<String> tokens = new ArrayList<>();
         if (email != null && !email.isBlank()) {
-            String local = email.toLowerCase().split("@", 2)[0];
+            String local = email.toLowerCase(Locale.ROOT).split("@", 2)[0];
             tokens.add(local);
             for (String part : local.split("[._\\-+]")) {
                 tokens.add(part);
             }
         }
         if (firstName != null && !firstName.isBlank()) {
-            tokens.add(firstName.toLowerCase());
+            tokens.add(firstName.toLowerCase(Locale.ROOT));
         }
         if (lastName != null && !lastName.isBlank()) {
-            tokens.add(lastName.toLowerCase());
+            tokens.add(lastName.toLowerCase(Locale.ROOT));
         }
         return tokens;
     }

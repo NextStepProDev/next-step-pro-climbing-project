@@ -39,8 +39,14 @@ describe('ToastProvider mutation-error fallback', () => {
   it('falls back to a generic message when the error carried none', () => {
     emit('')
     // Whatever the translation resolves to, the user must not be left with an empty toast.
-    const alert = screen.getByRole('button', { name: '' }).parentElement
+    const alert = screen.getByRole('button', { name: 'close' }).parentElement
     expect(alert?.textContent?.trim().length ?? 0).toBeGreaterThan(0)
+  })
+
+  it('names the dismiss button', () => {
+    // An icon-only button: without a label a screen reader announces just "button".
+    emit('Zapisano')
+    expect(screen.getByRole('button', { name: 'close' })).toBeInTheDocument()
   })
 
   it('stops listening once unmounted', () => {

@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -133,7 +134,7 @@ public class LocalFileStorageService implements FileStorageService {
             throw new LocalizedMessage.Rejected("file.too.large.max", maxBytes / (1024 * 1024));
         }
         String contentType = file.getContentType();
-        if (contentType == null || !ALLOWED_ATTACHMENT_TYPES.contains(contentType.toLowerCase())) {
+        if (contentType == null || !ALLOWED_ATTACHMENT_TYPES.contains(contentType.toLowerCase(Locale.ROOT))) {
             throw new LocalizedMessage.Rejected("file.type.attachments");
         }
         validateFolderName(folder);
@@ -222,7 +223,7 @@ public class LocalFileStorageService implements FileStorageService {
     }
 
     private static String contentTypeForExtension(String filename) {
-        String lower = filename.toLowerCase();
+        String lower = filename.toLowerCase(Locale.ROOT);
         if (lower.endsWith(".png")) return "image/png";
         if (lower.endsWith(".webp")) return "image/webp";
         if (lower.endsWith(".pdf")) return PDF_CONTENT_TYPE;
@@ -353,7 +354,7 @@ public class LocalFileStorageService implements FileStorageService {
         }
 
         String contentType = file.getContentType();
-        if (contentType == null || !ALLOWED_CONTENT_TYPES.contains(contentType.toLowerCase())) {
+        if (contentType == null || !ALLOWED_CONTENT_TYPES.contains(contentType.toLowerCase(Locale.ROOT))) {
             throw new LocalizedMessage.Rejected("file.type.images");
         }
     }
@@ -366,7 +367,7 @@ public class LocalFileStorageService implements FileStorageService {
             throw new LocalizedMessage.Rejected("file.too.large.max", MAX_FILE_SIZE / (1024 * 1024));
         }
         String contentType = file.getContentType();
-        if (contentType == null || !ALLOWED_DOCUMENT_TYPES.contains(contentType.toLowerCase())) {
+        if (contentType == null || !ALLOWED_DOCUMENT_TYPES.contains(contentType.toLowerCase(Locale.ROOT))) {
             throw new LocalizedMessage.Rejected("file.type.documents");
         }
     }

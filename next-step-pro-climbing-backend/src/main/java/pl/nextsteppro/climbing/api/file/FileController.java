@@ -16,6 +16,7 @@ import pl.nextsteppro.climbing.infrastructure.storage.FileStorageService;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -142,7 +143,7 @@ public class FileController {
     }
 
     private MediaType getMediaType(String filename) {
-        String lowerFilename = filename.toLowerCase();
+        String lowerFilename = filename.toLowerCase(Locale.ROOT);
         if (lowerFilename.endsWith(".jpg") || lowerFilename.endsWith(".jpeg")) {
             return MediaType.IMAGE_JPEG;
         } else if (lowerFilename.endsWith(".png")) {
