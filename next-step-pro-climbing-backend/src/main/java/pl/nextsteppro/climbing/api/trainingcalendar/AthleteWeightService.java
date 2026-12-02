@@ -44,28 +44,28 @@ public class AthleteWeightService {
 
     private final AthleteWeightRepository weightRepository;
     private final AthleteGoalService goalService;
-    private final TrainingCalendarService calendarService;
+    private final AthleteAccess access;
     private final MessageService msg;
 
     public AthleteWeightService(AthleteWeightRepository weightRepository,
                                 AthleteGoalService goalService,
-                                TrainingCalendarService calendarService,
+                                AthleteAccess access,
                                 MessageService msg) {
         this.weightRepository = weightRepository;
         this.goalService = goalService;
-        this.calendarService = calendarService;
+        this.access = access;
         this.msg = msg;
     }
 
     @Transactional(readOnly = true)
     public AthleteWeightSeriesDto getMySeries(UUID userId, @Nullable WeightRange range) {
-        calendarService.requireAthlete(userId);
+        access.requireAthlete(userId);
         return buildSeries(userId, range);
     }
 
     @Transactional(readOnly = true)
     public AthleteWeightSeriesDto getSeriesForAthlete(UUID athleteId, @Nullable WeightRange range) {
-        calendarService.requireConsentedAthleteForCoach(athleteId);
+        access.requireConsentedAthleteForCoach(athleteId);
         return buildSeries(athleteId, range);
     }
 
@@ -74,7 +74,7 @@ public class AthleteWeightService {
      * Returns the whole recomputed series so the panel refreshes from this response alone.
      */
     public AthleteWeightSeriesDto recordMyWeight(UUID userId, SaveWeightRequest request) {
-        calendarService.requireAthlete(userId);
+        access.requireAthlete(userId);
         LocalDate today = LocalDate.now(WARSAW);
         if (request.measuredOn().isAfter(today)) {
             throw new IllegalArgumentException(msg.get("training.weight.future"));
@@ -104,7 +104,7 @@ public class AthleteWeightService {
      * Idempotent — deleting a day with no reading is not an error.
      */
     public AthleteWeightSeriesDto deleteMyWeight(UUID userId, LocalDate measuredOn) {
-        calendarService.requireAthlete(userId);
+        access.requireAthlete(userId);
         weightRepository.deleteByAthleteIdAndMeasuredOn(userId, measuredOn);
         weightRepository.flush();
         return buildSeries(userId, null);

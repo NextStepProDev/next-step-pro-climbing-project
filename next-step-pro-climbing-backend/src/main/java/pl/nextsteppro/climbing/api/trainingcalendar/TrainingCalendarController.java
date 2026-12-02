@@ -33,15 +33,21 @@ import java.util.UUID;
 public class TrainingCalendarController {
 
     private final TrainingCalendarService trainingCalendarService;
+    private final TrainingCommentService trainingCommentService;
+    private final TrainingMaterialService trainingMaterialService;
     private final TrainingStatsService trainingStatsService;
     private final AthleteGoalService athleteGoalService;
     private final AthleteWeightService athleteWeightService;
 
     public TrainingCalendarController(TrainingCalendarService trainingCalendarService,
+                                      TrainingCommentService trainingCommentService,
+                                      TrainingMaterialService trainingMaterialService,
                                       TrainingStatsService trainingStatsService,
                                       AthleteGoalService athleteGoalService,
                                       AthleteWeightService athleteWeightService) {
         this.trainingCalendarService = trainingCalendarService;
+        this.trainingCommentService = trainingCommentService;
+        this.trainingMaterialService = trainingMaterialService;
         this.trainingStatsService = trainingStatsService;
         this.athleteGoalService = athleteGoalService;
         this.athleteWeightService = athleteWeightService;
@@ -133,7 +139,7 @@ public class TrainingCalendarController {
     public ResponseEntity<AttachmentUploadResponse> uploadAttachment(
             @Parameter(hidden = true) @CurrentUserId UUID userId,
             @RequestParam("file") MultipartFile file) {
-        return ResponseEntity.ok(trainingCalendarService.uploadMyAttachment(userId, file));
+        return ResponseEntity.ok(trainingMaterialService.uploadMyAttachment(userId, file));
     }
 
     @Operation(summary = "Rate an attended reservation", description = "Idempotent upsert of the athlete's RPE (1-10) for a confirmed, already-finished booking.")
@@ -198,7 +204,7 @@ public class TrainingCalendarController {
     public ResponseEntity<List<TrainingCommentDto>> getComments(
             @Parameter(hidden = true) @CurrentUserId UUID userId,
             @PathVariable UUID trainingId) {
-        return ResponseEntity.ok(trainingCalendarService.getMyComments(userId, trainingId));
+        return ResponseEntity.ok(trainingCommentService.getMyComments(userId, trainingId));
     }
 
     @Operation(summary = "Add comment")
@@ -207,7 +213,7 @@ public class TrainingCalendarController {
             @Parameter(hidden = true) @CurrentUserId UUID userId,
             @PathVariable UUID trainingId,
             @Valid @RequestBody CreateTrainingCommentRequest request) {
-        return ResponseEntity.ok(trainingCalendarService.addMyComment(userId, trainingId, request.body()));
+        return ResponseEntity.ok(trainingCommentService.addMyComment(userId, trainingId, request.body()));
     }
 
     @Operation(summary = "Add comment with attachments",
@@ -218,7 +224,7 @@ public class TrainingCalendarController {
             @PathVariable UUID trainingId,
             @RequestParam("files") List<MultipartFile> files,
             @RequestParam(value = "body", required = false) @Nullable String body) {
-        return ResponseEntity.ok(trainingCalendarService.addMyCommentWithFiles(userId, trainingId, body, files));
+        return ResponseEntity.ok(trainingCommentService.addMyCommentWithFiles(userId, trainingId, body, files));
     }
 
     @Operation(summary = "Thread of a booked session",
@@ -234,7 +240,7 @@ public class TrainingCalendarController {
     public ResponseEntity<List<TrainingCommentDto>> getSessionComments(
             @Parameter(hidden = true) @CurrentUserId UUID userId,
             @PathVariable UUID reservationId) {
-        return ResponseEntity.ok(trainingCalendarService.getMySessionComments(userId, reservationId));
+        return ResponseEntity.ok(trainingCommentService.getMySessionComments(userId, reservationId));
     }
 
     @Operation(summary = "Add a message under a booked session")
@@ -244,7 +250,7 @@ public class TrainingCalendarController {
             @PathVariable UUID reservationId,
             @Valid @RequestBody CreateTrainingCommentRequest request) {
         return ResponseEntity.ok(
-            trainingCalendarService.addMySessionComment(userId, reservationId, request.body()));
+            trainingCommentService.addMySessionComment(userId, reservationId, request.body()));
     }
 
     @Operation(summary = "Add a message with attachments under a booked session")
@@ -255,7 +261,7 @@ public class TrainingCalendarController {
             @RequestParam("files") List<MultipartFile> files,
             @RequestParam(value = "body", required = false) @Nullable String body) {
         return ResponseEntity.ok(
-            trainingCalendarService.addMySessionCommentWithFiles(userId, reservationId, body, files));
+            trainingCommentService.addMySessionCommentWithFiles(userId, reservationId, body, files));
     }
 
     @Operation(summary = "Download a comment attachment",
@@ -266,7 +272,7 @@ public class TrainingCalendarController {
             @Parameter(hidden = true) @CurrentUserId UUID userId,
             Authentication authentication,
             @PathVariable UUID fileId) {
-        CommentFileStream file = trainingCalendarService.openCommentFile(userId, isAdmin(authentication), fileId);
+        CommentFileStream file = trainingCommentService.openCommentFile(userId, isAdmin(authentication), fileId);
         return PrivateFileResponses.stream(file.inputStream(), file.size(), file.mimeType(), file.fileName());
     }
 
@@ -277,7 +283,7 @@ public class TrainingCalendarController {
             @Parameter(hidden = true) @CurrentUserId UUID userId,
             Authentication authentication,
             @PathVariable UUID fileId) {
-        trainingCalendarService.deleteCommentFile(userId, isAdmin(authentication), fileId);
+        trainingCommentService.deleteCommentFile(userId, isAdmin(authentication), fileId);
         return ResponseEntity.noContent().build();
     }
 
@@ -294,7 +300,7 @@ public class TrainingCalendarController {
             @PathVariable UUID commentId,
             @Valid @RequestBody CreateTrainingCommentRequest request) {
         return ResponseEntity.ok(
-            trainingCalendarService.editComment(userId, isAdmin(authentication), commentId, request.body()));
+            trainingCommentService.editComment(userId, isAdmin(authentication), commentId, request.body()));
     }
 
     @Operation(summary = "Download a training material",
@@ -305,7 +311,7 @@ public class TrainingCalendarController {
             @Parameter(hidden = true) @CurrentUserId UUID userId,
             Authentication authentication,
             @PathVariable UUID attachmentId) {
-        CommentFileStream file = trainingCalendarService.openMaterial(userId, isAdmin(authentication), attachmentId);
+        CommentFileStream file = trainingMaterialService.openMaterial(userId, isAdmin(authentication), attachmentId);
         return PrivateFileResponses.stream(file.inputStream(), file.size(), file.mimeType(), file.fileName());
     }
 

@@ -41,7 +41,7 @@ class AthleteGoalServiceTest {
 
     @Mock private AthleteGoalRepository goalRepository;
     @Mock private AthleteWeightRepository weightRepository;
-    @Mock private TrainingCalendarService calendarService;
+    @Mock private AthleteAccess access;
     @Mock private MessageService msg;
 
     /** A training goal: no kind (defaults to GENERAL) and no weight target. */
@@ -56,7 +56,7 @@ class AthleteGoalServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AthleteGoalService(goalRepository, weightRepository, calendarService, msg);
+        service = new AthleteGoalService(goalRepository, weightRepository, access, msg);
 
         athleteId = UUID.randomUUID();
         athlete = new User("athlete@example.com", "Anna", "Wspinaczka", "+48123456789", "anna");
@@ -66,8 +66,8 @@ class AthleteGoalServiceTest {
         setField(athlete, "id", athleteId);
 
         lenient().when(msg.get(anyString())).thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(calendarService.requireAthlete(athleteId)).thenReturn(athlete);
-        lenient().when(calendarService.requireFlaggedAthlete(athleteId)).thenReturn(athlete);
+        lenient().when(access.requireAthlete(athleteId)).thenReturn(athlete);
+        lenient().when(access.requireFlaggedAthlete(athleteId)).thenReturn(athlete);
     }
 
     // ---------- create ----------
@@ -334,7 +334,7 @@ class AthleteGoalServiceTest {
     void shouldRejectReadWhenUserNotAthlete() {
         // Given
         UUID regularId = UUID.randomUUID();
-        when(calendarService.requireAthlete(regularId))
+        when(access.requireAthlete(regularId))
             .thenThrow(new IllegalStateException("training.calendar.not.athlete"));
 
         // When / Then

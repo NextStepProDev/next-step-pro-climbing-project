@@ -39,7 +39,7 @@ class TrainingStatsServiceTest {
 
     @Mock private PersonalTrainingRepository trainingRepository;
     @Mock private ReservationRepository reservationRepository;
-    @Mock private TrainingCalendarService calendarService;
+    @Mock private AthleteAccess access;
 
     private TrainingStatsService service;
 
@@ -47,7 +47,7 @@ class TrainingStatsServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new TrainingStatsService(trainingRepository, reservationRepository, calendarService);
+        service = new TrainingStatsService(trainingRepository, reservationRepository, access);
         athleteId = UUID.randomUUID();
     }
 
@@ -533,14 +533,14 @@ class TrainingStatsServiceTest {
 
     // ========== guards ==========
 
-    // The gate itself lives in TrainingCalendarService (flag + GDPR consent) and is tested there.
+    // The gate itself lives in AthleteAccess (flag + GDPR consent) and is tested with the calendar service.
     // What matters here is that stats go THROUGH it rather than carrying their own copy.
 
     @Test
     void shouldRefuseMyStatsWhenCalendarGateRejectsTheUser() {
         // Given: the shared gate refuses (not an athlete, or consent not granted)
         UUID userId = UUID.randomUUID();
-        when(calendarService.requireAthlete(userId))
+        when(access.requireAthlete(userId))
             .thenThrow(new IllegalStateException("training.calendar.not.athlete"));
 
         // When / Then
@@ -552,7 +552,7 @@ class TrainingStatsServiceTest {
     void shouldRefuseCoachStatsWhenAthleteIsNotFlagged() {
         // Given
         UUID unknownId = UUID.randomUUID();
-        when(calendarService.requireConsentedAthleteForCoach(unknownId))
+        when(access.requireConsentedAthleteForCoach(unknownId))
             .thenThrow(new IllegalArgumentException("training.calendar.athlete.not.found"));
 
         // When / Then

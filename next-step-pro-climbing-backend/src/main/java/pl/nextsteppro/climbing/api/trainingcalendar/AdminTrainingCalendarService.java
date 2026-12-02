@@ -14,7 +14,8 @@ import java.util.UUID;
 
 /**
  * Coach (admin) side of the personal training calendar: thin wrapper over
- * {@link TrainingCalendarService} adding activity logging for coach mutations.
+ * {@link TrainingCalendarService}, {@link TrainingCommentService} and {@link TrainingMaterialService}
+ * adding activity logging for coach mutations.
  * Lives in this package (not api/admin/*) to share the package-private DTOs.
  */
 @Service
@@ -22,6 +23,9 @@ import java.util.UUID;
 public class AdminTrainingCalendarService {
 
     private final TrainingCalendarService core;
+    private final TrainingCommentService comments;
+    private final TrainingMaterialService materials;
+    private final AthleteAccess access;
     private final TrainingStatsService statsService;
     private final AthleteGoalService goalService;
     private final AttachmentSupport attachments;
@@ -29,12 +33,18 @@ public class AdminTrainingCalendarService {
     private final UserRepository userRepository;
 
     public AdminTrainingCalendarService(TrainingCalendarService core,
+                                        TrainingCommentService comments,
+                                        TrainingMaterialService materials,
+                                        AthleteAccess access,
                                         TrainingStatsService statsService,
                                         AthleteGoalService goalService,
                                         AttachmentSupport attachments,
                                         ActivityLogService activityLogService,
                                         UserRepository userRepository) {
         this.core = core;
+        this.comments = comments;
+        this.materials = materials;
+        this.access = access;
         this.statsService = statsService;
         this.goalService = goalService;
         this.attachments = attachments;
@@ -76,13 +86,13 @@ public class AdminTrainingCalendarService {
 
     public PersonalTrainingDto update(UUID adminId, UUID trainingId, CreatePersonalTrainingRequest request) {
         PersonalTrainingDto dto = core.updateAsAdmin(trainingId, request);
-        UUID athleteId = core.requireTraining(trainingId).getAthlete().getId();
+        UUID athleteId = access.requireTraining(trainingId).getAthlete().getId();
         activityLogService.logAdminTrainingUpdated(admin(adminId), athlete(athleteId), describe(dto.title(), dto.date()));
         return dto;
     }
 
     public void delete(UUID adminId, UUID trainingId) {
-        PersonalTraining training = core.requireTraining(trainingId);
+        PersonalTraining training = access.requireTraining(trainingId);
         UUID athleteId = training.getAthlete().getId();
         String description = describe(training.getTitle(), training.getTrainingDate());
         core.deleteAsAdmin(trainingId);
@@ -91,38 +101,38 @@ public class AdminTrainingCalendarService {
 
     @Transactional(readOnly = true)
     public List<TrainingCommentDto> getComments(UUID adminId, UUID trainingId) {
-        return core.getCommentsAsAdmin(adminId, trainingId);
+        return comments.getCommentsAsAdmin(adminId, trainingId);
     }
 
     public TrainingCommentDto addComment(UUID adminId, UUID trainingId, String body) {
         // Comments are their own record (the thread) — not activity-logged
-        return core.addCommentAsAdmin(adminId, trainingId, body);
+        return comments.addCommentAsAdmin(adminId, trainingId, body);
     }
 
     public TrainingCommentDto addCommentWithFiles(UUID adminId, UUID trainingId,
                                                   @org.jspecify.annotations.Nullable String body,
                                                   List<org.springframework.web.multipart.MultipartFile> files) {
-        return core.addCommentWithFilesAsAdmin(adminId, trainingId, body, files);
+        return comments.addCommentWithFilesAsAdmin(adminId, trainingId, body, files);
     }
 
     /**
      * The same three, for a session the athlete booked in the public calendar. Addressed by the
      * booking, which is the only id naming both the person and the session — see the guard in
-     * {@code TrainingCalendarService#requireSessionThread}.
+     * {@code TrainingCommentService#requireSessionThread}.
      */
     @Transactional(readOnly = true)
     public List<TrainingCommentDto> getSessionComments(UUID adminId, UUID reservationId) {
-        return core.getSessionCommentsAsAdmin(adminId, reservationId);
+        return comments.getSessionCommentsAsAdmin(adminId, reservationId);
     }
 
     public TrainingCommentDto addSessionComment(UUID adminId, UUID reservationId, String body) {
-        return core.addSessionCommentAsAdmin(adminId, reservationId, body);
+        return comments.addSessionCommentAsAdmin(adminId, reservationId, body);
     }
 
     public TrainingCommentDto addSessionCommentWithFiles(UUID adminId, UUID reservationId,
                                                          @org.jspecify.annotations.Nullable String body,
                                                          List<org.springframework.web.multipart.MultipartFile> files) {
-        return core.addSessionCommentWithFilesAsAdmin(adminId, reservationId, body, files);
+        return comments.addSessionCommentWithFilesAsAdmin(adminId, reservationId, body, files);
     }
 
     public void markSeen(UUID adminId, UUID athleteId) {
@@ -130,7 +140,7 @@ public class AdminTrainingCalendarService {
     }
 
     public AttachmentUploadResponse uploadAttachment(org.springframework.web.multipart.MultipartFile file) {
-        return core.uploadAttachmentAsAdmin(file);
+        return materials.uploadAttachmentAsAdmin(file);
     }
 
     // ---------- athlete goals ----------

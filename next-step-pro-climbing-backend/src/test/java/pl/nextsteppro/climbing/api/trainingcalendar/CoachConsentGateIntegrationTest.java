@@ -37,6 +37,7 @@ class CoachConsentGateIntegrationTest extends BaseIntegrationTest {
     private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
     @Autowired private TrainingCalendarService calendar;
+    @Autowired private TrainingCommentService trainingCommentService;
     @Autowired private AdminTrainingCalendarService coachSide;
     @Autowired private AthleteWeightService weights;
     @Autowired private AthleteGoalService goals;
@@ -79,7 +80,7 @@ class CoachConsentGateIntegrationTest extends BaseIntegrationTest {
             day, LocalTime.of(18, 0), LocalTime.of(19, 0), "Siła", null)).id();
         calendar.complete(athlete.getId(), completedId, new CompleteTrainingRequest("kolano boli", 8));
         weights.recordMyWeight(athlete.getId(), new SaveWeightRequest(day, new BigDecimal("62.4")));
-        calendar.addMyComment(athlete.getId(), completedId, "Źle spałam");
+        trainingCommentService.addMyComment(athlete.getId(), completedId, "Źle spałam");
         goals.createGoal(athlete.getId(), new SaveGoalRequest(GoalKind.WEIGHT, GoalHorizon.SHORT,
             "Do zawodów", day.plusMonths(2), new BigDecimal("60.0")));
         goals.createGoal(athlete.getId(), new SaveGoalRequest(GoalKind.GENERAL, GoalHorizon.SHORT,

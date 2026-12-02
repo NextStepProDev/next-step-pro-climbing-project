@@ -4,18 +4,13 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 import pl.nextsteppro.climbing.domain.personaltraining.AthleteActivityCount;
-import pl.nextsteppro.climbing.domain.personaltraining.AttachmentKind;
-import pl.nextsteppro.climbing.domain.personaltraining.TrainingAttachment;
 import pl.nextsteppro.climbing.domain.personaltraining.AthleteLastActivity;
 import pl.nextsteppro.climbing.domain.personaltraining.PersonalTraining;
 import pl.nextsteppro.climbing.domain.personaltraining.PersonalTrainingRepository;
 import pl.nextsteppro.climbing.domain.personaltraining.SessionCommentTarget;
 import pl.nextsteppro.climbing.domain.personaltraining.TrainingCalendarRead;
 import pl.nextsteppro.climbing.domain.personaltraining.TrainingCalendarReadRepository;
-import pl.nextsteppro.climbing.domain.personaltraining.TrainingComment;
-import pl.nextsteppro.climbing.domain.personaltraining.TrainingCommentFile;
 import pl.nextsteppro.climbing.domain.personaltraining.TrainingCommentRepository;
 import pl.nextsteppro.climbing.domain.personaltraining.TrainingDeletion;
 import pl.nextsteppro.climbing.domain.personaltraining.TrainingDeletionRepository;
@@ -45,16 +40,19 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * Core of the personal training calendar (TrainingPeaks-style): a shared plan between
- * an athlete (flagged user) and the coach (admin). Holds all business logic for both
- * viewers; {@link AdminTrainingCalendarService} is a thin wrapper adding activity logging.
+ * Core of the personal training calendar (TrainingPeaks-style): a shared plan between an athlete
+ * (flagged user) and the coach (admin). Holds the plan itself — creating, editing, completing and
+ * deleting entries — and the calendar views built from it, with their unread markers.
+ *
+ * <p>Its neighbours in this package take the rest: {@link AthleteAccess} every gate,
+ * {@link TrainingCommentService} the conversations, {@link TrainingMaterialService} the material
+ * files, and {@link AdminTrainingCalendarService} wraps the coach side with activity logging.
  *
  * <p>No caching on purpose: every read is viewer-scoped (unread markers), so the existing
  * {@code condition="#userId == null"} cache pattern would never hit anyway.
@@ -65,7 +63,6 @@ public class TrainingCalendarService {
 
     /** Range endpoint guard: a month view needs ~42 days; anything beyond 62 is a client bug. */
     static final int MAX_RANGE_DAYS = 62;
-
 
     // Deletion log only survives until read; prune anything older on the next write
     private static final Duration DELETION_LOG_RETENTION = Duration.ofDays(60);
@@ -80,6 +77,7 @@ public class TrainingCalendarService {
     private final UserRepository userRepository;
     private final AttachmentSupport attachments;
     private final CommentFileSupport commentFiles;
+    private final AthleteAccess access;
     private final MessageService msg;
 
     public TrainingCalendarService(PersonalTrainingRepository trainingRepository,
@@ -92,6 +90,7 @@ public class TrainingCalendarService {
                                    UserRepository userRepository,
                                    AttachmentSupport attachments,
                                    CommentFileSupport commentFiles,
+                                   AthleteAccess access,
                                    MessageService msg) {
         this.trainingRepository = trainingRepository;
         this.commentRepository = commentRepository;
@@ -103,6 +102,7 @@ public class TrainingCalendarService {
         this.userRepository = userRepository;
         this.attachments = attachments;
         this.commentFiles = commentFiles;
+        this.access = access;
         this.msg = msg;
     }
 
@@ -110,25 +110,25 @@ public class TrainingCalendarService {
 
     @Transactional(readOnly = true)
     public CalendarRangeDto getMyRange(UUID userId, LocalDate from, LocalDate to) {
-        User athlete = requireAthlete(userId);
+        User athlete = access.requireAthlete(userId);
         return buildRange(athlete.getId(), userId, false, from, to);
     }
 
     public PersonalTrainingDto createMy(UUID userId, CreatePersonalTrainingRequest request) {
-        User athlete = requireAthlete(userId);
+        User athlete = access.requireAthlete(userId);
         return toDtoWithAttachments(createTraining(athlete, false, request), false, nowWarsaw());
     }
 
     public PersonalTrainingDto updateMy(UUID userId, UUID trainingId, CreatePersonalTrainingRequest request) {
-        requireAthlete(userId);
-        PersonalTraining training = requireOwnTraining(trainingId, userId);
+        access.requireAthlete(userId);
+        PersonalTraining training = access.requireOwnTraining(trainingId, userId);
         applyUpdate(training, false, request);
         return toDtoWithAttachments(training, false, nowWarsaw());
     }
 
     public void deleteMy(UUID userId, UUID trainingId) {
-        requireAthlete(userId);
-        PersonalTraining training = requireOwnTraining(trainingId, userId);
+        access.requireAthlete(userId);
+        PersonalTraining training = access.requireOwnTraining(trainingId, userId);
         recordDeletionIfFuture(training, false);
         attachments.purgeTrainingAttachments(trainingId);
         // Comment attachments go the same way and for the same reason: their rows disappear
@@ -143,8 +143,8 @@ public class TrainingCalendarService {
      * cannot be marked done. No end-time restriction — athletes often log days later.
      */
     public PersonalTrainingDto complete(UUID userId, UUID trainingId, CompleteTrainingRequest request) {
-        requireAthlete(userId);
-        PersonalTraining training = requireOwnTraining(trainingId, userId);
+        access.requireAthlete(userId);
+        PersonalTraining training = access.requireOwnTraining(trainingId, userId);
         // Untimed ("all-day") training may be logged from the start of its day (00:00).
         if (trainingStart(training).isAfter(nowWarsaw())) {
             throw new IllegalStateException(msg.get("training.calendar.complete.future"));
@@ -173,8 +173,8 @@ public class TrainingCalendarService {
     }
 
     public PersonalTrainingDto uncomplete(UUID userId, UUID trainingId) {
-        requireAthlete(userId);
-        PersonalTraining training = requireOwnTraining(trainingId, userId);
+        access.requireAthlete(userId);
+        PersonalTraining training = access.requireOwnTraining(trainingId, userId);
         training.uncomplete();
         return toDtoWithAttachments(training, false, nowWarsaw());
     }
@@ -185,7 +185,7 @@ public class TrainingCalendarService {
      * yields the same not-found error as a missing one — no id probing.
      */
     public void rateReservation(UUID userId, UUID reservationId, RateReservationRequest request) {
-        requireAthlete(userId);
+        access.requireAthlete(userId);
         Reservation reservation = reservationRepository.findById(reservationId)
             .filter(r -> r.getUser().getId().equals(userId))
             .orElseThrow(() -> new IllegalArgumentException(msg.get("training.reservation.not.found")));
@@ -214,47 +214,8 @@ public class TrainingCalendarService {
     }
 
     @Transactional(readOnly = true)
-    public List<TrainingCommentDto> getMyComments(UUID userId, UUID trainingId) {
-        requireAthlete(userId);
-        requireOwnTraining(trainingId, userId);
-        return toCommentDtos(commentRepository.findThread(trainingId), userId, false);
-    }
-
-    public TrainingCommentDto addMyComment(UUID userId, UUID trainingId, String body) {
-        User athlete = requireAthlete(userId);
-        PersonalTraining training = requireOwnTraining(trainingId, userId);
-        return addComment(CommentThread.of(training), athlete, false, body, userId, false);
-    }
-
-    public TrainingCommentDto addMyCommentWithFiles(UUID userId, UUID trainingId,
-                                                    @Nullable String body, List<MultipartFile> files) {
-        User athlete = requireAthlete(userId);
-        PersonalTraining training = requireOwnTraining(trainingId, userId);
-        return addCommentWithFiles(CommentThread.of(training), athlete, false, body, files, userId, false);
-    }
-
-    // ---------- threads under a session booked in the public calendar ----------
-
-    @Transactional(readOnly = true)
-    public List<TrainingCommentDto> getMySessionComments(UUID userId, UUID reservationId) {
-        CommentThread thread = requireSessionThread(reservationId, userId, false);
-        return toCommentDtos(thread.read(commentRepository), userId, false);
-    }
-
-    public TrainingCommentDto addMySessionComment(UUID userId, UUID reservationId, String body) {
-        CommentThread thread = requireSessionThread(reservationId, userId, false);
-        return addComment(thread, thread.athlete(), false, body, userId, false);
-    }
-
-    public TrainingCommentDto addMySessionCommentWithFiles(UUID userId, UUID reservationId,
-                                                           @Nullable String body, List<MultipartFile> files) {
-        CommentThread thread = requireSessionThread(reservationId, userId, false);
-        return addCommentWithFiles(thread, thread.athlete(), false, body, files, userId, false);
-    }
-
-    @Transactional(readOnly = true)
     public TrainingNotificationsDto getAthleteNotifications(UUID userId) {
-        requireAthleteIgnoringConsent(userId);
+        access.requireAthleteIgnoringConsent(userId);
         Instant seen = seenAt(userId, userId);
         long count = trainingRepository.countCoachChangesSince(userId, seen)
             + commentRepository.countCoachCommentsSince(userId, seen)
@@ -263,8 +224,13 @@ public class TrainingCalendarService {
     }
 
     public void markAthleteSeen(UUID userId) {
-        requireAthleteIgnoringConsent(userId);
+        access.requireAthleteIgnoringConsent(userId);
         upsertSeen(userId, userId);
+    }
+
+    /** Records the athlete's explicit consent (idempotent — re-accepting keeps the first timestamp). */
+    public void grantConsent(UUID userId) {
+        access.requireAthleteIgnoringConsent(userId).grantTrainingConsent();
     }
 
     // ---------- coach-facing (viewer = admin); called via AdminTrainingCalendarService ----------
@@ -315,30 +281,35 @@ public class TrainingCalendarService {
 
     @Transactional(readOnly = true)
     public CalendarRangeDto getRangeForAthlete(UUID adminId, UUID athleteId, LocalDate from, LocalDate to) {
-        User athlete = requireFlaggedAthlete(athleteId);
+        User athlete = access.requireFlaggedAthlete(athleteId);
         CalendarRangeDto range = buildRange(athlete.getId(), adminId, true, from, to);
         return athlete.hasTrainingConsent() ? range : range.withoutHealthData();
     }
 
     public PersonalTrainingDto createForAthlete(UUID athleteId, CreatePersonalTrainingRequest request) {
-        User athlete = requireFlaggedAthlete(athleteId);
+        User athlete = access.requireFlaggedAthlete(athleteId);
         return forCoach(toDtoWithAttachments(createTraining(athlete, true, request), false, nowWarsaw()), athlete);
     }
 
     public PersonalTrainingDto updateAsAdmin(UUID trainingId, CreatePersonalTrainingRequest request) {
-        PersonalTraining training = requireTrainingOfFlaggedAthlete(trainingId);
+        PersonalTraining training = access.requireTrainingOfFlaggedAthlete(trainingId);
         applyUpdate(training, true, request);
         return forCoach(toDtoWithAttachments(training, false, nowWarsaw()), training.getAthlete());
     }
 
     public void deleteAsAdmin(UUID trainingId) {
-        PersonalTraining training = requireTrainingOfFlaggedAthlete(trainingId);
+        PersonalTraining training = access.requireTrainingOfFlaggedAthlete(trainingId);
         recordDeletionIfFuture(training, true);
         attachments.purgeTrainingAttachments(trainingId);
         // Comment attachments go the same way and for the same reason: their rows disappear
         // through the DB cascade without Hibernate loading them, so the files need unlinking here.
         commentFiles.purgeForTraining(trainingId);
         trainingRepository.delete(training);
+    }
+
+    public void markCoachSeen(UUID adminId, UUID athleteId) {
+        access.requireFlaggedAthlete(athleteId);
+        upsertSeen(adminId, athleteId);
     }
 
     /**
@@ -353,340 +324,7 @@ public class TrainingCalendarService {
         deletionRepository.save(new TrainingDeletion(training, byAdmin));
     }
 
-    @Transactional(readOnly = true)
-    public List<TrainingCommentDto> getCommentsAsAdmin(UUID adminId, UUID trainingId) {
-        requireTrainingThreadAsCoach(trainingId);
-        return toCommentDtos(commentRepository.findThread(trainingId), adminId, true);
-    }
-
-    public TrainingCommentDto addCommentAsAdmin(UUID adminId, UUID trainingId, String body) {
-        PersonalTraining training = requireTrainingThreadAsCoach(trainingId);
-        User admin = requireUser(adminId);
-        return addComment(CommentThread.of(training), admin, true, body, adminId, true);
-    }
-
-    public TrainingCommentDto addCommentWithFilesAsAdmin(UUID adminId, UUID trainingId,
-                                                         @Nullable String body, List<MultipartFile> files) {
-        PersonalTraining training = requireTrainingThreadAsCoach(trainingId);
-        User admin = requireUser(adminId);
-        return addCommentWithFiles(CommentThread.of(training), admin, true, body, files, adminId, true);
-    }
-
-    @Transactional(readOnly = true)
-    public List<TrainingCommentDto> getSessionCommentsAsAdmin(UUID adminId, UUID reservationId) {
-        CommentThread thread = requireSessionThread(reservationId, adminId, true);
-        return toCommentDtos(thread.read(commentRepository), adminId, true);
-    }
-
-    public TrainingCommentDto addSessionCommentAsAdmin(UUID adminId, UUID reservationId, String body) {
-        CommentThread thread = requireSessionThread(reservationId, adminId, true);
-        return addComment(thread, requireUser(adminId), true, body, adminId, true);
-    }
-
-    public TrainingCommentDto addSessionCommentWithFilesAsAdmin(UUID adminId, UUID reservationId,
-                                                                @Nullable String body, List<MultipartFile> files) {
-        CommentThread thread = requireSessionThread(reservationId, adminId, true);
-        return addCommentWithFiles(thread, requireUser(adminId), true, body, files, adminId, true);
-    }
-
-    // ---------- comment attachments, addressed by file id (either role) ----------
-
-    /**
-     * One entry point for both roles rather than a mirrored pair. The pair is the failure mode
-     * CLAUDE.md records for the slot/event twins — a fix lands in one copy — and here the two
-     * copies would be guarding access to other people's health data.
-     */
-    @Transactional(readOnly = true)
-    public CommentFileStream openCommentFile(UUID viewerId, boolean viewerIsAdmin, UUID fileId) {
-        TrainingCommentFile file = requireReadableCommentFile(viewerId, viewerIsAdmin, fileId);
-        if (!commentFiles.exists(file.getFilename())) {
-            // The row outlived its file (a failed unlink, an interrupted sweep). Same answer as a
-            // missing row: there is nothing to show either way.
-            throw new IllegalArgumentException(msg.get("training.comment.file.not.found"));
-        }
-        try {
-            return new CommentFileStream(commentFiles.open(file.getFilename()),
-                commentFiles.sizeOf(file.getFilename()), file.getMimeType(), file.getOriginalName());
-        } catch (java.io.IOException e) {
-            throw new IllegalArgumentException(msg.get("training.comment.file.not.found"));
-        }
-    }
-
-    public void deleteCommentFile(UUID viewerId, boolean viewerIsAdmin, UUID fileId) {
-        TrainingCommentFile file = requireCommentFile(viewerId, viewerIsAdmin, fileId, true);
-        if (!CommentFileSupport.canDelete(file.getComment(), viewerId, viewerIsAdmin)) {
-            throw new IllegalStateException(msg.get("training.comment.file.not.yours"));
-        }
-        commentFiles.deleteFile(file);
-    }
-
-    /**
-     * Corrects the text of a message its author already sent. One entry point for both roles, for the
-     * same reason as the file routes above.
-     *
-     * <p>Author only — deliberately NOT {@link CommentFileSupport#canDelete}, which lets the coach
-     * reach anything in the thread. Removing what someone sent is moderation; rewriting it puts words
-     * in their mouth, and this codebase draws that line everywhere else too (the coach never records
-     * an athlete's weight or their ascents).
-     */
-    public TrainingCommentDto editComment(UUID viewerId, boolean viewerIsAdmin, UUID commentId, String body) {
-        TrainingComment comment = requireEditableComment(viewerId, viewerIsAdmin, commentId);
-        if (comment.getBody() == null) {
-            // A message that is nothing but a photo has no words to correct. Growing one a caption
-            // would change the shape of the message; the next thought is a new message — and it
-            // should be, because new words deserve the unread mark that an edit gives the old ones.
-            throw new IllegalStateException(msg.get("training.calendar.comment.text.only"));
-        }
-        String sanitized = TrainingComment.sanitizeBody(body);
-        if (sanitized == null) {
-            throw new IllegalArgumentException(msg.get("training.calendar.comment.empty"));
-        }
-        // Opening the field and saving it untouched must stay a no-op. Stamping it anyway would ring
-        // the other side's badge and label the bubble "edited" over text nobody changed — the exact
-        // false signal this whole feature is built to avoid.
-        if (!sanitized.equals(comment.getBody())) {
-            comment.edit(sanitized);
-            commentRepository.save(comment);
-        }
-        return toCommentDto(comment, viewerId, viewerIsAdmin,
-            commentFiles.dtosForComments(List.of(comment.getId()), viewerId, viewerIsAdmin)
-                .getOrDefault(comment.getId(), List.of()));
-    }
-
-    /**
-     * Same guard sequence as {@link #requireReadableCommentFile}, plus authorship.
-     *
-     * <p>The author comparison lives here and nowhere else, so there is no branch left in which one
-     * could forget it — the reason the ascent log addresses rows as {@code findByIdAndAthleteId}.
-     */
-    private TrainingComment requireEditableComment(UUID viewerId, boolean viewerIsAdmin, UUID commentId) {
-        TrainingComment comment = commentRepository.findById(commentId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("training.calendar.comment.not.found")));
-        requireThreadAccess(comment.getAthlete(), viewerId, viewerIsAdmin,
-            "training.calendar.comment.not.found", false);
-        if (!comment.getAuthor().getId().equals(viewerId)) {
-            throw new IllegalStateException(msg.get("training.calendar.comment.not.yours"));
-        }
-        requireSessionStillBooked(comment);
-        return comment;
-    }
-
-    /**
-     * The by-id twin of the confirmed check in {@link #requireSessionThread}. The thread routes are
-     * addressed by reservation and close the moment it is cancelled — the thread is then neither
-     * readable nor writable — but an edit is addressed by comment id and skipped that check, so a
-     * cancelled athlete could still rewrite words under a session they no longer attend, and ring
-     * the coach's badge from a thread neither side can open. Same predicate both ways: rebooking
-     * reopens the thread, and with it the edit.
-     */
-    private void requireSessionStillBooked(TrainingComment comment) {
-        if (comment.trainingId() != null) {
-            return;
-        }
-        UUID athleteId = comment.athleteId();
-        UUID slotId = comment.timeSlotId();
-        UUID eventId = comment.eventId();
-        boolean booked = slotId != null
-            ? reservationRepository.existsByUserIdAndTimeSlotIdAndStatus(athleteId, slotId, ReservationStatus.CONFIRMED)
-            : eventId != null && reservationRepository.existsConfirmedByUserIdAndEventId(athleteId, eventId);
-        if (!booked) {
-            throw new IllegalStateException(msg.get("training.calendar.reservation.not.confirmed"));
-        }
-    }
-
-    /**
-     * Reuses the very guards the rest of the calendar uses, rather than reading the athlete id off
-     * the row and comparing it here. A bare {@code findById} would leave a former athlete's files
-     * readable after un-flagging cleared their consent — the hole CLAUDE.md describes for the
-     * by-id routes.
-     */
-    private TrainingCommentFile requireReadableCommentFile(UUID viewerId, boolean viewerIsAdmin, UUID fileId) {
-        return requireCommentFile(viewerId, viewerIsAdmin, fileId, false);
-    }
-
-    private TrainingCommentFile requireCommentFile(UUID viewerId, boolean viewerIsAdmin, UUID fileId,
-                                                   boolean forRemoval) {
-        TrainingCommentFile file = commentFiles.requireFile(fileId);
-        requireThreadAccess(file.getComment().getAthlete(), viewerId, viewerIsAdmin,
-            "training.comment.file.not.found", forRemoval);
-        return file;
-    }
-
-    /**
-     * The by-id gate: may this viewer see into the conversation this row belongs to?
-     *
-     * <p>Asks the calendar OWNER, not the target, so one gate covers a plan entry and a booked
-     * session alike — the alternative is a branch per target shape in every by-id route, and a
-     * branch is how one of them ends up missing.
-     *
-     * <p>The flag is read off the already-loaded association rather than through a second findById,
-     * for the reason {@link #requireTrainingOfFlaggedAthlete} spells out: un-flagging clears the
-     * athlete's consent, and a lookup that forgets the flag leaves an ex-athlete's thread readable.
-     *
-     * <p>{@code requireAthlete}'s IllegalStateException (missing flag or consent) passes through:
-     * that is about the caller's own account and says nothing about anyone else's data. Everything
-     * else answers exactly as a made-up id would — a different reply is all it takes to enumerate.
-     */
-    private void requireThreadAccess(User athlete, UUID viewerId, boolean viewerIsAdmin, String notFoundKey,
-                                     boolean forRemoval) {
-        if (viewerIsAdmin) {
-            if (!athlete.isAthlete()) {
-                throw new IllegalArgumentException(msg.get(notFoundKey));
-            }
-            // Removal stays open without consent: deleting cannot disclose anything, and a gate
-            // here would leave the coach's own uploads with no path out while consent is pending.
-            if (!forRemoval) {
-                requireCoachMayReadHealthData(athlete);
-            }
-            return;
-        }
-        requireAthlete(viewerId);
-        if (!athlete.getId().equals(viewerId)) {
-            throw new IllegalArgumentException(msg.get(notFoundKey));
-        }
-    }
-
-    /**
-     * Streams a coach material (PDF/image) after checking who is asking. Two owners, two answers:
-     * a training-owned file belongs to that athlete and to the coach; a TEMPLATE-owned file is the
-     * coach's library, which an athlete never sees — and that must not come down to whether they
-     * can guess an id.
-     */
-    @Transactional(readOnly = true)
-    public CommentFileStream openMaterial(UUID viewerId, boolean viewerIsAdmin, UUID attachmentId) {
-        TrainingAttachment attachment = attachments.requireAttachment(attachmentId);
-        String filename = attachment.getFilename();
-        if (attachment.getKind() != AttachmentKind.FILE || filename == null) {
-            // A LINK has no bytes of ours to serve.
-            throw new IllegalArgumentException(msg.get("training.attachment.not.found"));
-        }
-
-        if (attachment.getTraining() != null) {
-            UUID trainingId = attachment.trainingId();
-            if (!viewerIsAdmin) {
-                requireAthlete(viewerId);
-            }
-            try {
-                if (viewerIsAdmin) {
-                    requireTrainingOfFlaggedAthlete(trainingId);
-                } else {
-                    requireOwnTraining(trainingId, viewerId);
-                }
-            } catch (IllegalArgumentException e) {
-                // Same reply as a made-up id — see requireReadableCommentFile.
-                throw new IllegalArgumentException(msg.get("training.attachment.not.found"));
-            }
-        } else if (!viewerIsAdmin) {
-            // Template-owned: coach's library only. Same message as not-found — an athlete should
-            // not be able to tell an existing template file from a made-up id.
-            throw new IllegalArgumentException(msg.get("training.attachment.not.found"));
-        }
-
-        if (!attachments.exists(filename)) {
-            throw new IllegalArgumentException(msg.get("training.attachment.not.found"));
-        }
-        try {
-            return new CommentFileStream(attachments.open(filename), attachments.sizeOf(filename),
-                mimeTypeOf(attachment, filename), attachment.getOriginalName());
-        } catch (java.io.IOException e) {
-            throw new IllegalArgumentException(msg.get("training.attachment.not.found"));
-        }
-    }
-
-    /** Older rows predate server-side type derivation, so fall back to the stored extension. */
-    private static String mimeTypeOf(TrainingAttachment attachment, String filename) {
-        String stored = attachment.getMimeType();
-        if (stored != null && !stored.isBlank()) {
-            return stored;
-        }
-        String lower = filename.toLowerCase(Locale.ROOT);
-        if (lower.endsWith(".pdf")) return "application/pdf";
-        if (lower.endsWith(".png")) return "image/png";
-        if (lower.endsWith(".webp")) return "image/webp";
-        return "image/jpeg";
-    }
-
-    private User requireUser(UUID userId) {
-        return userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
-    }
-
-    public void markCoachSeen(UUID adminId, UUID athleteId) {
-        requireFlaggedAthlete(athleteId);
-        upsertSeen(adminId, athleteId);
-    }
-
-    // Package-private for AdminTrainingCalendarService (activity-log descriptions).
-    PersonalTraining requireTraining(UUID trainingId) {
-        return trainingRepository.findById(trainingId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("training.calendar.not.found")));
-    }
-
-    /**
-     * Coach path, addressing a training by ITS id rather than by athlete: the athlete flag must
-     * still be checked here, or the guard is only as good as the route taken. Un-flagging clears
-     * the athlete's consent ({@link User#setAthlete}), so without this an ex-athlete's calendar —
-     * feedback and RPE included — stayed writable through the by-id routes while the by-athlete
-     * ones correctly refused.
-     *
-     * <p>Reads the flag off the already-loaded association instead of a second findById.
-     */
-    PersonalTraining requireTrainingOfFlaggedAthlete(UUID trainingId) {
-        PersonalTraining training = requireTraining(trainingId);
-        if (!training.getAthlete().isAthlete()) {
-            throw new IllegalArgumentException(msg.get("training.calendar.athlete.not.found"));
-        }
-        return training;
-    }
-
-    /**
-     * Resolves a booking into the conversation that belongs to it, and authorises the caller.
-     *
-     * <p>The reservation is the address ON THE WIRE only. It is the one id carrying both halves of
-     * the pair — who booked, and what they booked — while the thread itself is stored against the
-     * slot or the event, exactly as money is. Storing it against the reservation would split a
-     * multi-day course into one conversation per day (a booking lays down one row per day) and
-     * would drop the whole history the moment somebody cancelled and booked again.
-     *
-     * <p>A booking on an event resolves to the EVENT, never to the per-day slot the first booking
-     * lays down for it: those slots are bookkeeping nobody is shown, so a thread there would be a
-     * second, invisible conversation about the same course. Same boundary the private note and the
-     * settlement draw.
-     *
-     * <p>The confirmed check is not hygiene: without it a slot id plus a cancelled booking would be
-     * enough to keep writing under a session the athlete no longer attends. Same predicate as
-     * {@link #rateReservation}, so both halves of what an athlete can say about an attended session
-     * open and close together.
-     */
-    private CommentThread requireSessionThread(UUID reservationId, UUID viewerId, boolean viewerIsAdmin) {
-        Reservation reservation = reservationRepository.findById(reservationId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("training.calendar.reservation.not.found")));
-        User athlete = reservation.getUser();
-
-        if (viewerIsAdmin) {
-            // Flag read off the loaded association, like requireTrainingOfFlaggedAthlete: un-flagging
-            // clears consent, and a bare findById would leave an ex-athlete's threads writable.
-            if (!athlete.isAthlete()) {
-                throw new IllegalArgumentException(msg.get("training.calendar.athlete.not.found"));
-            }
-            requireCoachMayReadHealthData(athlete);
-        } else {
-            requireAthlete(viewerId);
-            if (!athlete.getId().equals(viewerId)) {
-                // Same reply as a made-up id — otherwise a guessed reservation id can be confirmed.
-                throw new IllegalArgumentException(msg.get("training.calendar.reservation.not.found"));
-            }
-        }
-        if (reservation.getStatus() != ReservationStatus.CONFIRMED) {
-            throw new IllegalStateException(msg.get("training.calendar.reservation.not.confirmed"));
-        }
-
-        TimeSlot slot = reservation.getTimeSlot();
-        Event event = slot.getEvent();
-        return event != null ? CommentThread.of(athlete, event) : CommentThread.of(athlete, slot);
-    }
-
-    // ---------- shared internals ----------
+    // ---------- writing a plan entry ----------
 
     private PersonalTraining createTraining(User athlete, boolean byAdmin, CreatePersonalTrainingRequest request) {
         TrainingKind kind = request.kind() != null ? request.kind() : TrainingKind.TRAINING;
@@ -775,45 +413,53 @@ public class TrainingCalendarService {
             || !Objects.equals(training.getEndTime(), request.endTime());
     }
 
-    public AttachmentUploadResponse uploadMyAttachment(UUID userId, MultipartFile file) {
-        requireAthlete(userId);
-        return attachments.upload(file);
-    }
-
-    public AttachmentUploadResponse uploadAttachmentAsAdmin(MultipartFile file) {
-        return attachments.upload(file);
-    }
-
-    private TrainingCommentDto addComment(CommentThread thread, User author, boolean authorIsAdmin,
-                                          String body, UUID viewerId, boolean viewerIsAdmin) {
-        String sanitized = TrainingComment.sanitizeBody(body);
-        if (sanitized == null) {
-            throw new IllegalArgumentException(msg.get("training.calendar.comment.empty"));
+    private void validateTimes(CreatePersonalTrainingRequest request, TrainingKind kind) {
+        boolean hasStart = request.startTime() != null;
+        boolean hasEnd = request.endTime() != null;
+        // A commitment held across a whole day has no hour, and an hour would place it on the week
+        // view's grid at a position that claims something it does not have.
+        if (kind == TrainingKind.TASK && (hasStart || hasEnd)) {
+            throw new IllegalArgumentException(msg.get("training.calendar.task.untimed"));
         }
-        TrainingComment comment = commentRepository.save(
-            thread.newMessage(author, authorIsAdmin, sanitized));
-        return toCommentDto(comment, viewerId, viewerIsAdmin, List.of());
+        // Untimed ("all-day"): both null is allowed.
+        if (!hasStart && !hasEnd) {
+            return;
+        }
+        // Never exactly one — a training is either fully timed or fully untimed.
+        if (hasStart != hasEnd) {
+            throw new IllegalArgumentException(msg.get("training.calendar.time.partial"));
+        }
+        if (!request.endTime().isAfter(request.startTime())) {
+            throw new IllegalArgumentException(msg.get("admin.slot.end.after.start"));
+        }
     }
 
     /**
-     * Text is optional here and that is the point: a photo of a route is a whole message on its own.
-     * "Neither text nor file" is still refused — the condition spans two tables, so it cannot be a
-     * CHECK and has to be stated here.
+     * A calorie ceiling belongs to a task. Silently dropping it from a training would hide a
+     * frontend bug; the bounds catch a slipped digit the way the weight range does.
      */
-    private TrainingCommentDto addCommentWithFiles(CommentThread thread, User author, boolean authorIsAdmin,
-                                                   @Nullable String body, List<MultipartFile> files,
-                                                   UUID viewerId, boolean viewerIsAdmin) {
-        String sanitized = TrainingComment.sanitizeBody(body);
-        if (sanitized == null && files.isEmpty()) {
-            throw new IllegalArgumentException(msg.get("training.calendar.comment.empty"));
+    private void validateTargetCalories(CreatePersonalTrainingRequest request, TrainingKind kind) {
+        Integer target = request.targetCalories();
+        if (target == null) {
+            return;
         }
-        TrainingComment comment = commentRepository.save(
-            thread.newMessage(author, authorIsAdmin, sanitized));
-        commentFiles.attach(comment, files);
-        return toCommentDto(comment, viewerId, viewerIsAdmin,
-            commentFiles.dtosForComments(List.of(comment.getId()), viewerId, viewerIsAdmin)
-                .getOrDefault(comment.getId(), List.of()));
+        if (kind != TrainingKind.TASK) {
+            throw new IllegalArgumentException(msg.get("training.calendar.calories.task.only"));
+        }
+        if (target < PersonalTraining.MIN_TARGET_CALORIES || target > PersonalTraining.MAX_TARGET_CALORIES) {
+            throw new IllegalArgumentException(msg.get("training.calendar.calories.range"));
+        }
     }
+
+    private String requireSanitizedTitle(String title) {
+        String sanitized = PersonalTraining.sanitizeText(title, PersonalTraining.MAX_TITLE_LENGTH);
+        if (sanitized == null) {
+            throw new IllegalArgumentException(msg.get("training.calendar.title.empty"));
+        }
+        return sanitized;
+    }
+
+    // ---------- the calendar view ----------
 
     private CalendarRangeDto buildRange(UUID athleteId, UUID viewerId, boolean viewerIsAdmin,
                                         LocalDate from, LocalDate to) {
@@ -925,145 +571,12 @@ public class TrainingCalendarService {
         return newFromCoach || editedByCoach;
     }
 
-    private void validateTimes(CreatePersonalTrainingRequest request, TrainingKind kind) {
-        boolean hasStart = request.startTime() != null;
-        boolean hasEnd = request.endTime() != null;
-        // A commitment held across a whole day has no hour, and an hour would place it on the week
-        // view's grid at a position that claims something it does not have.
-        if (kind == TrainingKind.TASK && (hasStart || hasEnd)) {
-            throw new IllegalArgumentException(msg.get("training.calendar.task.untimed"));
-        }
-        // Untimed ("all-day"): both null is allowed.
-        if (!hasStart && !hasEnd) {
-            return;
-        }
-        // Never exactly one — a training is either fully timed or fully untimed.
-        if (hasStart != hasEnd) {
-            throw new IllegalArgumentException(msg.get("training.calendar.time.partial"));
-        }
-        if (!request.endTime().isAfter(request.startTime())) {
-            throw new IllegalArgumentException(msg.get("admin.slot.end.after.start"));
-        }
-    }
-
-    /**
-     * A calorie ceiling belongs to a task. Silently dropping it from a training would hide a
-     * frontend bug; the bounds catch a slipped digit the way the weight range does.
-     */
-    private void validateTargetCalories(CreatePersonalTrainingRequest request, TrainingKind kind) {
-        Integer target = request.targetCalories();
-        if (target == null) {
-            return;
-        }
-        if (kind != TrainingKind.TASK) {
-            throw new IllegalArgumentException(msg.get("training.calendar.calories.task.only"));
-        }
-        if (target < PersonalTraining.MIN_TARGET_CALORIES || target > PersonalTraining.MAX_TARGET_CALORIES) {
-            throw new IllegalArgumentException(msg.get("training.calendar.calories.range"));
-        }
-    }
-
-    private String requireSanitizedTitle(String title) {
-        String sanitized = PersonalTraining.sanitizeText(title, PersonalTraining.MAX_TITLE_LENGTH);
-        if (sanitized == null) {
-            throw new IllegalArgumentException(msg.get("training.calendar.title.empty"));
-        }
-        return sanitized;
-    }
-
-    /**
-     * The athlete-side gate: coach-set flag AND the athlete's own explicit consent to
-     * training-calendar data processing (GDPR art. 9(2)(a) — see V76). Consent is checked here
-     * rather than per endpoint so that anything added later is gated by default; the two
-     * notification methods deliberately opt out via {@link #requireAthleteIgnoringConsent}.
-     * Package-private: AthleteGoalService/AthleteWeightService reuse the exact same guards.
-     */
-    User requireAthlete(UUID userId) {
-        User user = requireAthleteIgnoringConsent(userId);
-        if (!user.hasTrainingConsent()) {
-            throw new IllegalStateException(msg.get("training.calendar.consent.required"));
-        }
-        return user;
-    }
-
-    /**
-     * Flag only, no consent check. For the unread-badge endpoints: they return a bare counter
-     * (no calendar content), and they are polled from every page — gating them would spam the
-     * athlete's browser with 409s while the consent screen is still on their table.
-     */
-    User requireAthleteIgnoringConsent(UUID userId) {
-        User user = requireUser(userId);
-        if (!user.isAthlete()) {
-            throw new IllegalStateException(msg.get("training.calendar.not.athlete"));
-        }
-        return user;
-    }
-
-    /** Records the athlete's explicit consent (idempotent — re-accepting keeps the first timestamp). */
-    public void grantConsent(UUID userId) {
-        requireAthleteIgnoringConsent(userId).grantTrainingConsent();
-    }
-
-    /**
-     * The coach-side gate: the target must be a designated athlete.
-     *
-     * <p>Public, unlike {@link #requireAthlete}, because the climbing logbook lives in its own
-     * package: that feature is open to every logged-in user, but the COACH may still only read
-     * the logbooks of his own athletes. Publishing this one does not weaken the consent gate —
-     * {@code requireAthlete} stays package-private precisely so that anything added next to the
-     * training calendar is behind GDPR consent by default.
-     */
-    public User requireFlaggedAthlete(UUID athleteId) {
-        return userRepository.findById(athleteId)
-            .filter(User::isAthlete)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("training.calendar.athlete.not.found")));
-    }
-
-    /**
-     * The coach-side gate for HEALTH data: weight, RPE, feedback, the stats built from them, and the
-     * conversation — on top of the flag, the athlete's own consent.
-     *
-     * <p>⚠️ The flag alone was the whole coach gate. Un-flagging clears consent ({@link User#setAthlete})
-     * and the privacy policy promises that the calendar "stops being available" until it is given
-     * again — but re-flagging opened everything to the coach at once, history included, before the
-     * athlete had clicked anything. Owner's decision (2026-10-18): the PLAN stays workable before
-     * consent (a new athlete's first weeks can be laid out), the health data does not.
-     */
-    public User requireConsentedAthleteForCoach(UUID athleteId) {
-        User athlete = requireFlaggedAthlete(athleteId);
-        requireCoachMayReadHealthData(athlete);
-        return athlete;
-    }
-
-    /** Same check on an athlete already loaded through an association (no second findById). */
-    void requireCoachMayReadHealthData(User athlete) {
-        if (!athlete.hasTrainingConsent()) {
-            throw new IllegalStateException(msg.get("training.calendar.coach.consent.pending"));
-        }
-    }
-
-    /** Coach reading or writing the conversation under one plan entry: flag + consent. */
-    private PersonalTraining requireTrainingThreadAsCoach(UUID trainingId) {
-        PersonalTraining training = requireTrainingOfFlaggedAthlete(trainingId);
-        requireCoachMayReadHealthData(training.getAthlete());
-        return training;
-    }
-
     /**
      * What a coach may see of an entry while consent is pending: the plan, without what the athlete
      * said about their body doing it.
      */
     private PersonalTrainingDto forCoach(PersonalTrainingDto dto, User athlete) {
         return athlete.hasTrainingConsent() ? dto : dto.withoutHealthData();
-    }
-
-    private PersonalTraining requireOwnTraining(UUID trainingId, UUID userId) {
-        PersonalTraining training = requireTraining(trainingId);
-        if (!training.getAthlete().getId().equals(userId)) {
-            // Same message as not-found: don't reveal other users' training ids
-            throw new IllegalArgumentException(msg.get("training.calendar.not.found"));
-        }
-        return training;
     }
 
     private Instant seenAt(UUID viewerId, UUID athleteId) {
@@ -1077,31 +590,7 @@ public class TrainingCalendarService {
         readRepository.upsertSeen(viewerId, athleteId, Instant.now());
     }
 
-    private List<TrainingCommentDto> toCommentDtos(List<TrainingComment> comments, UUID viewerId,
-                                                   boolean viewerIsAdmin) {
-        // One query for the whole thread's files, not one per bubble.
-        Map<UUID, List<TrainingCommentFileDto>> filesByComment = commentFiles.dtosForComments(
-            comments.stream().map(TrainingComment::getId).toList(), viewerId, viewerIsAdmin);
-        return comments.stream()
-            .map(c -> toCommentDto(c, viewerId, viewerIsAdmin,
-                filesByComment.getOrDefault(c.getId(), List.of())))
-            .toList();
-    }
-
-    private static TrainingCommentDto toCommentDto(TrainingComment c, UUID viewerId, boolean viewerIsAdmin,
-                                                   List<TrainingCommentFileDto> files) {
-        return new TrainingCommentDto(
-            c.getId(),
-            c.getBody(),
-            c.isAuthorIsAdmin(),
-            c.getAuthor().getFullName(),
-            FileUrls.avatar(c.getAuthor().getAvatarFilename()),
-            c.getCreatedAt(),
-            c.getEditedAt(),
-            c.getAuthor().getId().equals(viewerId),
-            files
-        );
-    }
+    // ---------- mapping ----------
 
     /** Single-training DTO with its attachments loaded (create/update/complete paths). */
     private PersonalTrainingDto toDtoWithAttachments(PersonalTraining t, boolean hasUnreadActivity, LocalDateTime nowWarsaw) {

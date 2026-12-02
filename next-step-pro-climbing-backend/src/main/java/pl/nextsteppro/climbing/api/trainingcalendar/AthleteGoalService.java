@@ -42,28 +42,28 @@ public class AthleteGoalService {
 
     private final AthleteGoalRepository goalRepository;
     private final AthleteWeightRepository weightRepository;
-    private final TrainingCalendarService calendarService;
+    private final AthleteAccess access;
     private final MessageService msg;
 
     public AthleteGoalService(AthleteGoalRepository goalRepository,
                               AthleteWeightRepository weightRepository,
-                              TrainingCalendarService calendarService,
+                              AthleteAccess access,
                               MessageService msg) {
         this.goalRepository = goalRepository;
         this.weightRepository = weightRepository;
-        this.calendarService = calendarService;
+        this.access = access;
         this.msg = msg;
     }
 
     @Transactional(readOnly = true)
     public GoalsDto getMyGoals(UUID userId) {
-        calendarService.requireAthlete(userId);
+        access.requireAthlete(userId);
         return buildGoals(userId);
     }
 
     @Transactional(readOnly = true)
     public GoalsDto getGoalsForAthlete(UUID athleteId) {
-        User athlete = calendarService.requireFlaggedAthlete(athleteId);
+        User athlete = access.requireFlaggedAthlete(athleteId);
         GoalsDto goals = buildGoals(athleteId);
         if (athlete.hasTrainingConsent()) {
             return goals;
@@ -76,11 +76,11 @@ public class AthleteGoalService {
     }
 
     public AthleteGoalDto createGoal(UUID athleteId, SaveGoalRequest request) {
-        User athlete = calendarService.requireFlaggedAthlete(athleteId);
+        User athlete = access.requireFlaggedAthlete(athleteId);
         GoalKind kind = request.kind() != null ? request.kind() : GoalKind.GENERAL;
         if (kind == GoalKind.WEIGHT) {
             // Starts from the measured trend, so creating one reads the weight history.
-            calendarService.requireCoachMayReadHealthData(athlete);
+            access.requireCoachMayReadHealthData(athlete);
         }
         boolean slotTaken = goalRepository.findByAthleteIdAndAchievedAtIsNull(athleteId).stream()
             .anyMatch(g -> g.getKind() == kind && g.getHorizon() == request.horizon());
@@ -237,7 +237,7 @@ public class AthleteGoalService {
     private AthleteGoal requireEditableGoal(UUID goalId) {
         AthleteGoal goal = requireGoal(goalId);
         if (goal.getKind() == GoalKind.WEIGHT) {
-            calendarService.requireCoachMayReadHealthData(goal.getAthlete());
+            access.requireCoachMayReadHealthData(goal.getAthlete());
         }
         return goal;
     }

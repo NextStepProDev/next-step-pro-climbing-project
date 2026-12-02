@@ -35,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class CommentFileRetentionIntegrationTest extends BaseIntegrationTest {
 
     @Autowired private TrainingCalendarService trainingCalendarService;
+    @Autowired private TrainingCommentService trainingCommentService;
     @Autowired private CommentFileRetentionService retention;
     @Autowired private PersonalTrainingRepository personalTrainingRepository;
     @Autowired private TrainingCommentRepository trainingCommentRepository;
@@ -98,9 +99,9 @@ class CommentFileRetentionIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldDeleteExpiredFilesAndKeepTheWords() {
-        TrainingCommentDto withText = trainingCalendarService.addMyCommentWithFiles(
+        TrainingCommentDto withText = trainingCommentService.addMyCommentWithFiles(
             athlete.getId(), trainingId, "Nogi dziś martwe", List.of(jpeg()));
-        TrainingCommentDto fileOnly = trainingCalendarService.addMyCommentWithFiles(
+        TrainingCommentDto fileOnly = trainingCommentService.addMyCommentWithFiles(
             athlete.getId(), trainingId, null, List.of(jpeg()));
 
         String keptText = withText.body();
@@ -112,7 +113,7 @@ class CommentFileRetentionIntegrationTest extends BaseIntegrationTest {
 
         assertEquals(2, retention.deleteExpired());
 
-        var thread = trainingCalendarService.getMyComments(athlete.getId(), trainingId);
+        var thread = trainingCommentService.getMyComments(athlete.getId(), trainingId);
         // The words survive and only the picture goes; a message that was nothing but the file
         // goes with it, because an empty bubble would sit in the thread forever.
         assertEquals(1, thread.size());
@@ -123,7 +124,7 @@ class CommentFileRetentionIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldRemoveTheFileFromDiskWhenItExpires() {
-        TrainingCommentDto comment = trainingCalendarService.addMyCommentWithFiles(
+        TrainingCommentDto comment = trainingCommentService.addMyCommentWithFiles(
             athlete.getId(), trainingId, "x", List.of(jpeg()));
         String filename = commentFileRepository.findAll().getFirst().getFilename();
         assertTrue(fileStorageService.exists(filename, CommentFileSupport.FOLDER));
@@ -161,7 +162,7 @@ class CommentFileRetentionIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldLeaveClaimedFilesAlone() {
-        trainingCalendarService.addMyCommentWithFiles(athlete.getId(), trainingId, "x", List.of(jpeg()));
+        trainingCommentService.addMyCommentWithFiles(athlete.getId(), trainingId, "x", List.of(jpeg()));
         String filename = commentFileRepository.findAll().getFirst().getFilename();
 
         assertEquals(0, retention.deleteOrphans());
@@ -170,7 +171,7 @@ class CommentFileRetentionIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldUnlinkFilesWhenTheAccountIsDeleted() {
-        trainingCalendarService.addMyCommentWithFiles(athlete.getId(), trainingId, "x", List.of(jpeg()));
+        trainingCommentService.addMyCommentWithFiles(athlete.getId(), trainingId, "x", List.of(jpeg()));
         String filename = commentFileRepository.findAll().getFirst().getFilename();
         assertTrue(fileStorageService.exists(filename, CommentFileSupport.FOLDER),
             "guard against a vacuous pass: the file must exist before the account is deleted");
