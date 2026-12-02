@@ -66,6 +66,9 @@
     "minute": "minutos"
   },
   "close": "Cerrar",
+  "sendShortcut": {
+    "hint": "{{keys}} para enviar"
+  },
   "unsaved": {
     "title": "¿Descartar cambios?",
     "message": "Tienes cambios sin guardar. Si cierras ahora, se perderán.",

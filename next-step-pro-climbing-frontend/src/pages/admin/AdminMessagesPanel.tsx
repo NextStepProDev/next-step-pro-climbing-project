@@ -511,6 +511,7 @@ function ConversationDetail({ conversationId, onBack, onDeleted, onDirtyChange }
         <RichTextEditor
           id="admin-contact-reply"
           rows={6}
+          submitOnModEnter
           autoGrow
           maxLength={CONTACT_BODY_MAX}
           value={draft}
@@ -745,6 +746,7 @@ function NewConversation({ preselectedUserId, onOpen, onCancel, onDirtyChange }:
           <RichTextEditor
             id="admin-contact-new-body"
             rows={6}
+            submitOnModEnter
             autoGrow
             maxLength={CONTACT_BODY_MAX}
             value={draft}

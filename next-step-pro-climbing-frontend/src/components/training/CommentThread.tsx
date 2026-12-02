@@ -11,6 +11,8 @@ import { decodeHtmlEntities } from '../../utils/htmlEntities'
 import { renderRichText } from '../../utils/renderRichText'
 import { continueList, normalizeBulletMarker, type TextEdit } from '../../utils/richTextInput'
 import { getErrorMessage } from '../../utils/errors'
+import { isSendShortcut } from '../../utils/sendShortcut'
+import { SendShortcutHint } from '../ui/SendShortcutHint'
 import { useDraft, useInitialDraft } from '../../hooks/useDraft'
 import {
   ATTACHMENT_INPUT_TYPES,
@@ -83,14 +85,13 @@ function useCaretRestore() {
 }
 
 /**
- * Carries a list on to the next item.
+ * Carries a list on to the next item, on whichever Enter breaks the line (plain or Shift).
  *
- * Bound to Shift+Enter rather than Enter because in this thread Enter sends the message — the
- * rule belongs to whichever key actually breaks the line, which is why RichTextEditor (where
- * that key is plain Enter) wires the same helper to a different one. No toolbar here: the
+ * Enter is a new line here as in every message field, and Ctrl/⌘+Enter sends (utils/sendShortcut).
+ * Enter used to send in this thread while the chat broke the line on it. No toolbar here: the
  * bubble is too narrow for one, so the markers are typed and ⌘B/⌘I stay in the big forms.
  */
-function carryListOnShiftEnter(
+function carryListOnEnter(
   e: React.KeyboardEvent<HTMLTextAreaElement>,
   setValue: (value: string) => void,
   applyEdit: ApplyEdit,
@@ -395,11 +396,11 @@ export function CommentThread({ target, api, onPosted, onDirtyChange }: CommentT
           value={draft}
           onChange={(e) => handleMarkdownChange(e, setDraft, applyComposerEdit)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (isSendShortcut(e)) {
               e.preventDefault()
               send()
             } else if (e.key === 'Enter') {
-              carryListOnShiftEnter(e, setDraft, applyComposerEdit)
+              carryListOnEnter(e, setDraft, applyComposerEdit)
             }
           }}
           placeholder={t('comments.placeholder')}
@@ -418,6 +419,7 @@ export function CommentThread({ target, api, onPosted, onDirtyChange }: CommentT
       </div>
 
       <p className="text-[11px] text-surface-500 mt-1.5">{t('comments.fileHint', { max: MAX_FILES })}</p>
+      <SendShortcutHint compact className="mt-0.5" />
     </div>
   )
 }
@@ -485,11 +487,11 @@ function CommentBubble({
               value={edit.draft}
               onChange={(e) => handleMarkdownChange(e, edit.onChange, applyEditorEdit)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+                if (isSendShortcut(e)) {
                   e.preventDefault()
                   edit.onSave()
                 } else if (e.key === 'Enter') {
-                  carryListOnShiftEnter(e, edit.onChange, applyEditorEdit)
+                  carryListOnEnter(e, edit.onChange, applyEditorEdit)
                 } else if (e.key === 'Escape') {
                   e.preventDefault()
                   // stopPropagation, not just preventDefault: Modal listens for Escape on the

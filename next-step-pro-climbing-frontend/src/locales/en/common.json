@@ -66,6 +66,9 @@
     "minute": "minutes"
   },
   "close": "Close",
+  "sendShortcut": {
+    "hint": "{{keys}} to send"
+  },
   "unsaved": {
     "title": "Discard changes?",
     "message": "You have unsaved changes. If you close now, they will be lost.",

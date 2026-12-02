@@ -66,6 +66,9 @@
     "minute": "minuty"
   },
   "close": "Zamknij",
+  "sendShortcut": {
+    "hint": "{{keys}} — wyślij"
+  },
   "unsaved": {
     "title": "Odrzucić zmiany?",
     "message": "Masz niezapisane zmiany. Jeśli teraz zamkniesz, przepadną.",
