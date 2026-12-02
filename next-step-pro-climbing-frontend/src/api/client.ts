@@ -360,8 +360,11 @@ async function fetchApi<T>(
     if (response.status === 404) {
       throw fail(i18n.t('notFound', { ns: 'errors' }))
     }
+    // Every 403 the application itself sends carries a message (SecurityConfig, GlobalExceptionHandler),
+    // so one without it was stopped before the app: CORS, a proxy, a firewall. "Brak uprawnień…" read
+    // like a missing permission on the account, which it never is.
     if (response.status === 403) {
-      throw fail(i18n.t('forbidden', { ns: 'errors' }))
+      throw fail(i18n.t('rejected', { ns: 'errors' }))
     }
     throw fail(i18n.t('generic', { status: response.status, ns: 'errors' }))
   }

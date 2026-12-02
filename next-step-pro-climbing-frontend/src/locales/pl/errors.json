@@ -4,7 +4,7 @@
   "server": "Błąd serwera. Spróbuj ponownie później.",
   "serviceUpdating": "Trwa aktualizacja serwisu. Odśwież stronę za chwilę.",
   "notFound": "Nie znaleziono zasobu.",
-  "forbidden": "Brak uprawnień do wykonania tej operacji.",
+  "rejected": "Serwer odrzucił to połączenie, zanim cokolwiek sprawdził. To nie jest problem z Twoim kontem ani hasłem — odśwież stronę, a jeśli to się powtarza, skontaktuj się z nami.",
   "generic": "Wystąpił błąd ({{status}}). Spróbuj ponownie.",
   "unexpected": "Wystąpił nieoczekiwany błąd",
   "boundary": {

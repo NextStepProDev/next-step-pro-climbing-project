@@ -4,7 +4,7 @@
   "server": "Error del servidor. Inténtalo de nuevo más tarde.",
   "serviceUpdating": "El servicio se está actualizando. Actualiza en un momento.",
   "notFound": "Recurso no encontrado.",
-  "forbidden": "No tienes permisos para realizar esta operación.",
+  "rejected": "El servidor rechazó esta conexión antes de comprobar nada. No es un problema de tu cuenta ni de tu contraseña: recarga la página y, si vuelve a ocurrir, ponte en contacto con nosotros.",
   "generic": "Se ha producido un error ({{status}}). Inténtalo de nuevo.",
   "unexpected": "Se ha producido un error inesperado",
   "boundary": {

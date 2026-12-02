@@ -4,7 +4,7 @@
   "server": "Server error. Please try again later.",
   "serviceUpdating": "The service is being updated. Please refresh in a moment.",
   "notFound": "Resource not found.",
-  "forbidden": "You do not have permission to perform this action.",
+  "rejected": "The server refused this connection before checking anything. It is not a problem with your account or password — reload the page, and if it keeps happening, contact us.",
   "generic": "An error occurred ({{status}}). Please try again.",
   "unexpected": "An unexpected error occurred",
   "boundary": {
