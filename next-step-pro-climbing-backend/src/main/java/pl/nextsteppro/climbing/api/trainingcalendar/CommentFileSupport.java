@@ -26,7 +26,7 @@ import java.util.UUID;
 
 /**
  * Mechanics of the files attached to thread messages: validation, storage, DTOs and every path that
- * deletes one. Carries no authorisation of its own — the callers ({@link TrainingCalendarService}
+ * deletes one. Carries no authorisation of its own — the callers ({@link TrainingCommentService}
  * and the retention sweep) decide who may act, exactly as {@link AttachmentSupport} does for the
  * coach's materials. Keeping it guard-free is also what avoids a dependency cycle with the service
  * that owns the guards.

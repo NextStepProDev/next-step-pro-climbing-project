@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PrivateMaterialAccessIntegrationTest extends BaseIntegrationTest {
 
     @Autowired private TrainingCalendarService trainingCalendarService;
+    @Autowired private TrainingMaterialService trainingMaterialService;
     @Autowired private AdminTrainingCalendarService adminTrainingCalendarService;
     @Autowired private TrainingTemplateService trainingTemplateService;
     @Autowired private PersonalTrainingRepository personalTrainingRepository;
@@ -69,7 +70,7 @@ class PrivateMaterialAccessIntegrationTest extends BaseIntegrationTest {
     }
 
     private String uploadPdf() {
-        return trainingCalendarService.uploadMyAttachment(athlete.getId(),
+        return trainingMaterialService.uploadMyAttachment(athlete.getId(),
             new MockMultipartFile("file", "plan.pdf", "application/pdf", TestImages.pdf())).filename();
     }
 
@@ -91,7 +92,7 @@ class PrivateMaterialAccessIntegrationTest extends BaseIntegrationTest {
     void shouldStreamAMaterialToItsOwnAthlete() {
         UUID materialId = materialIdOf(trainingWithMaterial(athlete));
 
-        CommentFileStream stream = trainingCalendarService.openMaterial(athlete.getId(), false, materialId);
+        CommentFileStream stream = trainingMaterialService.openMaterial(athlete.getId(), false, materialId);
         assertEquals("application/pdf", stream.mimeType());
         assertTrue(stream.size() > 0);
     }
@@ -100,7 +101,7 @@ class PrivateMaterialAccessIntegrationTest extends BaseIntegrationTest {
     void shouldStreamAMaterialToTheCoach() {
         UUID materialId = materialIdOf(trainingWithMaterial(athlete));
 
-        assertDoesNotThrow(() -> trainingCalendarService.openMaterial(coach.getId(), true, materialId));
+        assertDoesNotThrow(() -> trainingMaterialService.openMaterial(coach.getId(), true, materialId));
     }
 
     @Test
@@ -108,7 +109,7 @@ class PrivateMaterialAccessIntegrationTest extends BaseIntegrationTest {
         UUID materialId = materialIdOf(trainingWithMaterial(athlete));
 
         assertThrows(IllegalArgumentException.class,
-            () -> trainingCalendarService.openMaterial(otherAthlete.getId(), false, materialId));
+            () -> trainingMaterialService.openMaterial(otherAthlete.getId(), false, materialId));
     }
 
     @Test
@@ -125,8 +126,8 @@ class PrivateMaterialAccessIntegrationTest extends BaseIntegrationTest {
         // The coach's library is not the athlete's to browse, and that must not come down to
         // whether they can guess an id.
         assertThrows(IllegalArgumentException.class,
-            () -> trainingCalendarService.openMaterial(athlete.getId(), false, materialId));
-        assertDoesNotThrow(() -> trainingCalendarService.openMaterial(coach.getId(), true, materialId));
+            () -> trainingMaterialService.openMaterial(athlete.getId(), false, materialId));
+        assertDoesNotThrow(() -> trainingMaterialService.openMaterial(coach.getId(), true, materialId));
     }
 
     @Test

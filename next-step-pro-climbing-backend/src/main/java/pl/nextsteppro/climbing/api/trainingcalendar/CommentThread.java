@@ -20,7 +20,7 @@ import java.util.Objects;
  * is precisely the shape this codebase has already been bitten by — the twin slot/event paths,
  * where the failure mode is always a fix landing in one copy.
  *
- * <p>Constructed only by {@link TrainingCalendarService}'s guards. Nothing here re-checks who may
+ * <p>Constructed only by {@link TrainingCommentService}'s guards. Nothing here re-checks who may
  * look: a value that carried its own permissions would invite being built somewhere the guards are
  * not.
  */

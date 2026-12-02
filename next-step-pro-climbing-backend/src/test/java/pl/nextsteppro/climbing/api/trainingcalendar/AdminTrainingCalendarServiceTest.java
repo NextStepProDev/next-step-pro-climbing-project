@@ -30,6 +30,9 @@ import static org.mockito.Mockito.*;
 class AdminTrainingCalendarServiceTest {
 
     @Mock private TrainingCalendarService core;
+    @Mock private TrainingCommentService comments;
+    @Mock private TrainingMaterialService materials;
+    @Mock private AthleteAccess access;
     @Mock private TrainingStatsService statsService;
     @Mock private AthleteGoalService goalService;
     @Mock private AttachmentSupport attachments;
@@ -45,7 +48,7 @@ class AdminTrainingCalendarServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AdminTrainingCalendarService(core, statsService, goalService, attachments, activityLogService, userRepository);
+        service = new AdminTrainingCalendarService(core, comments, materials, access, statsService, goalService, attachments, activityLogService, userRepository);
 
         adminId = UUID.randomUUID();
         admin = new User("coach@example.com", "Trener", "Główny", "+48111111111", "coach");
@@ -87,7 +90,7 @@ class AdminTrainingCalendarServiceTest {
         PersonalTraining training = new PersonalTraining(
             athlete, LocalDate.of(2026, 7, 20), LocalTime.of(18, 0), LocalTime.of(19, 30),
             "Kampus", null, true);
-        when(core.requireTraining(trainingId)).thenReturn(training);
+        when(access.requireTraining(trainingId)).thenReturn(training);
 
         // When
         service.delete(adminId, trainingId);
@@ -101,7 +104,7 @@ class AdminTrainingCalendarServiceTest {
     void shouldNotLogActivityWhenCoachComments() {
         // Given
         UUID trainingId = UUID.randomUUID();
-        when(core.addCommentAsAdmin(adminId, trainingId, "Dobra robota"))
+        when(comments.addCommentAsAdmin(adminId, trainingId, "Dobra robota"))
             .thenReturn(new TrainingCommentDto(UUID.randomUUID(), "Dobra robota", true,
                 "Trener Główny", null, Instant.now(), null, true, java.util.List.of()));
 

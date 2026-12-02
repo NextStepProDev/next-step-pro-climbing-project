@@ -2,7 +2,7 @@ package pl.nextsteppro.climbing.api.admin.note;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import pl.nextsteppro.climbing.api.trainingcalendar.TrainingCalendarService;
+import pl.nextsteppro.climbing.api.trainingcalendar.AthleteAccess;
 import pl.nextsteppro.climbing.domain.adminnote.AdminPrivateNote;
 import pl.nextsteppro.climbing.domain.adminnote.AdminPrivateNoteRepository;
 import pl.nextsteppro.climbing.domain.event.EventRepository;
@@ -39,20 +39,20 @@ public class AdminNoteService {
     private final TimeSlotRepository timeSlotRepository;
     private final EventRepository eventRepository;
     private final PersonalTrainingRepository trainingRepository;
-    private final TrainingCalendarService calendarService;
+    private final AthleteAccess access;
     private final MessageService msg;
 
     public AdminNoteService(AdminPrivateNoteRepository noteRepository,
                             TimeSlotRepository timeSlotRepository,
                             EventRepository eventRepository,
                             PersonalTrainingRepository trainingRepository,
-                            TrainingCalendarService calendarService,
+                            AthleteAccess access,
                             MessageService msg) {
         this.noteRepository = noteRepository;
         this.timeSlotRepository = timeSlotRepository;
         this.eventRepository = eventRepository;
         this.trainingRepository = trainingRepository;
-        this.calendarService = calendarService;
+        this.access = access;
         this.msg = msg;
     }
 
@@ -160,7 +160,7 @@ public class AdminNoteService {
                     .orElseThrow(() -> new IllegalArgumentException(msg.get("admin.note.target.not.found")));
                 // Same privacy boundary as the rest of the coach side: dropping the athlete flag
                 // wipes the GDPR consent, and everything behind it has to stop being reachable.
-                calendarService.requireFlaggedAthlete(training.getAthlete().getId());
+                access.requireFlaggedAthlete(training.getAthlete().getId());
             }
         }
     }

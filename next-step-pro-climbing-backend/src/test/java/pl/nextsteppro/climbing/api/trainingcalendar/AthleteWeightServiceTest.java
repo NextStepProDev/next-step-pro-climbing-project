@@ -37,7 +37,7 @@ class AthleteWeightServiceTest {
 
     @Mock private AthleteWeightRepository weightRepository;
     @Mock private AthleteGoalService goalService;
-    @Mock private TrainingCalendarService calendarService;
+    @Mock private AthleteAccess access;
     @Mock private MessageService msg;
 
     private AthleteWeightService service;
@@ -47,7 +47,7 @@ class AthleteWeightServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AthleteWeightService(weightRepository, goalService, calendarService, msg);
+        service = new AthleteWeightService(weightRepository, goalService, access, msg);
 
         athleteId = UUID.randomUUID();
         athlete = new User("athlete@example.com", "Anna", "Wspinaczka", "+48123456789", "anna");
@@ -56,7 +56,7 @@ class AthleteWeightServiceTest {
         athlete.grantTrainingConsent();
         setField(athlete, "id", athleteId);
 
-        lenient().when(calendarService.requireAthlete(athleteId)).thenReturn(athlete);
+        lenient().when(access.requireAthlete(athleteId)).thenReturn(athlete);
         lenient().when(msg.get(anyString())).thenAnswer(inv -> inv.getArgument(0));
         // Messages that interpolate an argument go through the varargs overload, which the
         // stub above does not match — without this they would silently resolve to null
@@ -338,7 +338,7 @@ class AthleteWeightServiceTest {
     void shouldRefuseTheWholeSeriesWhenTheUserIsNotAnAthlete() {
         // Given
         UUID strangerId = UUID.randomUUID();
-        when(calendarService.requireAthlete(strangerId)).thenThrow(new IllegalStateException("training.not.athlete"));
+        when(access.requireAthlete(strangerId)).thenThrow(new IllegalStateException("training.not.athlete"));
 
         // When / Then
         assertThrows(IllegalStateException.class, () -> service.getMySeries(strangerId, null));

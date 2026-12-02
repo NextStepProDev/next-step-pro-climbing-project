@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
 
     @Autowired private TrainingCalendarService trainingCalendarService;
+    @Autowired private TrainingCommentService trainingCommentService;
     @Autowired private AdminTrainingCalendarService adminTrainingCalendarService;
     @Autowired private PersonalTrainingRepository personalTrainingRepository;
     @Autowired private TrainingCommentRepository trainingCommentRepository;
@@ -92,7 +93,7 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldAttachAPhotoAndRecordItsRealDimensionsAndExpiry() {
-        TrainingCommentDto comment = trainingCalendarService.addMyCommentWithFiles(
+        TrainingCommentDto comment = trainingCommentService.addMyCommentWithFiles(
             athlete.getId(), trainingId, "Tak wyszła ta sekwencja", List.of(jpeg("droga.jpg")));
 
         assertEquals(1, comment.files().size());
@@ -111,7 +112,7 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
     @Test
     void shouldAcceptAMessageThatIsNothingButAFile() {
         // A photo of a route is a whole message; body became nullable in V80 for exactly this.
-        TrainingCommentDto comment = trainingCalendarService.addMyCommentWithFiles(
+        TrainingCommentDto comment = trainingCommentService.addMyCommentWithFiles(
             athlete.getId(), trainingId, null, List.of(jpeg("droga.jpg")));
 
         assertNull(comment.body());
@@ -120,20 +121,20 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldRefuseAMessageWithNeitherTextNorFile() {
-        assertThrows(IllegalArgumentException.class, () -> trainingCalendarService.addMyCommentWithFiles(
+        assertThrows(IllegalArgumentException.class, () -> trainingCommentService.addMyCommentWithFiles(
             athlete.getId(), trainingId, "   ", List.of()));
     }
 
     @Test
     void shouldRefuseAFourthFileOnOneMessage() {
-        assertThrows(IllegalArgumentException.class, () -> trainingCalendarService.addMyCommentWithFiles(
+        assertThrows(IllegalArgumentException.class, () -> trainingCommentService.addMyCommentWithFiles(
             athlete.getId(), trainingId, null,
             List.of(jpeg("a.jpg"), jpeg("b.jpg"), jpeg("c.jpg"), jpeg("d.jpg"))));
     }
 
     @Test
     void shouldStorePdfAsIsAndLeaveItWithoutDimensions() {
-        TrainingCommentDto comment = trainingCalendarService.addMyCommentWithFiles(
+        TrainingCommentDto comment = trainingCommentService.addMyCommentWithFiles(
             athlete.getId(), trainingId, null, List.of(pdf("rozpiska.pdf")));
 
         TrainingCommentFileDto file = comment.files().getFirst();
@@ -151,7 +152,7 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
         byte[] withExif = jpegWithExifMarker();
         assertTrue(containsAscii(withExif, "Exif"), "fixture should carry an EXIF segment to begin with");
 
-        trainingCalendarService.addMyCommentWithFiles(athlete.getId(), trainingId, null,
+        trainingCommentService.addMyCommentWithFiles(athlete.getId(), trainingId, null,
             List.of(new MockMultipartFile("files", "photo.jpg", "image/jpeg", withExif)));
 
         var file = commentFileRepository.findAll().getFirst();
@@ -167,17 +168,17 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
         // The declared type and the extension are both written by the client; the bytes are not.
         MultipartFile disguisedScript = new MockMultipartFile(
             "files", "shell.jpg", "image/jpeg", "<?php system($_GET['c']); ?>".getBytes());
-        assertThrows(IllegalArgumentException.class, () -> trainingCalendarService.addMyCommentWithFiles(
+        assertThrows(IllegalArgumentException.class, () -> trainingCommentService.addMyCommentWithFiles(
             athlete.getId(), trainingId, null, List.of(disguisedScript)));
 
         MultipartFile pngNamedJpg = new MockMultipartFile(
             "files", "photo.jpg", "image/jpeg", TestImages.png());
-        assertThrows(IllegalArgumentException.class, () -> trainingCalendarService.addMyCommentWithFiles(
+        assertThrows(IllegalArgumentException.class, () -> trainingCommentService.addMyCommentWithFiles(
             athlete.getId(), trainingId, null, List.of(pngNamedJpg)));
 
         MultipartFile fakePdf = new MockMultipartFile(
             "files", "plan.pdf", "application/pdf", "not really a pdf".getBytes());
-        assertThrows(IllegalArgumentException.class, () -> trainingCalendarService.addMyCommentWithFiles(
+        assertThrows(IllegalArgumentException.class, () -> trainingCommentService.addMyCommentWithFiles(
             athlete.getId(), trainingId, null, List.of(fakePdf)));
     }
 
@@ -186,7 +187,7 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
         // This JVM ships no WebP reader, so accepting one would mean storing a photo exactly as it
         // arrived — metadata included — and with no dimensions for the UI to reserve space with.
         MultipartFile webp = new MockMultipartFile("files", "photo.webp", "image/webp", TestImages.webp());
-        assertThrows(IllegalArgumentException.class, () -> trainingCalendarService.addMyCommentWithFiles(
+        assertThrows(IllegalArgumentException.class, () -> trainingCommentService.addMyCommentWithFiles(
             athlete.getId(), trainingId, null, List.of(webp)));
     }
 
@@ -197,9 +198,9 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
         UUID fileId = attachAsAthlete();
 
         assertThrows(IllegalArgumentException.class,
-            () -> trainingCalendarService.openCommentFile(otherAthlete.getId(), false, fileId));
+            () -> trainingCommentService.openCommentFile(otherAthlete.getId(), false, fileId));
         assertThrows(IllegalArgumentException.class,
-            () -> trainingCalendarService.deleteCommentFile(otherAthlete.getId(), false, fileId));
+            () -> trainingCommentService.deleteCommentFile(otherAthlete.getId(), false, fileId));
     }
 
     @Test
@@ -207,10 +208,10 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
         UUID realButForeign = attachAsAthlete();
 
         String forForeign = assertThrows(IllegalArgumentException.class,
-            () -> trainingCalendarService.openCommentFile(otherAthlete.getId(), false, realButForeign))
+            () -> trainingCommentService.openCommentFile(otherAthlete.getId(), false, realButForeign))
             .getMessage();
         String forNonsense = assertThrows(IllegalArgumentException.class,
-            () -> trainingCalendarService.openCommentFile(otherAthlete.getId(), false, UUID.randomUUID()))
+            () -> trainingCommentService.openCommentFile(otherAthlete.getId(), false, UUID.randomUUID()))
             .getMessage();
 
         // Two different replies is all it takes to enumerate: a stranger could tell a real file id
@@ -225,7 +226,7 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
         UUID theirTraining = trainingCalendarService.createMy(athlete.getId(), new CreatePersonalTrainingRequest(
             LocalDate.now().plusDays(2), null, null, "Plan", null, null)).id();
 
-        assertThrows(IllegalStateException.class, () -> trainingCalendarService.addMyCommentWithFiles(
+        assertThrows(IllegalStateException.class, () -> trainingCommentService.addMyCommentWithFiles(
             unconsented.getId(), theirTraining, null, List.of(jpeg("a.jpg"))));
     }
 
@@ -233,7 +234,7 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
     void shouldLetTheCoachReadWhatTheAthleteAttached() {
         UUID fileId = attachAsAthlete();
 
-        CommentFileStream stream = trainingCalendarService.openCommentFile(coach.getId(), true, fileId);
+        CommentFileStream stream = trainingCommentService.openCommentFile(coach.getId(), true, fileId);
         assertEquals("image/jpeg", stream.mimeType());
         assertTrue(stream.size() > 0);
     }
@@ -246,9 +247,9 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
 
         // Visible to the athlete, but not theirs to withdraw.
         assertThrows(IllegalStateException.class,
-            () -> trainingCalendarService.deleteCommentFile(athlete.getId(), false, fileId));
+            () -> trainingCommentService.deleteCommentFile(athlete.getId(), false, fileId));
 
-        assertDoesNotThrow(() -> trainingCalendarService.deleteCommentFile(coach.getId(), true, fileId));
+        assertDoesNotThrow(() -> trainingCommentService.deleteCommentFile(coach.getId(), true, fileId));
     }
 
     @Test
@@ -256,7 +257,7 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
         adminTrainingCalendarService.addCommentWithFiles(
             coach.getId(), trainingId, null, List.of(pdf("plan.pdf")));
 
-        var asSeenByAthlete = trainingCalendarService.getMyComments(athlete.getId(), trainingId);
+        var asSeenByAthlete = trainingCommentService.getMyComments(athlete.getId(), trainingId);
         assertFalse(asSeenByAthlete.getFirst().files().getFirst().canDelete());
     }
 
@@ -264,12 +265,12 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldKeepTheWordsWhenOnlyTheFileIsRemoved() {
-        TrainingCommentDto comment = trainingCalendarService.addMyCommentWithFiles(
+        TrainingCommentDto comment = trainingCommentService.addMyCommentWithFiles(
             athlete.getId(), trainingId, "Nogi dziś martwe", List.of(jpeg("a.jpg")));
 
-        trainingCalendarService.deleteCommentFile(athlete.getId(), false, comment.files().getFirst().id());
+        trainingCommentService.deleteCommentFile(athlete.getId(), false, comment.files().getFirst().id());
 
-        var thread = trainingCalendarService.getMyComments(athlete.getId(), trainingId);
+        var thread = trainingCommentService.getMyComments(athlete.getId(), trainingId);
         assertEquals(1, thread.size());
         assertEquals("Nogi dziś martwe", thread.getFirst().body());
         assertTrue(thread.getFirst().files().isEmpty());
@@ -277,13 +278,13 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldRemoveTheWholeMessageWhenTheFileWasAllOfIt() {
-        TrainingCommentDto comment = trainingCalendarService.addMyCommentWithFiles(
+        TrainingCommentDto comment = trainingCommentService.addMyCommentWithFiles(
             athlete.getId(), trainingId, null, List.of(jpeg("a.jpg")));
 
-        trainingCalendarService.deleteCommentFile(athlete.getId(), false, comment.files().getFirst().id());
+        trainingCommentService.deleteCommentFile(athlete.getId(), false, comment.files().getFirst().id());
 
         // An empty bubble would sit in the thread forever; body is nullable, so nothing else stops it.
-        assertTrue(trainingCalendarService.getMyComments(athlete.getId(), trainingId).isEmpty());
+        assertTrue(trainingCommentService.getMyComments(athlete.getId(), trainingId).isEmpty());
     }
 
     // ---------- the same, under a session booked in the public calendar (V97) ----------
@@ -301,19 +302,19 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
         var booking = reservationRepository.save(
             new pl.nextsteppro.climbing.domain.reservation.Reservation(athlete, slot));
 
-        TrainingCommentDto comment = trainingCalendarService.addMySessionCommentWithFiles(
+        TrainingCommentDto comment = trainingCommentService.addMySessionCommentWithFiles(
             athlete.getId(), booking.getId(), "Tak to wyglądało", List.of(jpeg("droga.jpg")));
 
         assertEquals(1, comment.files().size());
         UUID fileId = comment.files().getFirst().id();
 
         // Read back through the private-file route, for both roles
-        assertNotNull(trainingCalendarService.openCommentFile(athlete.getId(), false, fileId));
-        assertNotNull(trainingCalendarService.openCommentFile(coach.getId(), true, fileId));
+        assertNotNull(trainingCommentService.openCommentFile(athlete.getId(), false, fileId));
+        assertNotNull(trainingCommentService.openCommentFile(coach.getId(), true, fileId));
         // ...and not for someone else's account
         UUID intruderId = otherAthlete.getId();
         assertThrows(IllegalArgumentException.class,
-            () -> trainingCalendarService.openCommentFile(intruderId, false, fileId));
+            () -> trainingCommentService.openCommentFile(intruderId, false, fileId));
     }
 
     /**
@@ -328,7 +329,7 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
             LocalDate.now().plusDays(2), LocalTime.of(10, 0), LocalTime.of(12, 0), 4));
         var booking = reservationRepository.save(
             new pl.nextsteppro.climbing.domain.reservation.Reservation(athlete, slot));
-        TrainingCommentDto comment = trainingCalendarService.addMySessionCommentWithFiles(
+        TrainingCommentDto comment = trainingCommentService.addMySessionCommentWithFiles(
             athlete.getId(), booking.getId(), null, List.of(jpeg("a.jpg")));
         UUID fileId = comment.files().getFirst().id();
         String filename = commentFileRepository.findAll().getFirst().getFilename();
@@ -355,7 +356,7 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
             event, start, LocalTime.of(10, 0), LocalTime.of(16, 0), 8));
         var booking = reservationRepository.save(
             new pl.nextsteppro.climbing.domain.reservation.Reservation(athlete, day));
-        TrainingCommentDto comment = trainingCalendarService.addMySessionCommentWithFiles(
+        TrainingCommentDto comment = trainingCommentService.addMySessionCommentWithFiles(
             athlete.getId(), booking.getId(), null, List.of(jpeg("a.jpg")));
         UUID fileId = comment.files().getFirst().id();
         String filename = commentFileRepository.findAll().getFirst().getFilename();
@@ -387,7 +388,7 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
             new pl.nextsteppro.climbing.domain.reservation.Reservation(athlete, slot));
         // One file from each side of the thread: erasure covers the calendar owner's own uploads
         // AND what somebody else attached inside it.
-        trainingCalendarService.addMySessionCommentWithFiles(
+        trainingCommentService.addMySessionCommentWithFiles(
             athlete.getId(), booking.getId(), null, List.of(jpeg("mine.jpg")));
         adminTrainingCalendarService.addSessionCommentWithFiles(
             coach.getId(), booking.getId(), null, List.of(jpeg("coach.jpg")));
@@ -405,7 +406,7 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldUnlinkFilesFromDiskWhenTheTrainingIsDeleted() {
-        trainingCalendarService.addMyCommentWithFiles(athlete.getId(), trainingId, null, List.of(jpeg("a.jpg")));
+        trainingCommentService.addMyCommentWithFiles(athlete.getId(), trainingId, null, List.of(jpeg("a.jpg")));
         String filename = commentFileRepository.findAll().getFirst().getFilename();
         assertTrue(fileStorageService.exists(filename, CommentFileSupport.FOLDER));
 
@@ -418,7 +419,7 @@ class CommentAttachmentIntegrationTest extends BaseIntegrationTest {
     }
 
     private UUID attachAsAthlete() {
-        return trainingCalendarService.addMyCommentWithFiles(
+        return trainingCommentService.addMyCommentWithFiles(
             athlete.getId(), trainingId, null, List.of(jpeg("a.jpg"))).files().getFirst().id();
     }
 

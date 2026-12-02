@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
 
     @Autowired private TrainingCalendarService trainingCalendarService;
+    @Autowired private TrainingCommentService trainingCommentService;
     @Autowired private AdminTrainingCalendarService adminTrainingCalendarService;
     @Autowired private PersonalTrainingRepository personalTrainingRepository;
     @Autowired private TrainingCommentRepository trainingCommentRepository;
@@ -92,7 +93,7 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         assertEquals(1L, trainingCalendarService.getAthleteNotifications(athlete.getId()).newCount());
 
         // The thread is visible to both sides
-        List<TrainingCommentDto> thread = trainingCalendarService.getMyComments(athlete.getId(), created.id());
+        List<TrainingCommentDto> thread = trainingCommentService.getMyComments(athlete.getId(), created.id());
         assertEquals(1, thread.size());
         assertTrue(thread.get(0).authorIsAdmin());
         assertFalse(thread.get(0).mine());
@@ -138,7 +139,7 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         assertEquals(0L, trainingCalendarService.getAthleteNotifications(athlete.getId()).newCount());
 
         TrainingCommentDto corrected =
-            trainingCalendarService.editComment(coach.getId(), true, posted.id(), "Zrób 4x8");
+            trainingCommentService.editComment(coach.getId(), true, posted.id(), "Zrób 4x8");
         assertEquals("Zrób 4x8", corrected.body());
         assertNotNull(corrected.editedAt());
 
@@ -159,12 +160,12 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         PersonalTrainingDto training = trainingCalendarService.createMy(athlete.getId(),
             new CreatePersonalTrainingRequest(date, LocalTime.of(18, 0), LocalTime.of(19, 30), "Siła", null));
         TrainingCommentDto posted =
-            trainingCalendarService.addMyComment(athlete.getId(), training.id(), "Zrobione 3x10");
+            trainingCommentService.addMyComment(athlete.getId(), training.id(), "Zrobione 3x10");
 
         adminTrainingCalendarService.markSeen(coach.getId(), athlete.getId());
         assertEquals(0L, adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount());
 
-        trainingCalendarService.editComment(athlete.getId(), false, posted.id(), "Zrobione 4x8, nogi martwe");
+        trainingCommentService.editComment(athlete.getId(), false, posted.id(), "Zrobione 4x8, nogi martwe");
         assertEquals(1L, adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount());
     }
 
@@ -219,7 +220,7 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
 
         // Opening the field and saving it untouched is not a correction: no stamp, no badge.
         TrainingCommentDto same =
-            trainingCalendarService.editComment(coach.getId(), true, posted.id(), "Zrób 3x10");
+            trainingCommentService.editComment(coach.getId(), true, posted.id(), "Zrób 3x10");
         assertNull(same.editedAt());
         assertEquals(0L, trainingCalendarService.getAthleteNotifications(athlete.getId()).newCount());
     }
@@ -235,7 +236,7 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         assertEquals(2L, trainingCalendarService.getAthleteNotifications(athlete.getId()).newCount());
 
         // Fixing a typo before anyone has read it must not ring a second time
-        trainingCalendarService.editComment(coach.getId(), true, posted.id(), "Zrób 3x10");
+        trainingCommentService.editComment(coach.getId(), true, posted.id(), "Zrób 3x10");
         assertEquals(2L, trainingCalendarService.getAthleteNotifications(athlete.getId()).newCount());
     }
 
@@ -250,9 +251,9 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         // The athlete can read it and can ask for it to go; putting different words in the coach's
         // mouth is the one thing the thread must never allow.
         assertThrows(IllegalStateException.class,
-            () -> trainingCalendarService.editComment(athlete.getId(), false, fromCoach.id(), "Zrób 1x1"));
+            () -> trainingCommentService.editComment(athlete.getId(), false, fromCoach.id(), "Zrób 1x1"));
         assertEquals("Zrób 3x10",
-            trainingCalendarService.getMyComments(athlete.getId(), training.id()).get(0).body());
+            trainingCommentService.getMyComments(athlete.getId(), training.id()).get(0).body());
     }
 
     @Test
@@ -392,8 +393,8 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
 
         // Comments work on historical trainings (both directions)
         adminTrainingCalendarService.addComment(coach.getId(), created.id(), "Jak poszło?");
-        trainingCalendarService.addMyComment(athlete.getId(), created.id(), "Spoko, 5 dróg");
-        assertEquals(2, trainingCalendarService.getMyComments(athlete.getId(), created.id()).size());
+        trainingCommentService.addMyComment(athlete.getId(), created.id(), "Spoko, 5 dróg");
+        assertEquals(2, trainingCommentService.getMyComments(athlete.getId(), created.id()).size());
 
         // Completing days later flips it to COMPLETED with feedback + RPE
         PersonalTrainingDto completed = trainingCalendarService.complete(athlete.getId(), created.id(),
@@ -483,7 +484,7 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         UUID otherId = otherAthlete.getId();
         assertTrue(trainingCalendarService.getMyRange(otherId, date, date).trainings().isEmpty());
         assertThrows(IllegalArgumentException.class,
-            () -> trainingCalendarService.getMyComments(otherId, training.id()));
+            () -> trainingCommentService.getMyComments(otherId, training.id()));
         assertThrows(IllegalArgumentException.class,
             () -> trainingCalendarService.deleteMy(otherId, training.id()));
     }
@@ -512,7 +513,7 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
             "a message under a booking must light the same dot a message under a plan entry does");
 
         // ...and can answer in the same thread
-        trainingCalendarService.addMySessionComment(athlete.getId(), booking.getId(), "Ciężko, ale dobrze");
+        trainingCommentService.addMySessionComment(athlete.getId(), booking.getId(), "Ciężko, ale dobrze");
         List<TrainingCommentDto> thread =
             adminTrainingCalendarService.getSessionComments(coach.getId(), booking.getId());
         assertEquals(2, thread.size());
@@ -541,16 +542,16 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         Reservation first = reservationRepository.save(new Reservation(athlete, dayOne));
         Reservation second = reservationRepository.save(new Reservation(athlete, dayTwo));
 
-        trainingCalendarService.addMySessionComment(athlete.getId(), first.getId(), "Pierwszy dzień mokry");
+        trainingCommentService.addMySessionComment(athlete.getId(), first.getId(), "Pierwszy dzień mokry");
 
         // Written under day one, read under day two — one course, one conversation
-        assertEquals(1, trainingCalendarService.getMySessionComments(athlete.getId(), second.getId()).size());
+        assertEquals(1, trainingCommentService.getMySessionComments(athlete.getId(), second.getId()).size());
         assertEquals(1, trainingCommentRepository.count(),
             "a per-day thread would have written one row per booked day");
 
         // ...and the dot shows on every day of the course, since any of them opens that thread
         adminTrainingCalendarService.markSeen(coach.getId(), athlete.getId());
-        trainingCalendarService.addMySessionComment(athlete.getId(), second.getId(), "Drugi lepszy");
+        trainingCommentService.addMySessionComment(athlete.getId(), second.getId(), "Drugi lepszy");
         CalendarRangeDto coachView = adminTrainingCalendarService.getRangeForAthlete(
             coach.getId(), athlete.getId(), start, start.plusDays(1));
         assertEquals(2, coachView.reservations().size());
@@ -567,22 +568,22 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         LocalDate date = LocalDate.now().minusDays(1);
         TimeSlot slot = timeSlotRepository.save(new TimeSlot(date, LocalTime.of(10, 0), LocalTime.of(12, 0), 5));
         Reservation booking = reservationRepository.save(new Reservation(athlete, slot));
-        TrainingCommentDto mine = trainingCalendarService.addMySessionComment(athlete.getId(), booking.getId(), "Bolało kolano");
+        TrainingCommentDto mine = trainingCommentService.addMySessionComment(athlete.getId(), booking.getId(), "Bolało kolano");
         TrainingCommentDto coachs = adminTrainingCalendarService.addSessionComment(coach.getId(), booking.getId(), "Odpocznij");
 
         booking.cancel();
         reservationRepository.saveAndFlush(booking);
 
         assertThrows(IllegalStateException.class,
-            () -> trainingCalendarService.editComment(athlete.getId(), false, mine.id(), "Bolało bardzo"));
+            () -> trainingCommentService.editComment(athlete.getId(), false, mine.id(), "Bolało bardzo"));
         assertThrows(IllegalStateException.class,
-            () -> trainingCalendarService.editComment(coach.getId(), true, coachs.id(), "Odpocznij tydzień"));
+            () -> trainingCommentService.editComment(coach.getId(), true, coachs.id(), "Odpocznij tydzień"));
 
         // Rebooking (the same row, confirmed again) reopens the thread, and the edit with it
         booking.reactivate(booking.getParticipants(), booking.getComment(), false);
         reservationRepository.saveAndFlush(booking);
         assertEquals("Bolało bardzo",
-            trainingCalendarService.editComment(athlete.getId(), false, mine.id(), "Bolało bardzo").body());
+            trainingCommentService.editComment(athlete.getId(), false, mine.id(), "Bolało bardzo").body());
     }
 
     @Test
@@ -593,13 +594,13 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         TimeSlot dayOne = timeSlotRepository.save(
             new TimeSlot(event, start, LocalTime.of(10, 0), LocalTime.of(16, 0), 8));
         Reservation first = reservationRepository.save(new Reservation(athlete, dayOne));
-        TrainingCommentDto mine = trainingCalendarService.addMySessionComment(athlete.getId(), first.getId(), "Mokro");
+        TrainingCommentDto mine = trainingCommentService.addMySessionComment(athlete.getId(), first.getId(), "Mokro");
 
         first.cancel();
         reservationRepository.saveAndFlush(first);
 
         assertThrows(IllegalStateException.class,
-            () -> trainingCalendarService.editComment(athlete.getId(), false, mine.id(), "Bardzo mokro"));
+            () -> trainingCommentService.editComment(athlete.getId(), false, mine.id(), "Bardzo mokro"));
     }
 
     /**
@@ -622,15 +623,15 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         Reservation mine = reservationRepository.save(new Reservation(athlete, shared));
         Reservation theirs = reservationRepository.save(new Reservation(otherAthlete, shared));
 
-        trainingCalendarService.addMySessionComment(athlete.getId(), mine.getId(), "Bolało kolano");
+        trainingCommentService.addMySessionComment(athlete.getId(), mine.getId(), "Bolało kolano");
 
-        assertEquals(1, trainingCalendarService.getMySessionComments(athlete.getId(), mine.getId()).size());
-        assertTrue(trainingCalendarService.getMySessionComments(otherAthlete.getId(), theirs.getId()).isEmpty(),
+        assertEquals(1, trainingCommentService.getMySessionComments(athlete.getId(), mine.getId()).size());
+        assertTrue(trainingCommentService.getMySessionComments(otherAthlete.getId(), theirs.getId()).isEmpty(),
             "the other person on the same slot must not see this conversation");
         // Nor by addressing the booking that is not theirs — answered as a made-up id
         UUID otherId = otherAthlete.getId();
         assertThrows(IllegalArgumentException.class,
-            () -> trainingCalendarService.getMySessionComments(otherId, mine.getId()));
+            () -> trainingCommentService.getMySessionComments(otherId, mine.getId()));
     }
 
     @Test

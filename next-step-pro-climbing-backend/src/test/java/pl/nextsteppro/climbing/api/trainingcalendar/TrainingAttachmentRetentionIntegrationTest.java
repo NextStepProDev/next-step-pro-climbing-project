@@ -35,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class TrainingAttachmentRetentionIntegrationTest extends BaseIntegrationTest {
 
     @Autowired private TrainingCalendarService trainingCalendarService;
+    @Autowired private TrainingMaterialService trainingMaterialService;
     @Autowired private TrainingTemplateService templateService;
     @Autowired private AttachmentSupport attachments;
     @Autowired private TrainingAttachmentRepository attachmentRepository;
@@ -70,7 +71,7 @@ class TrainingAttachmentRetentionIntegrationTest extends BaseIntegrationTest {
 
     /** Uploads a file and hangs it on a new training; returns the stored filename. */
     private String trainingWithFile(String title) {
-        String filename = trainingCalendarService.uploadMyAttachment(athlete.getId(), jpeg()).filename();
+        String filename = trainingMaterialService.uploadMyAttachment(athlete.getId(), jpeg()).filename();
         trainingCalendarService.createMy(athlete.getId(), new CreatePersonalTrainingRequest(
             LocalDate.now().plusDays(1), null, null, title, null,
             List.of(fileRequest(filename))));
@@ -141,7 +142,7 @@ class TrainingAttachmentRetentionIntegrationTest extends BaseIntegrationTest {
      */
     @Test
     void shouldNeverExpireAMaterialOwnedByATemplate() {
-        String filename = trainingCalendarService.uploadMyAttachment(athlete.getId(), jpeg()).filename();
+        String filename = trainingMaterialService.uploadMyAttachment(athlete.getId(), jpeg()).filename();
         templateService.create(new SaveTemplateRequest(
             TrainingKind.TRAINING, "Rozgrzewka", null, 60, null, List.of(fileRequest(filename))));
 
@@ -154,7 +155,7 @@ class TrainingAttachmentRetentionIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldStampAYearOnAFileAndNothingOnALink() {
-        String filename = trainingCalendarService.uploadMyAttachment(athlete.getId(), jpeg()).filename();
+        String filename = trainingMaterialService.uploadMyAttachment(athlete.getId(), jpeg()).filename();
         UUID trainingId = trainingCalendarService.createMy(athlete.getId(), new CreatePersonalTrainingRequest(
             LocalDate.now().plusDays(1), null, null, "Sesja", null,
             List.of(fileRequest(filename), new AttachmentRequest("https://youtu.be/x", "Wideo")))).id();

@@ -54,28 +54,28 @@ public class TrainingStatsService {
 
     private final PersonalTrainingRepository trainingRepository;
     private final ReservationRepository reservationRepository;
-    private final TrainingCalendarService calendarService;
+    private final AthleteAccess access;
 
     public TrainingStatsService(PersonalTrainingRepository trainingRepository,
                                 ReservationRepository reservationRepository,
-                                TrainingCalendarService calendarService) {
+                                AthleteAccess access) {
         this.trainingRepository = trainingRepository;
         this.reservationRepository = reservationRepository;
-        this.calendarService = calendarService;
+        this.access = access;
     }
 
     public AthleteStatsDto getMyStats(UUID userId) {
         // Stats are built from completions, RPE and weigh-ins, so they sit behind the same
         // consent gate as the calendar. Delegated, never re-implemented: a second copy of the
         // gate is a second thing to forget when the rules change (this class used to hold one).
-        calendarService.requireAthlete(userId);
+        access.requireAthlete(userId);
         LocalDateTime now = LocalDateTime.now(WARSAW);
         return buildStats(userId, now);
     }
 
     public AthleteStatsDto getStatsForAthlete(UUID athleteId) {
         // RPE averages and completion are what the athlete said about their body — consent first.
-        calendarService.requireConsentedAthleteForCoach(athleteId);
+        access.requireConsentedAthleteForCoach(athleteId);
         LocalDateTime now = LocalDateTime.now(WARSAW);
         return buildStats(athleteId, now);
     }
