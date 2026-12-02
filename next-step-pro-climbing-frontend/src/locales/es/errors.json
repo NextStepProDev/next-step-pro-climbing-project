@@ -4,7 +4,7 @@
   "server": "Error del servidor. Inténtalo de nuevo más tarde.",
   "serviceUpdating": "El servicio se está actualizando. Actualiza en un momento.",
   "notFound": "Recurso no encontrado.",
-  "rejected": "El servidor rechazó esta conexión antes de comprobar nada. No es un problema de tu cuenta ni de tu contraseña: recarga la página y, si vuelve a ocurrir, ponte en contacto con nosotros.",
+  "rejected": "El servidor rechazó la conexión. Recarga la página e inténtalo de nuevo; si el problema persiste, ponte en contacto con nosotros.",
   "generic": "Se ha producido un error ({{status}}). Inténtalo de nuevo.",
   "unexpected": "Se ha producido un error inesperado",
   "boundary": {
