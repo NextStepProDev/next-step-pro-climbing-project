@@ -185,6 +185,7 @@ export function MyConversationSection({ onDirtyChange }: {
         <RichTextEditor
           id="conversation-reply"
           rows={6}
+          submitOnModEnter
           autoGrow
           maxLength={CONTACT_BODY_MAX}
           value={draft}

@@ -96,6 +96,46 @@ describe('CommentThread', () => {
     expect(addCommentWithFiles).not.toHaveBeenCalled()
   })
 
+  // One rule for every message field in the app: Enter is a new line, Ctrl/⌘+Enter sends. Enter
+  // used to send here while the chat broke the line, so the same key did opposite things.
+  it('breaks the line on Enter and sends on Ctrl+Enter', async () => {
+    const user = userEvent.setup()
+    renderThread(makeApi())
+    const field = screen.getByPlaceholderText('comments.placeholder')
+
+    await user.type(field, 'Rozgrzewka{Enter}Siła')
+    expect(field).toHaveValue('Rozgrzewka\nSiła')
+    expect(addComment).not.toHaveBeenCalled()
+
+    await user.keyboard('{Control>}{Enter}{/Control}')
+
+    await waitFor(() =>
+      expect(addComment).toHaveBeenCalledWith({ kind: 'training', id: 't1' }, 'Rozgrzewka\nSiła'))
+  })
+
+  it('carries a list on with plain Enter, which now breaks the line here', async () => {
+    // The list rule follows whichever key breaks the line; that used to be Shift+Enter in this thread.
+    const user = userEvent.setup()
+    renderThread(makeApi())
+    const field = screen.getByPlaceholderText('comments.placeholder')
+
+    await user.type(field, '• kask{Enter}')
+
+    expect(field).toHaveValue('• kask\n• ')
+    expect(addComment).not.toHaveBeenCalled()
+  })
+
+  it('sends on ⌘+Enter too', async () => {
+    const user = userEvent.setup()
+    renderThread(makeApi())
+
+    await user.type(screen.getByPlaceholderText('comments.placeholder'), 'Nogi dziś martwe')
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+
+    await waitFor(() =>
+      expect(addComment).toHaveBeenCalledWith({ kind: 'training', id: 't1' }, 'Nogi dziś martwe'))
+  })
+
   it('keeps what was typed while the message was on its way', async () => {
     // The composer stays editable during the request, and success used to blank it — taking a
     // second thought typed after pressing Send with it.
@@ -231,6 +271,20 @@ describe('CommentThread', () => {
     await user.click(screen.getByText('comments.editSave'))
 
     await waitFor(() => expect(editComment).toHaveBeenCalledWith('c1', 'Zrób "4x8"'))
+  })
+
+  it('breaks the line on Enter in a correction and saves it on Ctrl+Enter', async () => {
+    const user = userEvent.setup()
+    renderThread(makeApi([makeComment({ body: '3x10' })]))
+
+    await user.click(await screen.findByLabelText('comments.edit'))
+    const field = screen.getByLabelText('comments.edit') as HTMLTextAreaElement
+    await user.type(field, '{Enter}potem rozciąganie')
+    expect(editComment).not.toHaveBeenCalled()
+
+    await user.keyboard('{Control>}{Enter}{/Control}')
+
+    await waitFor(() => expect(editComment).toHaveBeenCalledWith('c1', '3x10\npotem rozciąganie'))
   })
 
   it('sends nothing when the correction is cancelled or emptied', async () => {

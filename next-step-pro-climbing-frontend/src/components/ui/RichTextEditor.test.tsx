@@ -126,3 +126,55 @@ describe('RichTextEditor — auto-grow (the chat composer)', () => {
     vi.restoreAllMocks()
   })
 })
+
+/* The chat: Enter is a new line (lists carry on with it), Ctrl/⌘+Enter sends. Sending goes through
+   the form's own submit, so the same guards apply as to the button (empty draft, send in flight). */
+describe('RichTextEditor — send shortcut', () => {
+  function FormHarness({ onSubmit, submitOnModEnter }: { onSubmit: () => void; submitOnModEnter: boolean }) {
+    const [value, setValue] = useState('')
+    return (
+      <form onSubmit={(e) => { e.preventDefault(); onSubmit() }}>
+        <RichTextEditor value={value} onChange={setValue} rows={4} placeholder="pisz"
+          submitOnModEnter={submitOnModEnter} />
+      </form>
+    )
+  }
+
+  it('should submit the form on Ctrl+Enter and on ⌘+Enter, and never on Enter alone', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    render(<FormHarness onSubmit={onSubmit} submitOnModEnter />)
+    const field = screen.getByPlaceholderText('pisz')
+
+    await user.type(field, 'Dzień dobry{Enter}mam pytanie')
+    expect(field).toHaveValue('Dzień dobry\nmam pytanie')
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    expect(onSubmit).toHaveBeenCalledTimes(2)
+    // the shortcut adds no line of its own
+    expect(field).toHaveValue('Dzień dobry\nmam pytanie')
+  })
+
+  it('should leave the shortcut alone in fields that are not for sending', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    render(<FormHarness onSubmit={onSubmit} submitOnModEnter={false} />)
+
+    await user.type(screen.getByPlaceholderText('pisz'), 'Opis kursu')
+    await user.keyboard('{Control>}{Enter}{/Control}')
+
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('should name the shortcut under a sending field only', () => {
+    const { unmount } = render(<FormHarness onSubmit={vi.fn()} submitOnModEnter />)
+    expect(screen.getByText('sendShortcut.hint')).toBeInTheDocument()
+    unmount()
+
+    render(<FormHarness onSubmit={vi.fn()} submitOnModEnter={false} />)
+    expect(screen.queryByText('sendShortcut.hint')).toBeNull()
+  })
+})

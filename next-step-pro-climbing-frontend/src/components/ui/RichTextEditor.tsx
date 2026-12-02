@@ -4,6 +4,8 @@ import clsx from 'clsx'
 import { Bold, Italic, Underline, Strikethrough, Heading, List, ListOrdered, Eye, Pencil } from 'lucide-react'
 import { BULLET_MARKER, LIST_PREFIX_RE, continueList, normalizeBulletMarker } from '../../utils/richTextInput'
 import { renderRichText } from '../../utils/renderRichText'
+import { isSendShortcut } from '../../utils/sendShortcut'
+import { SendShortcutHint } from './SendShortcutHint'
 
 function htmlToRichText(html: string): string | null {
   const doc = new DOMParser().parseFromString(html, 'text/html')
@@ -74,6 +76,12 @@ interface RichTextEditorProps {
    * below its edge, and iOS Safari does not keep the caret in view inside a scrolled textarea.
    */
   autoGrow?: boolean
+  /**
+   * The field sends a message (the chat): Ctrl/⌘+Enter submits the surrounding form, and the hint
+   * names the shortcut. Through the form's own submit, so the button's guards apply as they are.
+   * Enter stays a new line. See utils/sendShortcut.
+   */
+  submitOnModEnter?: boolean
 }
 
 interface ToolbarButtonProps {
@@ -119,6 +127,7 @@ export const RichTextEditor = forwardRef<HTMLTextAreaElement, RichTextEditorProp
   inputClassName,
   id,
   autoGrow = false,
+  submitOnModEnter = false,
 }, forwardedRef) {
   const { t } = useTranslation('common')
   // Writing happens in a plain textarea, so the markers stay literal until you ask to see the
@@ -298,9 +307,19 @@ export const RichTextEditor = forwardRef<HTMLTextAreaElement, RichTextEditorProp
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const meta = e.metaKey || e.ctrlKey
 
+    // A field that sends (the chat) sends on Ctrl/⌘+Enter, through the form's own submit so the
+    // button's guards — empty draft, send in flight — apply unchanged. requestSubmit, not submit():
+    // the latter skips the onSubmit handler and would post the page.
+    if (submitOnModEnter && isSendShortcut(e)) {
+      e.preventDefault()
+      e.currentTarget.form?.requestSubmit()
+      return
+    }
+
     // Enter inside a list carries the list on — writing ten points otherwise means ten trips
-    // to the toolbar. Here Enter is the key that makes a new line; in the comment thread it
-    // sends the message, which is why the rule itself lives outside this component.
+    // to the toolbar. Enter is the key that makes a new line in every message field (see
+    // utils/sendShortcut); the comment thread is a plain textarea and shares the list rule through
+    // utils/richTextInput, which is why the rule itself lives outside this component.
     if (!meta && e.key === 'Enter') {
       const ta = e.currentTarget
       const edit = continueList(ta.value, ta.selectionStart, ta.selectionEnd, maxLength)
@@ -318,7 +337,7 @@ export const RichTextEditor = forwardRef<HTMLTextAreaElement, RichTextEditorProp
     if (e.key === 'i') { e.preventDefault(); handleItalic() }
     if (e.key === 'u') { e.preventDefault(); handleUnderline() }
     if (e.shiftKey && (e.key === 'x' || e.key === 'X')) { e.preventDefault(); handleStrike() }
-  }, [applyEdit, handleBold, handleItalic, handleUnderline, handleStrike, maxLength, undo, redo])
+  }, [applyEdit, handleBold, handleItalic, handleUnderline, handleStrike, maxLength, undo, redo, submitOnModEnter])
 
   const handleChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const edit = normalizeBulletMarker(e.target.value, e.target.selectionStart)
@@ -411,6 +430,7 @@ export const RichTextEditor = forwardRef<HTMLTextAreaElement, RichTextEditorProp
         )}
       />
       )}
+      {submitOnModEnter && <SendShortcutHint className="mt-1" />}
     </div>
   )
 })
