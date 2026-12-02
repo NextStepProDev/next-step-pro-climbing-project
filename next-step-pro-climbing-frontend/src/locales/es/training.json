@@ -327,6 +327,7 @@
   "weight": {
     "title": "Peso",
     "todayLabel": "Peso por la mañana (kg)",
+    "placeholder": "71,2",
     "save": "Guardar",
     "invalid": "Introduce el peso como número, p. ej. 71,2",
     "perWeek": "/sem.",

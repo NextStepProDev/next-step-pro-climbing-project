@@ -242,7 +242,7 @@ export function WeightPanel({ api, scopeKey, isCoachView }: WeightPanelProps) {
                 inputMode="decimal"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder="71,2"
+                placeholder={t('weight.placeholder')}
                 className="w-28 bg-surface-800 border border-surface-700 rounded-lg px-3 py-2 text-surface-100 tabular-nums"
               />
             </div>

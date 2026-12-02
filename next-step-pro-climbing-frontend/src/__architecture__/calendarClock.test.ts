@@ -32,6 +32,8 @@ const WATCHED = [
   'pages/CalendarPage.tsx',
   'pages/EventPage.tsx',
   'pages/MyReservationsPage.tsx',
+  // The page's sections moved here; they render booking dates exactly as the page did.
+  'pages/myReservations',
   'pages/admin/AdminEventsPanel.tsx',
   'pages/admin/AdminSlotsPanel.tsx',
   'pages/admin/AdminRequestsPanel.tsx',

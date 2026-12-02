@@ -319,6 +319,7 @@
   "weight": {
     "title": "Weight",
     "todayLabel": "Morning weight (kg)",
+    "placeholder": "71.2",
     "save": "Save",
     "invalid": "Enter the weight as a number, e.g. 71.2",
     "perWeek": "/week",

@@ -5,16 +5,16 @@ import { join } from 'node:path'
 /**
  * The two CMS panels drift, and this is what notices.
  *
- * `AdminNewsPanel` and `AdminCoursesPanel` share 995 lines — measured, and up from 975 in August.
- * `docs/DUPLICATION.md` keeps them apart deliberately and names the price: a fix lands in one copy
- * and not the other. That has already happened once (the "Draft" badge, 2026-08-29, corrected by
- * hand in both).
+ * The news and courses editors (`pages/admin/news/`, `pages/admin/courses/`) are near twins —
+ * 995 shared lines when they still lived in one file each. `docs/DUPLICATION.md` keeps them apart
+ * deliberately and names the price: a fix lands in one copy and not the other. That has already
+ * happened once (the "Draft" badge, 2026-08-29, corrected by hand in both).
  *
  * Parameterising them the way `AdminInstructorsPanel` delegates to `AdminTeamMemberPanel` is the
- * eventual answer, and it is NOT what this file does — 3021 lines of block dragging, image
- * cropping, focal points and multilingual duplication currently have **no tests at all**, and
- * rewriting untested interactive code is how a feature disappears quietly. Characterisation tests
- * come first; the refactor after them.
+ * eventual answer, and it is NOT what this file does. The precondition — characterisation tests
+ * of the main flows (`AdminCoursesPanel.test.tsx`, `AdminNewsEditor.test.tsx` and the older news
+ * tests) — is in place since 2026-12-03, when both panels were split into per-section files
+ * without merging them.
  *
  * Until then, this converts "remember to touch both copies" from vigilance into a gate. Not by
  * comparing the components — they legitimately differ — but by comparing what they OFFER: a

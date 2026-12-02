@@ -82,6 +82,16 @@ describe('WeightPanel', () => {
     expect(saveWeight.mock.calls[0][0]).toMatchObject({ weightKg: 70.4 })
   })
 
+  // The example used to be a literal "71,2", so the English page showed a decimal comma right
+  // above an error message asking for "71.2". The separator belongs to the language.
+  it('takes the example weight from the translation, not from a literal', async () => {
+    renderPanel(makeApi(makeSeries()))
+
+    const input = await screen.findByLabelText('weight.todayLabel')
+
+    expect(input).toHaveAttribute('placeholder', 'weight.placeholder')
+  })
+
   it('accepts a comma as the decimal separator', async () => {
     renderPanel(makeApi(makeSeries()))
 
