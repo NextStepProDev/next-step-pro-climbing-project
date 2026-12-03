@@ -339,6 +339,7 @@
   "weight": {
     "title": "Waga",
     "todayLabel": "Waga rano (kg)",
+    "placeholder": "71,2",
     "save": "Zapisz",
     "invalid": "Podaj wagę liczbą, np. 71,2",
     "perWeek": "/tydz.",
