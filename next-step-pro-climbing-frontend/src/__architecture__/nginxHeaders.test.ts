@@ -46,6 +46,23 @@ describe('nginx security headers', () => {
     expect(offenders).toEqual([])
   })
 
+  // Without a kept-alive upstream every proxied request opened a new connection that nginx
+  // closed itself, holding a local port in TIME_WAIT for 60 s: ~470 req/s to the backend, then
+  // 502 "Address not available" (measured 2026-12-04 with the real backend image).
+  it('proxies to the backend only through the kept-alive upstream', () => {
+    expect(source).toMatch(/upstream\s+nsp_backend\s*\{[^}]*\bkeepalive\s+\d+;[^}]*\bkeepalive_timeout\s+[1-4]s;/)
+    const offenders = locations(source)
+      .filter((l) => /\bproxy_pass\b/.test(l.body))
+      .filter(
+        (l) =>
+          !/proxy_pass\s+http:\/\/nsp_backend[/;]/.test(l.body) ||
+          !/proxy_http_version\s+1\.1;/.test(l.body) ||
+          !/proxy_set_header\s+Connection\s+"";/.test(l.body),
+      )
+      .map((l) => l.name)
+    expect(offenders).toEqual([])
+  })
+
   it('never passes a client-chosen X-Forwarded-Host to the backend', () => {
     const proxied = locations(source).filter((l) => /\bproxy_pass\b/.test(l.body) && /proxy_set_header\s+Host/.test(l.body))
     const offenders = proxied.filter((l) => !/proxy_set_header\s+X-Forwarded-Host\s+\$host;/.test(l.body)).map((l) => l.name)
