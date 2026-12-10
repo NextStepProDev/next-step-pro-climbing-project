@@ -564,20 +564,21 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
       <Modal isOpen={createModalOpen} onClose={handleCreateClose} title={t(`teamAdmin.${kind}.add`)} size="lg">
         <form onSubmit={handleCreate} data-form="create-member" className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-surface-200 mb-1">{t('teamAdmin.firstName')}</label>
-            <input type="text" name="firstName" required maxLength={100} className={inputCls} />
+            <label htmlFor="team-member-create-first-name" className="block text-sm font-medium text-surface-200 mb-1">{t('teamAdmin.firstName')}</label>
+            <input id="team-member-create-first-name" type="text" name="firstName" required maxLength={100} className={inputCls} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-surface-200 mb-1">{t('teamAdmin.lastName')}</label>
-            <input type="text" name="lastName" required maxLength={100} className={inputCls} />
+            <label htmlFor="team-member-create-last-name" className="block text-sm font-medium text-surface-200 mb-1">{t('teamAdmin.lastName')}</label>
+            <input id="team-member-create-last-name" type="text" name="lastName" required maxLength={100} className={inputCls} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-surface-200 mb-2">{certLabel}</label>
+            <span className="block text-sm font-medium text-surface-200 mb-2">{certLabel}</span>
             <CertificationsEditor items={createCerts} onChange={setCreateCerts} addLabel={certAddLabel} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-surface-200 mb-1">{t('teamAdmin.profile8a')}</label>
+            <label htmlFor="team-member-create-profile8a" className="block text-sm font-medium text-surface-200 mb-1">{t('teamAdmin.profile8a')}</label>
             <input
+              id="team-member-create-profile8a"
               type="url"
               value={create8aUrl}
               onChange={(e) => setCreate8aUrl(e.target.value)}
@@ -586,7 +587,7 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-surface-200 mb-2">{t('teamAdmin.bio')}</label>
+            <span className="block text-sm font-medium text-surface-200 mb-2">{t('teamAdmin.bio')}</span>
             <BioBlockEditor blocks={createBioBlocks} onChange={setCreateBioBlocks} />
           </div>
           <div className="flex items-center gap-2 text-sm text-surface-400">
@@ -638,7 +639,7 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
             {/* Photo */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-medium text-surface-200">{t('teamAdmin.profilePhoto')}</label>
+                <span className="block text-sm font-medium text-surface-200">{t('teamAdmin.profilePhoto')}</span>
                 <Button type="button" variant="ghost" size="sm"
                   onClick={() => { setUploadPhotoModalOpen(true) }}>
                   <Upload className="w-3.5 h-3.5 mr-1" /> {t('teamAdmin.changePhoto')}
@@ -678,7 +679,7 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
             {isInstructor && (
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="block text-sm font-medium text-surface-200">{t('teamAdmin.badge')}</label>
+                  <span className="block text-sm font-medium text-surface-200">{t('teamAdmin.badge')}</span>
                 </div>
                 <div className="flex items-center gap-3">
                   {selectedMember.badgeUrl && (
@@ -700,20 +701,21 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
             )}
 
             <div>
-              <label className="block text-sm font-medium text-surface-200 mb-1">{t('teamAdmin.firstName')}</label>
-              <input type="text" name="firstName" value={editFirstName} onChange={(e) => setEditFirstName(e.target.value)} required maxLength={100} className={inputCls} />
+              <label htmlFor="team-member-edit-first-name" className="block text-sm font-medium text-surface-200 mb-1">{t('teamAdmin.firstName')}</label>
+              <input id="team-member-edit-first-name" type="text" name="firstName" value={editFirstName} onChange={(e) => setEditFirstName(e.target.value)} required maxLength={100} className={inputCls} />
             </div>
             <div>
-              <label className="block text-sm font-medium text-surface-200 mb-1">{t('teamAdmin.lastName')}</label>
-              <input type="text" name="lastName" value={editLastName} onChange={(e) => setEditLastName(e.target.value)} required maxLength={100} className={inputCls} />
+              <label htmlFor="team-member-edit-last-name" className="block text-sm font-medium text-surface-200 mb-1">{t('teamAdmin.lastName')}</label>
+              <input id="team-member-edit-last-name" type="text" name="lastName" value={editLastName} onChange={(e) => setEditLastName(e.target.value)} required maxLength={100} className={inputCls} />
             </div>
             <div>
-              <label className="block text-sm font-medium text-surface-200 mb-2">{certLabel}</label>
+              <span className="block text-sm font-medium text-surface-200 mb-2">{certLabel}</span>
               <CertificationsEditor items={editCerts} onChange={setEditCerts} addLabel={certAddLabel} />
             </div>
             <div>
-              <label className="block text-sm font-medium text-surface-200 mb-1">{t('teamAdmin.profile8a')}</label>
+              <label htmlFor="team-member-edit-profile8a" className="block text-sm font-medium text-surface-200 mb-1">{t('teamAdmin.profile8a')}</label>
               <input
+                id="team-member-edit-profile8a"
                 type="url"
                 value={edit8aUrl}
                 onChange={(e) => setEdit8aUrl(e.target.value)}
@@ -722,7 +724,7 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-surface-200 mb-2">{t('teamAdmin.bio')}</label>
+              <span className="block text-sm font-medium text-surface-200 mb-2">{t('teamAdmin.bio')}</span>
               <BioBlockEditor blocks={editBioBlocks} onChange={setEditBioBlocks} />
             </div>
 

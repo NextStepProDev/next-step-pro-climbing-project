@@ -230,8 +230,9 @@ export function AdminMailPanel() {
           <h3 className="font-semibold text-surface-200">{t('mail.title')}</h3>
 
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('mail.subject')}</label>
+            <label htmlFor="mail-subject" className="block text-sm text-surface-400 mb-1">{t('mail.subject')}</label>
             <input
+              id="mail-subject"
               type="text"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
@@ -241,8 +242,9 @@ export function AdminMailPanel() {
           </div>
 
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('mail.body')}</label>
+            <label htmlFor="mail-body" className="block text-sm text-surface-400 mb-1">{t('mail.body')}</label>
             <RichTextEditor
+              id="mail-body"
               value={body}
               onChange={setBody}
               placeholder={t('mail.bodyPlaceholder')}

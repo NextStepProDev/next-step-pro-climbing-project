@@ -633,10 +633,11 @@ export function AdminGalleryPanel() {
       >
         <form ref={createAlbumFormRef} onSubmit={handleCreateAlbum} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-surface-200 mb-1">
+            <label htmlFor="gallery-create-album-name" className="block text-sm font-medium text-surface-200 mb-1">
               {t('galleryAdmin.albumName')}
             </label>
             <input
+              id="gallery-create-album-name"
               type="text"
               name="name"
               required
@@ -646,10 +647,11 @@ export function AdminGalleryPanel() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-surface-200 mb-1">
+            <label htmlFor="gallery-create-description" className="block text-sm font-medium text-surface-200 mb-1">
               {t('galleryAdmin.description')}
             </label>
             <textarea
+              id="gallery-create-description"
               name="description"
               rows={8}
               className="w-full px-3 py-2 bg-surface-700 border border-surface-600 rounded-lg text-surface-100 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
@@ -682,10 +684,11 @@ export function AdminGalleryPanel() {
         >
           <form onSubmit={handleUpdateAlbum} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-surface-200 mb-1">
+              <label htmlFor="gallery-edit-album-name" className="block text-sm font-medium text-surface-200 mb-1">
                 {t('galleryAdmin.albumName')}
               </label>
               <input
+                id="gallery-edit-album-name"
                 type="text"
                 name="name"
                 value={editAlbumName}
@@ -697,10 +700,11 @@ export function AdminGalleryPanel() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-surface-200 mb-1">
+              <label htmlFor="gallery-edit-description" className="block text-sm font-medium text-surface-200 mb-1">
                 {t('galleryAdmin.description')}
               </label>
               <textarea
+                id="gallery-edit-description"
                 name="description"
                 value={editAlbumDescription}
                 onChange={(e) => setEditAlbumDescription(e.target.value)}
@@ -757,10 +761,11 @@ export function AdminGalleryPanel() {
             />
 
             <div>
-              <label className="block text-sm font-medium text-surface-200 mb-1">
+              <label htmlFor="gallery-upload-caption" className="block text-sm font-medium text-surface-200 mb-1">
                 {t('galleryAdmin.uploadCaption')}
               </label>
               <input
+                id="gallery-upload-caption"
                 type="text"
                 name="caption"
                 disabled={selectedFiles.length > 1}
@@ -825,10 +830,11 @@ export function AdminGalleryPanel() {
         >
           <form onSubmit={handleUpdatePhoto} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-surface-200 mb-1">
+              <label htmlFor="gallery-caption" className="block text-sm font-medium text-surface-200 mb-1">
                 {t('galleryAdmin.caption')}
               </label>
               <textarea
+                id="gallery-caption"
                 name="caption"
                 value={editPhotoCaption}
                 onChange={(e) => setEditPhotoCaption(e.target.value)}
@@ -840,9 +846,9 @@ export function AdminGalleryPanel() {
 
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-medium text-surface-200">
+                <span className="block text-sm font-medium text-surface-200">
                   {t('galleryAdmin.crop')}
-                </label>
+                </span>
                 <button
                   type="button"
                   onClick={() => setFocalPoint({ x: 0.5, y: 0.5 })}

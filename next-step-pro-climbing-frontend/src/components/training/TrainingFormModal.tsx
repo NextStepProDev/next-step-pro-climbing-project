@@ -424,8 +424,9 @@ function TrainingForm({ onDirtyChange, training, initialDate, initialTime, prefi
       )}
 
       <div>
-        <label className="block text-sm text-surface-400 mb-1">{t('form.date')}</label>
+        <label htmlFor="training-form-date" className="block text-sm text-surface-400 mb-1">{t('form.date')}</label>
         <DateInput
+          id="training-form-date"
           value={date}
           onChange={setDate}
           required
@@ -479,8 +480,9 @@ function TrainingForm({ onDirtyChange, training, initialDate, initialTime, prefi
       )}
 
       <div>
-        <label className="block text-sm text-surface-400 mb-1">{t('form.title')}</label>
+        <label htmlFor="training-form-title" className="block text-sm text-surface-400 mb-1">{t('form.title')}</label>
         <input
+          id="training-form-title"
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -492,8 +494,9 @@ function TrainingForm({ onDirtyChange, training, initialDate, initialTime, prefi
       </div>
 
       <div>
-        <label className="block text-sm text-surface-400 mb-1">{t('form.description')}</label>
+        <label htmlFor="training-form-description" className="block text-sm text-surface-400 mb-1">{t('form.description')}</label>
         <RichTextEditor
+          id="training-form-description"
           value={description}
           onChange={setDescription}
           maxLength={2000}
@@ -526,8 +529,9 @@ function TrainingForm({ onDirtyChange, training, initialDate, initialTime, prefi
           {markDone && (
             <>
               <div>
-                <label className="block text-sm text-surface-400 mb-1">{t('completion.feedback')}</label>
+                <label htmlFor="training-form-feedback" className="block text-sm text-surface-400 mb-1">{t('completion.feedback')}</label>
                 <textarea
+                  id="training-form-feedback"
                   value={feedback}
                   onChange={(e) => setFeedback(e.target.value)}
                   maxLength={2000}

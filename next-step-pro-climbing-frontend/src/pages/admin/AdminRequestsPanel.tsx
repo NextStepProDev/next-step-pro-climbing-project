@@ -463,10 +463,11 @@ function StatusModal({
         </p>
 
         <div>
-          <label className="block text-sm text-surface-400 mb-1">
+          <label htmlFor="request-note" className="block text-sm text-surface-400 mb-1">
             {action === 'CONTACTED' ? t('requests.noteLabel') : t('requests.rejectNoteLabel')}
           </label>
           <textarea
+            id="request-note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             maxLength={500}

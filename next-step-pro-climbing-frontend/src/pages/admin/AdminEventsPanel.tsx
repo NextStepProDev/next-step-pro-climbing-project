@@ -501,8 +501,9 @@ function LocationField({
 
   return (
     <div>
-      <label className="block text-sm text-surface-400 mb-1">{t('events.locationLabel')}</label>
+      <label htmlFor="admin-event-location" className="block text-sm text-surface-400 mb-1">{t('events.locationLabel')}</label>
       <input
+        id="admin-event-location"
         type="text"
         list={listId}
         value={value}
@@ -688,8 +689,9 @@ export function EditEventModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         <DraftBanner offer={eventDraft.offer} onRestore={restoreDraft} onDiscard={eventDraft.discard} />
         <div>
-          <label className="block text-sm text-surface-400 mb-1">{t('events.selectCourse')}</label>
+          <label htmlFor="admin-event-edit-course" className="block text-sm text-surface-400 mb-1">{t('events.selectCourse')}</label>
           <select
+            id="admin-event-edit-course"
             value={courseId ?? ''}
             onChange={(e) => {
               const val = e.target.value || null
@@ -710,8 +712,9 @@ export function EditEventModal({
 
         {!courseId && (
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('events.titleLabel')}</label>
+            <label htmlFor="admin-event-edit-title" className="block text-sm text-surface-400 mb-1">{t('events.titleLabel')}</label>
             <input
+              id="admin-event-edit-title"
               type="text"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -730,8 +733,9 @@ export function EditEventModal({
         />
 
         <div>
-          <label className="block text-sm text-surface-400 mb-1">{t('events.descriptionLabel')}</label>
+          <label htmlFor="admin-event-edit-description" className="block text-sm text-surface-400 mb-1">{t('events.descriptionLabel')}</label>
           <RichTextEditor
+            id="admin-event-edit-description"
             value={form.description ?? ''}
             onChange={(description) => setForm({ ...form, description })}
             inputClassName="w-full bg-surface-800 border border-surface-600 rounded-b px-4 py-2 text-surface-100 h-64 resize-y focus:outline-none focus:border-primary-500"
@@ -746,8 +750,9 @@ export function EditEventModal({
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('events.dateFrom')}</label>
+            <label htmlFor="admin-event-edit-date-from" className="block text-sm text-surface-400 mb-1">{t('events.dateFrom')}</label>
             <DateInput
+              id="admin-event-edit-date-from"
               value={form.startDate}
               onChange={(newStart) => {
                 setForm({ ...form, startDate: newStart, endDate: form.endDate < newStart ? newStart : form.endDate })
@@ -756,8 +761,9 @@ export function EditEventModal({
             />
           </div>
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('events.dateTo')}</label>
+            <label htmlFor="admin-event-edit-date-to" className="block text-sm text-surface-400 mb-1">{t('events.dateTo')}</label>
             <DateInput
+              id="admin-event-edit-date-to"
               min={form.startDate}
               value={form.endDate}
               onChange={(endDate) => setForm({ ...form, endDate })}
@@ -804,8 +810,9 @@ export function EditEventModal({
         </div>
 
         <div>
-          <label className="block text-sm text-surface-400 mb-1">{t('events.maxParticipantsLabel')}</label>
+          <label htmlFor="admin-event-edit-max-participants" className="block text-sm text-surface-400 mb-1">{t('events.maxParticipantsLabel')}</label>
           <input
+            id="admin-event-edit-max-participants"
             type="number"
             min={0}
             disabled={form.eventType === 'UNAVAILABLE'}
@@ -991,8 +998,9 @@ export function CreateEventModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         <DraftBanner offer={eventDraft.offer} onRestore={restoreDraft} onDiscard={eventDraft.discard} />
         <div>
-          <label className="block text-sm text-surface-400 mb-1">{t('events.selectCourse')}</label>
+          <label htmlFor="admin-event-create-course" className="block text-sm text-surface-400 mb-1">{t('events.selectCourse')}</label>
           <select
+            id="admin-event-create-course"
             value={courseId ?? ''}
             onChange={(e) => {
               const val = e.target.value || undefined
@@ -1015,8 +1023,9 @@ export function CreateEventModal({
 
         {!courseId && (
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('events.titleLabel')}</label>
+            <label htmlFor="admin-event-create-title" className="block text-sm text-surface-400 mb-1">{t('events.titleLabel')}</label>
             <input
+              id="admin-event-create-title"
               type="text"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -1035,8 +1044,9 @@ export function CreateEventModal({
         />
 
         <div>
-          <label className="block text-sm text-surface-400 mb-1">{t('events.descriptionLabel')}</label>
+          <label htmlFor="admin-event-create-description" className="block text-sm text-surface-400 mb-1">{t('events.descriptionLabel')}</label>
           <RichTextEditor
+            id="admin-event-create-description"
             value={form.description ?? ''}
             onChange={(description) => setForm({ ...form, description })}
             inputClassName="w-full bg-surface-800 border border-surface-600 rounded-b px-4 py-2 text-surface-100 h-64 resize-y focus:outline-none focus:border-primary-500"
@@ -1051,8 +1061,9 @@ export function CreateEventModal({
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('events.dateFrom')}</label>
+            <label htmlFor="admin-event-create-date-from" className="block text-sm text-surface-400 mb-1">{t('events.dateFrom')}</label>
             <DateInput
+              id="admin-event-create-date-from"
               value={form.startDate}
               onChange={(newStart) => {
                 setForm({ ...form, startDate: newStart, endDate: form.endDate < newStart ? newStart : form.endDate })
@@ -1061,8 +1072,9 @@ export function CreateEventModal({
             />
           </div>
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('events.dateTo')}</label>
+            <label htmlFor="admin-event-create-date-to" className="block text-sm text-surface-400 mb-1">{t('events.dateTo')}</label>
             <DateInput
+              id="admin-event-create-date-to"
               min={form.startDate}
               value={form.endDate}
               onChange={(endDate) => setForm({ ...form, endDate })}
@@ -1118,8 +1130,9 @@ export function CreateEventModal({
         )}
 
         <div>
-          <label className="block text-sm text-surface-400 mb-1">{t('events.maxParticipantsLabel')}</label>
+          <label htmlFor="admin-event-create-max-participants" className="block text-sm text-surface-400 mb-1">{t('events.maxParticipantsLabel')}</label>
           <input
+            id="admin-event-create-max-participants"
             type="number"
             min={0}
             disabled={form.eventType === 'UNAVAILABLE'}

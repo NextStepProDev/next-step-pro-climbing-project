@@ -576,7 +576,7 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
 
             {ev.enrollmentOpen && ev.userParticipants > 0 && (
               <div>
-                <label className="block text-sm text-surface-400 mb-2">{t('event.editParticipantsLabel')}</label>
+                <span className="block text-sm text-surface-400 mb-2">{t('event.editParticipantsLabel')}</span>
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
@@ -644,7 +644,7 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
             )}
             {spotsLeft > 1 && showParticipants && (
               <div>
-                <label className="block text-sm text-surface-400 mb-1">{t('event.spotsLabel')}</label>
+                <span className="block text-sm text-surface-400 mb-1">{t('event.spotsLabel')}</span>
                 <div className="flex items-center gap-3">
                   <button
                     type="button"

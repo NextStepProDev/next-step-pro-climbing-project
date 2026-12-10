@@ -406,8 +406,9 @@ function AscentForm({
       </div>
 
       <div>
-        <label className={LABEL_CLASS}>{t('form.comment')}</label>
+        <label htmlFor="ascent-form-comment" className={LABEL_CLASS}>{t('form.comment')}</label>
         <RichTextEditor
+          id="ascent-form-comment"
           value={comment}
           onChange={setComment}
           rows={3}

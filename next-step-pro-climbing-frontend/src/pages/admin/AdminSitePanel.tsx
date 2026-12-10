@@ -455,11 +455,12 @@ export function BadgeSection({ side }: { side: keyof typeof BADGE_SIDES }) {
 
         {savedUrl && (
           <div className="space-y-2">
-            <label className="block text-sm font-medium text-surface-300">
+            <label htmlFor="site-badge-link" className="block text-sm font-medium text-surface-300">
               {t('site.badgeLinkLabel')}
             </label>
             <div className="flex gap-2">
               <input
+                id="site-badge-link"
                 type="url"
                 value={displayLink}
                 onChange={e => { setLinkInput(e.target.value); setLinkDirty(true) }}

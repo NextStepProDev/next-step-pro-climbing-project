@@ -551,9 +551,9 @@ export function SlotDetailModal({
             )}
             {spotsLeft > 1 && showParticipants && (
               <div>
-                <label className="block text-sm text-surface-400 mb-1">
+                <span className="block text-sm text-surface-400 mb-1">
                   {t('slot.spotsLabel')}
-                </label>
+                </span>
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
@@ -614,8 +614,9 @@ export function SlotDetailModal({
               <div className="p-4 bg-surface-800/50 border border-surface-700 rounded-lg space-y-4">
                 <h3 className="text-sm font-semibold text-surface-200">{ta('slots.editTitle')}</h3>
                 <div>
-                  <label className="block text-sm text-surface-400 mb-1">{ta('slots.titleLabel')}</label>
+                  <label htmlFor="slot-detail-title" className="block text-sm text-surface-400 mb-1">{ta('slots.titleLabel')}</label>
                   <input
+                    id="slot-detail-title"
                     type="text"
                     value={editForm.title}
                     onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
@@ -625,8 +626,9 @@ export function SlotDetailModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-sm text-surface-400 mb-1">{ta('slots.dateLabel')}</label>
+                  <label htmlFor="slot-detail-date" className="block text-sm text-surface-400 mb-1">{ta('slots.dateLabel')}</label>
                   <DateInput
+                    id="slot-detail-date"
                     required
                     value={editForm.date}
                     onChange={(v) => setEditForm({ ...editForm, date: v })}
@@ -651,8 +653,9 @@ export function SlotDetailModal({
                 <SlotKindPicker value={editForm.kind} onChange={(kind) => setEditForm({ ...editForm, kind })} />
                 {editForm.kind === 'REGULAR' && (
                   <div>
-                    <label className="block text-sm text-surface-400 mb-1">{ta('slots.maxParticipants')}</label>
+                    <label htmlFor="slot-detail-max-participants" className="block text-sm text-surface-400 mb-1">{ta('slots.maxParticipants')}</label>
                     <input
+                      id="slot-detail-max-participants"
                       type="number"
                       min={0}
                       value={editForm.maxParticipants}
