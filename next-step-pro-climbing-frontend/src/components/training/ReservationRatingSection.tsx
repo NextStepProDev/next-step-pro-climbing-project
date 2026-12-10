@@ -57,8 +57,9 @@ export function ReservationRatingSection({ reservation, onRated }: ReservationRa
       <p className="text-sm font-medium text-surface-200">{t('rpe.rate')}</p>
       <RpePicker value={rpe} onChange={setRpe} />
       <div>
-        <label className="block text-sm text-surface-400 mb-1">{t('rpe.note')}</label>
+        <label htmlFor="reservation-rating-note" className="block text-sm text-surface-400 mb-1">{t('rpe.note')}</label>
         <RichTextEditor
+          id="reservation-rating-note"
           value={note}
           onChange={setNote}
           maxLength={500}

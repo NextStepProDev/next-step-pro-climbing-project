@@ -124,8 +124,9 @@ function GoalForm({ onDirtyChange, kind, horizon, goal, currentTrendKg, onClose,
       </div>
 
       <div>
-        <label className="block text-sm text-surface-400 mb-1">{t('goals.form.content')}</label>
+        <label htmlFor="goal-form-content" className="block text-sm text-surface-400 mb-1">{t('goals.form.content')}</label>
         <textarea
+          id="goal-form-content"
           value={content}
           onChange={(e) => setContent(e.target.value)}
           maxLength={500}
@@ -168,8 +169,9 @@ function GoalForm({ onDirtyChange, kind, horizon, goal, currentTrendKg, onClose,
       )}
 
       <div>
-        <label className="block text-sm text-surface-400 mb-1">{t('goals.form.targetDate')}</label>
+        <label htmlFor="goal-form-target-date" className="block text-sm text-surface-400 mb-1">{t('goals.form.targetDate')}</label>
         <DateInput
+          id="goal-form-target-date"
           value={targetDate}
           onChange={setTargetDate}
           required

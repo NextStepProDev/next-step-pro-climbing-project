@@ -314,8 +314,9 @@ export function CreateSlotModal({
         {/* A template is a name and a seat count — neither means anything on an absence. */}
         {templates.length > 0 && !isUnavailable && (
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('createSlot.templateLabel')}</label>
+            <label htmlFor="create-slot-template" className="block text-sm text-surface-400 mb-1">{t('createSlot.templateLabel')}</label>
             <select
+              id="create-slot-template"
               value=""
               onChange={(e) => {
                 const tpl = templates[Number(e.target.value)]
@@ -336,10 +337,11 @@ export function CreateSlotModal({
         )}
 
         <div>
-          <label className="block text-sm text-surface-400 mb-1">
+          <label htmlFor="create-slot-absence-title" className="block text-sm text-surface-400 mb-1">
             {isUnavailable ? t('createSlot.absenceTitle') : t('createSlot.slotTitle')}
           </label>
           <input
+            id="create-slot-absence-title"
             type="text"
             value={form.title}
             onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -389,10 +391,11 @@ export function CreateSlotModal({
         <div>
           <div className={multiDay ? 'grid grid-cols-2 gap-4' : undefined}>
             <div>
-              <label className="block text-sm text-surface-400 mb-1">
+              <label htmlFor="create-slot-date-from" className="block text-sm text-surface-400 mb-1">
                 {multiDay ? t('createSlot.dateFrom') : t('createSlot.date')}
               </label>
               <DateInput
+                id="create-slot-date-from"
                 required
                 value={form.date}
                 onChange={changeStartDate}
@@ -402,8 +405,9 @@ export function CreateSlotModal({
             </div>
             {multiDay && (
               <div>
-                <label className="block text-sm text-surface-400 mb-1">{t('createSlot.dateTo')}</label>
+                <label htmlFor="create-slot-date-to" className="block text-sm text-surface-400 mb-1">{t('createSlot.dateTo')}</label>
                 <DateInput
+                  id="create-slot-date-to"
                   required
                   value={endDate}
                   onChange={setEndDate}
@@ -485,8 +489,9 @@ export function CreateSlotModal({
 
         {isRegular && (
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('createSlot.maxParticipants')}</label>
+            <label htmlFor="create-slot-max-participants" className="block text-sm text-surface-400 mb-1">{t('createSlot.maxParticipants')}</label>
             <input
+              id="create-slot-max-participants"
               type="number"
               min={0}
               value={form.maxParticipants}

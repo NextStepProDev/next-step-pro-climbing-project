@@ -224,10 +224,11 @@ export function AdminVideosPanel() {
         <div className="space-y-6">
           {/* Title */}
           <div>
-            <label className="block text-sm font-medium text-surface-300 mb-1.5">
+            <label htmlFor="video-title" className="block text-sm font-medium text-surface-300 mb-1.5">
               {t('videos.titleLabel')}
             </label>
             <input
+              id="video-title"
               type="text"
               value={formTitle}
               onChange={(e) => setFormTitle(e.target.value)}
@@ -238,10 +239,11 @@ export function AdminVideosPanel() {
 
           {/* YouTube URL */}
           <div>
-            <label className="block text-sm font-medium text-surface-300 mb-1.5">
+            <label htmlFor="video-youtube-url" className="block text-sm font-medium text-surface-300 mb-1.5">
               {t('videos.youtubeUrlLabel')}
             </label>
             <input
+              id="video-youtube-url"
               type="url"
               value={formYoutubeUrl}
               onChange={(e) => setFormYoutubeUrl(e.target.value)}
@@ -264,10 +266,11 @@ export function AdminVideosPanel() {
 
           {/* Excerpt */}
           <div>
-            <label className="block text-sm font-medium text-surface-300 mb-1.5">
+            <label htmlFor="video-excerpt" className="block text-sm font-medium text-surface-300 mb-1.5">
               {t('videos.excerptLabel')}
             </label>
             <RichTextEditor
+              id="video-excerpt"
               value={formExcerpt}
               onChange={setFormExcerpt}
               rows={6}
@@ -277,10 +280,11 @@ export function AdminVideosPanel() {
 
           {/* Content */}
           <div>
-            <label className="block text-sm font-medium text-surface-300 mb-1.5">
+            <label htmlFor="video-content" className="block text-sm font-medium text-surface-300 mb-1.5">
               {t('videos.contentLabel')}
             </label>
             <RichTextEditor
+              id="video-content"
               value={formContent}
               onChange={setFormContent}
               rows={21}

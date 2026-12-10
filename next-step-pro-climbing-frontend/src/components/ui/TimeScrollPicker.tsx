@@ -36,7 +36,7 @@ export function TimeScrollPicker({ value, onChange, label }: TimeScrollPickerPro
 
   return (
     <div>
-      {label && <label className="block text-sm text-surface-400 mb-1">{label}</label>}
+      {label && <span className="block text-sm text-surface-400 mb-1">{label}</span>}
       <div className="flex items-center gap-1 bg-surface-800 border border-surface-700 rounded-lg p-2">
         <ScrollColumn
           items={HOURS}

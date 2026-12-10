@@ -26,7 +26,7 @@ export function RpePicker({ value, onChange }: RpePickerProps) {
 
   return (
     <div>
-      <label className="block text-sm text-surface-400 mb-1">{t('completion.rpe')}</label>
+      <span className="block text-sm text-surface-400 mb-1">{t('completion.rpe')}</span>
       <div className="flex gap-1">
         {Array.from({ length: 10 }, (_, i) => i + 1).map((rpe) => (
           <button

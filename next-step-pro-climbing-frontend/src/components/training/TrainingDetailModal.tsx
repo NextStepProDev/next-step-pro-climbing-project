@@ -261,8 +261,9 @@ export function TrainingDetailModal({
           ) : !isCoachView && completionOpen ? (
             <div className="space-y-3">
               <div>
-                <label className="block text-sm text-surface-400 mb-1">{t('completion.feedback')}</label>
+                <label htmlFor="training-detail-feedback" className="block text-sm text-surface-400 mb-1">{t('completion.feedback')}</label>
                 <RichTextEditor
+                  id="training-detail-feedback"
                   value={feedback}
                   onChange={setFeedback}
                   maxLength={2000}

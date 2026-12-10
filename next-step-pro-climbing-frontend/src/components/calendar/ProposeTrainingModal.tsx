@@ -147,8 +147,9 @@ export function ProposeTrainingModal({ isOpen, onClose, defaultDate, window: pro
               </div>
             ) : (
               <div>
-                <label className="block text-sm text-surface-400 mb-1">{t('propose.date')}</label>
+                <label htmlFor="propose-date" className="block text-sm text-surface-400 mb-1">{t('propose.date')}</label>
                 <DateInput
+                  id="propose-date"
                   value={form.date}
                   min={todayInWarsaw()}
                   onChange={(date) => setForm({ ...form, date })}
@@ -177,8 +178,9 @@ export function ProposeTrainingModal({ isOpen, onClose, defaultDate, window: pro
             </div>
 
             <div>
-              <label className="block text-sm text-surface-400 mb-1">{t('propose.participants')}</label>
+              <label htmlFor="propose-participants" className="block text-sm text-surface-400 mb-1">{t('propose.participants')}</label>
               <input
+                id="propose-participants"
                 type="number"
                 min={1}
                 max={20}
@@ -190,8 +192,9 @@ export function ProposeTrainingModal({ isOpen, onClose, defaultDate, window: pro
 
             {courses.length > 0 && (
               <div>
-                <label className="block text-sm text-surface-400 mb-1">{t('propose.course')}</label>
+                <label htmlFor="propose-course" className="block text-sm text-surface-400 mb-1">{t('propose.course')}</label>
                 <select
+                  id="propose-course"
                   value={form.courseId}
                   onChange={(e) => setForm({ ...form, courseId: e.target.value })}
                   className="w-full bg-surface-800 border border-surface-700 rounded-lg px-4 py-2 text-surface-100"
@@ -205,8 +208,9 @@ export function ProposeTrainingModal({ isOpen, onClose, defaultDate, window: pro
             )}
 
             <div>
-              <label className="block text-sm text-surface-400 mb-1">{t('propose.comment')}</label>
+              <label htmlFor="propose-comment" className="block text-sm text-surface-400 mb-1">{t('propose.comment')}</label>
               <textarea
+                id="propose-comment"
                 value={form.comment}
                 onChange={(e) => setForm({ ...form, comment: e.target.value })}
                 placeholder={t('propose.commentPlaceholder')}

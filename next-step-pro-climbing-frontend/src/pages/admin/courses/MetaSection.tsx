@@ -42,8 +42,9 @@ export function MetaSection({
       </div>
       <div className="space-y-4">
         <div>
-          <label className="block text-sm text-surface-300 mb-1">{t('courses.titleLabel')}</label>
+          <label htmlFor="course-title" className="block text-sm text-surface-300 mb-1">{t('courses.titleLabel')}</label>
           <input
+            id="course-title"
             type="text"
             value={title}
             onChange={(e) => onTitleChange(e.target.value)}
@@ -51,8 +52,9 @@ export function MetaSection({
           />
         </div>
         <div>
-          <label className="block text-sm text-surface-300 mb-1">{t('courses.priceLabel')}</label>
+          <label htmlFor="course-price" className="block text-sm text-surface-300 mb-1">{t('courses.priceLabel')}</label>
           <input
+            id="course-price"
             type="text"
             value={price}
             onChange={(e) => onPriceChange(e.target.value)}

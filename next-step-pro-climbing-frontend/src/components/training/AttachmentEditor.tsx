@@ -96,7 +96,7 @@ export function AttachmentEditor({ value, onChange, onUpload }: AttachmentEditor
 
   return (
     <div>
-      <label className="block text-sm text-surface-400 mb-1">{t('form.attachments')}</label>
+      <span className="block text-sm text-surface-400 mb-1">{t('form.attachments')}</span>
       <p className="text-xs text-surface-500 mb-2">{t('form.attachmentsHint', { max: MAX_ATTACHMENTS })}</p>
 
       <div className="space-y-2">

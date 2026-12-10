@@ -56,8 +56,9 @@ export function CompleteProfileModal({ onCompleted, onClose }: Props) {
 
         <div className="space-y-3">
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('profile.firstName')}</label>
+            <label htmlFor="complete-profile-first-name" className="block text-sm text-surface-400 mb-1">{t('profile.firstName')}</label>
             <input
+              id="complete-profile-first-name"
               type="text"
               value={firstName}
               onChange={(e) => { setFirstName(e.target.value); setFirstNameError(null) }}
@@ -67,8 +68,9 @@ export function CompleteProfileModal({ onCompleted, onClose }: Props) {
             {firstNameError && <p className="text-xs text-rose-400/80 mt-1">{firstNameError}</p>}
           </div>
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('profile.lastName')}</label>
+            <label htmlFor="complete-profile-last-name" className="block text-sm text-surface-400 mb-1">{t('profile.lastName')}</label>
             <input
+              id="complete-profile-last-name"
               type="text"
               value={lastName}
               onChange={(e) => { setLastName(e.target.value); setLastNameError(null) }}
@@ -78,8 +80,9 @@ export function CompleteProfileModal({ onCompleted, onClose }: Props) {
             {lastNameError && <p className="text-xs text-rose-400/80 mt-1">{lastNameError}</p>}
           </div>
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('profile.phone')}</label>
+            <label htmlFor="complete-profile-phone" className="block text-sm text-surface-400 mb-1">{t('profile.phone')}</label>
             <input
+              id="complete-profile-phone"
               type="tel"
               value={phone}
               onChange={(e) => { setPhone(e.target.value); setPhoneError(null) }}

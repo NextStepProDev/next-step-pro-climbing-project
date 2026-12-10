@@ -187,8 +187,9 @@ export function TrainingTemplateForm({ onDirtyChange, template, draft, onDone, o
       </div>
 
       <div>
-        <label className="block text-sm text-surface-400 mb-1">{t('templates.form.title')}</label>
+        <label htmlFor="template-form-title" className="block text-sm text-surface-400 mb-1">{t('templates.form.title')}</label>
         <input
+          id="template-form-title"
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -220,8 +221,9 @@ export function TrainingTemplateForm({ onDirtyChange, template, draft, onDone, o
         </div>
       ) : (
         <div>
-          <label className="block text-sm text-surface-400 mb-1">{t('templates.form.duration')}</label>
+          <label htmlFor="template-form-duration" className="block text-sm text-surface-400 mb-1">{t('templates.form.duration')}</label>
           <input
+            id="template-form-duration"
             type="number"
             value={duration}
             onChange={(e) => setDuration(Number(e.target.value))}
@@ -234,8 +236,9 @@ export function TrainingTemplateForm({ onDirtyChange, template, draft, onDone, o
       )}
 
       <div>
-        <label className="block text-sm text-surface-400 mb-1">{t('form.description')}</label>
+        <label htmlFor="template-form-description" className="block text-sm text-surface-400 mb-1">{t('form.description')}</label>
         <RichTextEditor
+          id="template-form-description"
           value={description}
           onChange={setDescription}
           maxLength={2000}

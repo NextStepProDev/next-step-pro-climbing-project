@@ -226,8 +226,9 @@ function ProfileSection({
       >
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('profile.firstName')}</label>
+            <label htmlFor="settings-first-name" className="block text-sm text-surface-400 mb-1">{t('profile.firstName')}</label>
             <input
+              id="settings-first-name"
               type="text"
               value={firstName}
               onChange={(e) => { setFirstName(e.target.value); setFirstNameError(null) }}
@@ -237,8 +238,9 @@ function ProfileSection({
             {firstNameError && <p className="text-xs text-rose-400/80 mt-1">{firstNameError}</p>}
           </div>
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('profile.lastName')}</label>
+            <label htmlFor="settings-last-name" className="block text-sm text-surface-400 mb-1">{t('profile.lastName')}</label>
             <input
+              id="settings-last-name"
               type="text"
               value={lastName}
               onChange={(e) => { setLastName(e.target.value); setLastNameError(null) }}
@@ -249,8 +251,9 @@ function ProfileSection({
           </div>
         </div>
         <div>
-          <label className="block text-sm text-surface-400 mb-1">{t('profile.phone')}</label>
+          <label htmlFor="settings-phone" className="block text-sm text-surface-400 mb-1">{t('profile.phone')}</label>
           <input
+            id="settings-phone"
             type="tel"
             value={phone}
             onChange={(e) => { setPhone(e.target.value); setPhoneError(null) }}
@@ -260,8 +263,9 @@ function ProfileSection({
           {phoneError && <p className="text-xs text-rose-400/80 mt-1">{phoneError}</p>}
         </div>
         <div>
-          <label className="block text-sm text-surface-400 mb-1">{t('profile.nickname')}</label>
+          <label htmlFor="settings-nickname" className="block text-sm text-surface-400 mb-1">{t('profile.nickname')}</label>
           <input
+            id="settings-nickname"
             type="text"
             value={nickname}
             onChange={(e) => setNickname(e.target.value)}
@@ -414,8 +418,9 @@ function ChangePasswordSection() {
       {expanded && (
         <form onSubmit={handleSubmit} className="space-y-4 mt-4">
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('changePassword.currentPassword')}</label>
+            <label htmlFor="settings-current-password" className="block text-sm text-surface-400 mb-1">{t('changePassword.currentPassword')}</label>
             <input
+              id="settings-current-password"
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
@@ -424,8 +429,9 @@ function ChangePasswordSection() {
             />
           </div>
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('changePassword.newPassword')}</label>
+            <label htmlFor="settings-new-password" className="block text-sm text-surface-400 mb-1">{t('changePassword.newPassword')}</label>
             <input
+              id="settings-new-password"
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
@@ -436,8 +442,9 @@ function ChangePasswordSection() {
             <PasswordStrengthMeter password={newPassword} />
           </div>
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('changePassword.confirmPassword')}</label>
+            <label htmlFor="settings-confirm-password" className="block text-sm text-surface-400 mb-1">{t('changePassword.confirmPassword')}</label>
             <input
+              id="settings-confirm-password"
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}

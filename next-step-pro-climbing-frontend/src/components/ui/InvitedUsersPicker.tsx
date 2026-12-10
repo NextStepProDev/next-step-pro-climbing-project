@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { X, MailWarning } from 'lucide-react'
@@ -23,6 +23,8 @@ export function InvitedUsersPicker({ value, onChange, maxSeats }: InvitedUsersPi
   // the pickers and the users table, so the three cannot drift apart.
   const { t: tAdmin } = useTranslation('admin')
   const [search, setSearch] = useState('')
+  // useId, not a fixed id: one panel can hold two pickers (create and edit forms).
+  const searchId = useId()
 
   const { data: users = [] } = useQuery({
     // The same key as every other user list in the panel: a second key for the same endpoint was a
@@ -56,7 +58,7 @@ export function InvitedUsersPicker({ value, onChange, maxSeats }: InvitedUsersPi
 
   return (
     <div>
-      <label className="block text-sm font-medium text-violet-300 mb-1">{t('invites.label')}</label>
+      <label htmlFor={searchId} className="block text-sm font-medium text-violet-300 mb-1">{t('invites.label')}</label>
       <p className="text-xs text-surface-400 mb-2">{t('invites.hint')}</p>
 
       {value.length > 0 && (
@@ -81,6 +83,7 @@ export function InvitedUsersPicker({ value, onChange, maxSeats }: InvitedUsersPi
       )}
 
       <input
+        id={searchId}
         type="text"
         value={search}
         onChange={(e) => setSearch(e.target.value)}

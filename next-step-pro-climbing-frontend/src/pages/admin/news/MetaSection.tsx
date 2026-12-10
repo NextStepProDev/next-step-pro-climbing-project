@@ -59,8 +59,9 @@ export function MetaSection({
       </div>
       <div className="space-y-4">
         <div>
-          <label className="block text-sm text-surface-300 mb-1">{t('news.titleLabel')}</label>
+          <label htmlFor="news-title" className="block text-sm text-surface-300 mb-1">{t('news.titleLabel')}</label>
           <input
+            id="news-title"
             type="text"
             value={title}
             onChange={(e) => onTitleChange(e.target.value)}
@@ -68,8 +69,9 @@ export function MetaSection({
           />
         </div>
         <div>
-          <label className="block text-sm text-surface-300 mb-1">{t('news.excerptLabel')}</label>
+          <label htmlFor="news-excerpt" className="block text-sm text-surface-300 mb-1">{t('news.excerptLabel')}</label>
           <RichTextEditor
+            id="news-excerpt"
             value={excerpt}
             onChange={onExcerptChange}
             rows={3}
@@ -77,13 +79,14 @@ export function MetaSection({
         </div>
         {publishedAt && (
           <div>
-            <label className="block text-sm text-surface-300 mb-1">{t('news.publishedAtLabel')}</label>
+            <label htmlFor="news-published-at" className="block text-sm text-surface-300 mb-1">{t('news.publishedAtLabel')}</label>
             <div className="flex items-center gap-2">
               <input
                 // Remounted when the saved date changes: the field is uncontrolled, so after "now"
                 // it kept showing the old date — and the next blur read that as an edit and wrote
                 // the old date straight back.
                 key={publishedAt}
+                id="news-published-at"
                 type="datetime-local"
                 defaultValue={toDateTimeLocalValue(publishedAt)}
                 onBlur={(e) => {

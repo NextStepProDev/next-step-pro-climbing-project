@@ -630,8 +630,9 @@ function EditSlotModal({
         className="space-y-4"
       >
         <div>
-          <label className="block text-sm text-surface-400 mb-1">{t('slots.titleLabel')}</label>
+          <label htmlFor="admin-slot-title" className="block text-sm text-surface-400 mb-1">{t('slots.titleLabel')}</label>
           <input
+            id="admin-slot-title"
             type="text"
             value={form.title}
             onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -642,8 +643,9 @@ function EditSlotModal({
         </div>
 
         <div>
-          <label className="block text-sm text-surface-400 mb-1">{t('slots.dateLabel')}</label>
+          <label htmlFor="admin-slot-date" className="block text-sm text-surface-400 mb-1">{t('slots.dateLabel')}</label>
           <DateInput
+            id="admin-slot-date"
             required
             value={form.date}
             onChange={(v) => setForm({ ...form, date: v })}
@@ -673,8 +675,9 @@ function EditSlotModal({
 
         {isRegular && (
           <div>
-            <label className="block text-sm text-surface-400 mb-1">{t('slots.maxParticipants')}</label>
+            <label htmlFor="admin-slot-max-participants" className="block text-sm text-surface-400 mb-1">{t('slots.maxParticipants')}</label>
             <input
+              id="admin-slot-max-participants"
               type="number"
               min={0}
               value={form.maxParticipants}
@@ -937,8 +940,9 @@ function SlotTemplatesSection() {
         className="flex items-end gap-3"
       >
         <div className="flex-1">
-          <label className="block text-xs text-surface-400 mb-1">{t('slots.templateNameLabel')}</label>
+          <label htmlFor="admin-slot-template-name" className="block text-xs text-surface-400 mb-1">{t('slots.templateNameLabel')}</label>
           <input
+            id="admin-slot-template-name"
             type="text"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
@@ -948,8 +952,9 @@ function SlotTemplatesSection() {
           />
         </div>
         <div className="w-24">
-          <label className="block text-xs text-surface-400 mb-1">{t('slots.templateParticipantsLabel')}</label>
+          <label htmlFor="admin-slot-template-participants" className="block text-xs text-surface-400 mb-1">{t('slots.templateParticipantsLabel')}</label>
           <input
+            id="admin-slot-template-participants"
             type="number"
             min={1}
             value={newMax}
