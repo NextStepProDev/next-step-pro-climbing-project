@@ -3,6 +3,7 @@ package pl.nextsteppro.climbing.api.contact;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import pl.nextsteppro.climbing.api.admin.contact.AdminContactService;
 import pl.nextsteppro.climbing.api.auth.AccountConfirmation;
 import pl.nextsteppro.climbing.integration.BaseIntegrationTest;
 import pl.nextsteppro.climbing.domain.contact.ContactContextType;
@@ -29,6 +30,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -44,6 +46,7 @@ class ContactMessagesIntegrationTest extends BaseIntegrationTest {
     @Autowired private ContactMessageRepository messageRepository;
     @Autowired private CourseRepository courseRepository;
     @Autowired private AccountConfirmation accountConfirmation;
+    @Autowired private AdminContactService adminContactService;
     @Autowired private pl.nextsteppro.climbing.api.user.UserService userService;
 
     @MockitoBean private ContactMailService contactMailService;
@@ -136,10 +139,41 @@ class ContactMessagesIntegrationTest extends BaseIntegrationTest {
         assertEquals("Kurs wspinaczki od podstaw", messages.get(0).getCourseTitle());
         assertEquals(ContactContextType.CALENDAR, messages.get(1).getContextType());
         assertEquals(day, messages.get(1).getContextDate());
-        assertTrue(conversation.isUnreadByStaff(), "the panel badge is how the team hears about it");
-        // An account holder's conversation is an in-app chat: nothing goes to the team's inbox.
+        assertTrue(conversation.isUnreadByStaff(), "the panel badge lights");
+        // An account holder's conversation is an in-app chat: the message itself never goes to the
+        // team's inbox - only one content-free notice for both messages, nobody having read the first.
         verify(contactMailService, never()).sendInboundToStaff(any(), anyString(), anyString(),
             anyString(), any(), anyString());
+        verify(contactMailService, times(1)).sendAccountInboundNotice(conversation.getId(), "Jan Kowalski");
+    }
+
+    @Test
+    void shouldNoticeTheTeamAgainOnlyAfterSomebodyHasReadTheChat() {
+        User user = userRepository.save(verifiedUser(uniqueEmail()));
+
+        contactService.sendInChat(user.getId(), "Pierwsza", "pl", List.of());
+        contactService.sendInChat(user.getId(), "Druga", "pl", List.of());
+        UUID conversationId = conversationRepository.findByUserId(user.getId()).orElseThrow().getId();
+        verify(contactMailService, times(1)).sendAccountInboundNotice(conversationId, "Jan Kowalski");
+
+        adminContactService.markRead(conversationId);
+        contactService.sendInChat(user.getId(), "Trzecia", "pl", List.of());
+
+        verify(contactMailService, times(2)).sendAccountInboundNotice(conversationId, "Jan Kowalski");
+    }
+
+    @Test
+    void shouldNoticeTheTeamWhenSomebodyAnswersAChatTheTeamStarted() {
+        User admin = userRepository.save(verifiedUser(uniqueEmail()));
+        admin.setRole(UserRole.ADMIN);
+        User user = userRepository.save(verifiedUser(uniqueEmail()));
+        adminContactService.start(admin.getId(), user.getId(), "Jak poszedł trening?");
+        verify(contactMailService, never()).sendAccountInboundNotice(any(), anyString());
+
+        contactService.sendInChat(user.getId(), "Super, dzięki!", "pl", List.of());
+
+        UUID conversationId = conversationRepository.findByUserId(user.getId()).orElseThrow().getId();
+        verify(contactMailService).sendAccountInboundNotice(conversationId, "Jan Kowalski");
     }
 
     @Test

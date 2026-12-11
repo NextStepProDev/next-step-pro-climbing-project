@@ -28,6 +28,7 @@ import static pl.nextsteppro.climbing.domain.AppTime.WARSAW;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -93,11 +94,14 @@ public class ContactService {
         @Nullable String guestName = null;
         @Nullable String guestEmail = null;
         String language;
+        boolean noticeTeam = false;
         if (user != null) {
             if (!throttle.tryAccount(user.getId().toString())) {
                 throw new LocalizedMessage.Conflict("contact.too.many");
             }
-            conversation = conversationRepository.findByUserId(user.getId())
+            Optional<ContactConversation> existing = conversationRepository.findByUserId(user.getId());
+            noticeTeam = teamHasReadEverything(existing);
+            conversation = existing
                 .orElseGet(() -> conversationRepository.save(ContactConversation.forUser(user, now)));
             language = normalizeLanguage(request.language(), user.getPreferredLanguage());
         } else {
@@ -124,13 +128,16 @@ public class ContactService {
         messageRepository.save(message);
         conversation.recordInbound(now);
 
-        // An account holder's conversation is an in-app chat: the team reads it in the panel
-        // (the unread badge lights either way) and no mail goes in either direction.
+        // An account holder's conversation is an in-app chat: its content never leaves the app.
+        // The team gets one content-free notice per unread stretch (see noticeTeamOfChat).
         // Past the hourly guest-mail ceiling a guest's message is kept and the badge still
         // lights; only the mail is skipped (see ContactSendThrottle).
         if (guestName != null && guestEmail != null && throttle.tryForwardGuestMail()) {
             mailService.sendInboundToStaff(conversation.getId(), guestName, guestEmail,
                 body, mailContext(message), language);
+        }
+        if (user != null && noticeTeam) {
+            noticeTeamOfChat(conversation, user);
         }
         return new ContactSentDto(user != null);
     }
@@ -173,7 +180,8 @@ public class ContactService {
 
     /**
      * A message from the person's own chat, with optional files (V111). Text, files or both - but
-     * not neither. The chat is an account's only: no mail goes anywhere, the team's badge lights.
+     * not neither. The chat is an account's only: its content is never mailed; the team's badge
+     * lights and, for the first unread message, a content-free notice goes out.
      */
     @Transactional
     public ConversationMessageDto sendInChat(UUID userId, @Nullable String rawBody, @Nullable String requestedLanguage,
@@ -187,7 +195,9 @@ public class ContactService {
             throw new LocalizedMessage.Conflict("contact.too.many");
         }
         Instant now = Instant.now();
-        ContactConversation conversation = conversationRepository.findByUserId(user.getId())
+        Optional<ContactConversation> existing = conversationRepository.findByUserId(user.getId());
+        boolean noticeTeam = teamHasReadEverything(existing);
+        ContactConversation conversation = existing
             .orElseGet(() -> conversationRepository.save(ContactConversation.forUser(user, now)));
         if (!attachments.isEmpty()) {
             files.checkLimits(conversation.getId(), attachments);
@@ -196,7 +206,28 @@ public class ContactService {
         ContactMessage message = messageRepository.save(ContactMessage.general(conversation, body, language, now));
         List<ContactMessageFile> saved = attachments.isEmpty() ? List.of() : files.attach(message, attachments);
         conversation.recordInbound(now);
+        if (noticeTeam) {
+            noticeTeamOfChat(conversation, user);
+        }
         return ConversationMessageDto.from(message, saved);
+    }
+
+    /**
+     * Read BEFORE the new message is recorded: whether the team had nothing unread in this chat.
+     * A new conversation, or one only the team has written in, counts as read.
+     */
+    private static boolean teamHasReadEverything(Optional<ContactConversation> existing) {
+        return existing.map(c -> !c.isUnreadByStaff()).orElse(true);
+    }
+
+    /**
+     * One mail per unread stretch (decision 2026-12-11): the first message after the team last
+     * read the chat mails, the ones after it stay silent until somebody opens the conversation in
+     * the panel. Without the message: what people write in the chat (health, money) stays out of
+     * mailboxes, the same rule as the person's own unseen-answer reminder.
+     */
+    private void noticeTeamOfChat(ContactConversation conversation, User user) {
+        mailService.sendAccountInboundNotice(conversation.getId(), user.getFullName().strip());
     }
 
     /** A file of the person's OWN conversation, or "not found" - never a hint that another exists. */
