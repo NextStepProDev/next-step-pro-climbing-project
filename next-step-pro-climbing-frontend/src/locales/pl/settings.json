@@ -59,6 +59,9 @@
     "title": "Powiadomienia email",
     "reservations": "Powiadomienia o rezerwacjach",
     "description": "Potwierdzenia rezerwacji i anulowań, zmiany terminów, zaproszenia, powiadomienia z listy rezerwowej i przypomnienie o odpowiedzi w czacie, której nie przeczytasz przez 2 dni. Jeśli to my odwołamy Twoją rezerwację, napiszemy zawsze.",
+    "chatReplies": "Mail od razu, gdy odpiszemy w czacie",
+    "chatRepliesHint": "Bez treści wiadomości — tylko informacja, że czeka odpowiedź, i link do czatu. Jeden mail, dopóki nie zajrzysz do czatu. Zastępuje przypomnienie po 2 dniach.",
+    "chatRepliesNeedsMail": "Działa tylko przy włączonych powiadomieniach o rezerwacjach powyżej.",
     "success": "Ustawienia powiadomień zostały zapisane"
   },
   "newsletter": {

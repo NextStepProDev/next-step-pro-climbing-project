@@ -225,6 +225,7 @@ public class UserDataExportService {
             user.getOauthProvider(),
             user.getEmailVerifiedAt(),
             user.isEmailNotificationsEnabled(),
+            user.isChatReplyMail(),
             user.isNewsletterSubscribed(),
             user.getNewsletterSubscribedAt(),
             user.isAscentsPublic(),

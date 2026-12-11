@@ -70,6 +70,9 @@ export function UserAccountTab({ user }: UserAccountTabProps) {
         <Row label={t('users.detail.account.emailNotifications')}>
           <Flag on={user.emailNotificationsEnabled} />
         </Row>
+        <Row label={t('users.detail.account.chatReplyMail')}>
+          <Flag on={user.chatReplyMail} />
+        </Row>
         <Row label={t('users.detail.account.newsletter')}>
           <Flag on={user.newsletterSubscribed} />
           {stamp(user.newsletterSubscribedAt) && (

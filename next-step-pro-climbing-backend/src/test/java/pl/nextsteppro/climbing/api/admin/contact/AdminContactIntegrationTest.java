@@ -8,6 +8,7 @@ import org.springframework.web.multipart.MultipartFile;
 import pl.nextsteppro.climbing.api.contact.ContactConversationClaim;
 import pl.nextsteppro.climbing.api.contact.ContactFileSupport;
 import pl.nextsteppro.climbing.api.contact.ContactService;
+import pl.nextsteppro.climbing.api.contact.ContactUnseenReminderService;
 import pl.nextsteppro.climbing.domain.contact.ContactConversation;
 import pl.nextsteppro.climbing.domain.contact.ContactConversationRepository;
 import pl.nextsteppro.climbing.domain.contact.ContactMessage;
@@ -31,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 class AdminContactIntegrationTest extends BaseIntegrationTest {
@@ -40,6 +42,7 @@ class AdminContactIntegrationTest extends BaseIntegrationTest {
     @Autowired private ContactMessageRepository messageRepository;
     @Autowired private ContactConversationClaim conversationClaim;
     @Autowired private ContactService contactService;
+    @Autowired private ContactUnseenReminderService reminderService;
     @Autowired private ContactMessageFileRepository fileRepository;
     @Autowired private FileStorageService storage;
 
@@ -101,8 +104,82 @@ class AdminContactIntegrationTest extends BaseIntegrationTest {
         ReplyResultDto result = adminContactService.reply(conversation.getId(), admin.getId(), "Odpowiedź");
 
         assertFalse(result.mailed());
+        assertFalse(result.notified(), "the immediate notice is opt-in, off by default");
         verify(contactMailService, never()).sendReply(anyString(), anyString(), anyString(), anyString());
+        verify(contactMailService, never()).sendReplyNotice(anyString(), anyString(), anyString());
         assertTrue(conversationRepository.findById(conversation.getId()).orElseThrow().isUnseenByUser());
+    }
+
+    @Test
+    void shouldNoticeAnOptedInPersonOncePerUnseenStretchWithoutTheContent() {
+        User admin = admin();
+        User client = verifiedClient("Jan", "Kowalski");
+        client.setChatReplyMail(true);
+        ContactConversation conversation = conversationRepository.save(ContactConversation.forUser(client, Instant.now()));
+        messageRepository.save(ContactMessage.general(conversation, "Pytanie", "pl", Instant.now()));
+
+        assertTrue(adminContactService.reply(conversation.getId(), admin.getId(), "Pierwsza").notified());
+        assertFalse(adminContactService.reply(conversation.getId(), admin.getId(), "Druga").notified(),
+            "the first answer is still unseen");
+        verify(contactMailService, times(1)).sendReplyNotice(client.getEmail(), "Jan", client.getPreferredLanguage());
+
+        contactService.markSeen(client.getId());
+        assertTrue(adminContactService.reply(conversation.getId(), admin.getId(), "Trzecia").notified());
+
+        verify(contactMailService, times(2)).sendReplyNotice(client.getEmail(), "Jan", client.getPreferredLanguage());
+        verify(contactMailService, never()).sendReply(anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void shouldNotNoticeAnOptedInPersonWhoTurnedAllMailOff() {
+        User admin = admin();
+        User client = verifiedClient("Jan", "Kowalski");
+        client.setChatReplyMail(true);
+        client.setEmailNotificationsEnabled(false);
+        ContactConversation conversation = conversationRepository.save(ContactConversation.forUser(client, Instant.now()));
+        messageRepository.save(ContactMessage.general(conversation, "Pytanie", "pl", Instant.now()));
+
+        assertFalse(adminContactService.reply(conversation.getId(), admin.getId(), "Odpowiedź").notified());
+        verify(contactMailService, never()).sendReplyNotice(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void shouldNoticeAnOptedInPersonOfAConversationTheTeamStarts() {
+        User client = verifiedClient("Ewa", "Nowak");
+        client.setChatReplyMail(true);
+
+        adminContactService.start(admin().getId(), client.getId(), "Mamy wolne miejsce w sobotę.");
+
+        verify(contactMailService).sendReplyNotice(client.getEmail(), "Ewa", client.getPreferredLanguage());
+    }
+
+    // The immediate notice IS the 48 h reminder brought forward: the hourly job must not mail the
+    // same unseen answer again two days later.
+    @Test
+    void shouldNotRemindAfter48HoursOfAnAnswerAlreadyNoticed() {
+        User admin = admin();
+        User client = verifiedClient("Jan", "Kowalski");
+        client.setChatReplyMail(true);
+        ContactConversation conversation = conversationRepository.save(ContactConversation.forUser(client, Instant.now()));
+        messageRepository.save(ContactMessage.general(conversation, "Pytanie", "pl", Instant.now()));
+        adminContactService.reply(conversation.getId(), admin.getId(), "Odpowiedź");
+        conversationRepository.flush();
+
+        reminderService.sendDue(daytimeAfter(Instant.now().plus(49, ChronoUnit.HOURS)));
+
+        verify(contactMailService, never()).sendUnseenReminder(eq(client.getEmail()), anyString(), anyString());
+    }
+
+    /** The first full hour at or after {@code from} inside the reminder's 9-20 sending window. */
+    private static Instant daytimeAfter(Instant from) {
+        Instant at = from.truncatedTo(ChronoUnit.HOURS).plus(1, ChronoUnit.HOURS);
+        while (!isDaytime(at)) at = at.plus(1, ChronoUnit.HOURS);
+        return at;
+    }
+
+    private static boolean isDaytime(Instant at) {
+        java.time.LocalTime local = at.atZone(pl.nextsteppro.climbing.domain.AppTime.WARSAW).toLocalTime();
+        return !local.isBefore(ContactUnseenReminderService.SEND_FROM) && local.isBefore(ContactUnseenReminderService.SEND_UNTIL);
     }
 
     @Test

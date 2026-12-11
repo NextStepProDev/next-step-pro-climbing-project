@@ -86,6 +86,7 @@ record ExportAccountDto(
     @Nullable String oauthProvider,
     @Nullable Instant emailVerifiedAt,
     boolean emailNotificationsEnabled,
+    boolean chatReplyMail,
     boolean newsletterSubscribed,
     @Nullable Instant newsletterSubscribedAt,
     boolean ascentsPublic,
