@@ -7,14 +7,19 @@
     <link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Next Step Pro Climbing - System rezerwacji szkoły wspinaczkowej" />
+    <!-- This file is served for every path without a prerendered head of its own (course, article,
+         login, unknown paths), so it must not name a URL: no canonical, no og:url, no hreflang.
+         data-prerendered marks tags the app sets again itself: main.tsx removes them before the
+         first render, or React would add its copies next to them (react-helmet-async on React 19
+         renders native tags and adopts nothing). scripts/prerender.mjs matches them by this exact
+         attribute order. -->
+    <meta data-prerendered name="description" content="Next Step Pro Climbing - System rezerwacji szkoły wspinaczkowej" />
     <meta name="theme-color" content="#020617" />
     <meta name="google-site-verification" content="j3Mv29tCMK-KKF5Hjfx8p19PcJtfhkxxYvPcPgUyh1I" />
-    <meta property="og:title" content="Next Step Pro Climbing" />
-    <meta property="og:description" content="System rezerwacji szkoły wspinaczkowej" />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://nextsteppro.pl" />
-    <meta property="og:image" content="https://nextsteppro.pl/og-image.jpg?v=2" />
+    <meta data-prerendered property="og:title" content="Next Step Pro Climbing" />
+    <meta data-prerendered property="og:description" content="System rezerwacji szkoły wspinaczkowej" />
+    <meta data-prerendered property="og:type" content="website" />
+    <meta data-prerendered property="og:image" content="https://nextsteppro.pl/og-image.jpg?v=2" />
     <meta property="og:image:width" content="1500" />
     <meta property="og:image:height" content="1057" />
     <title>Next Step Pro Climbing</title>

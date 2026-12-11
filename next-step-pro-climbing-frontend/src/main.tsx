@@ -53,6 +53,12 @@ const queryClient = new QueryClient({
   },
 })
 
+// The raw HTML carries a head for crawlers that do not run scripts (index.html, scripts/prerender.mjs).
+// The app sets the same tags itself, and react-helmet-async on React 19 renders native tags without
+// adopting the ones already there, so the prerendered copies go first: two canonicals on one page,
+// even identical ones, are a conflict Google may resolve by ignoring both.
+document.head.querySelectorAll('[data-prerendered]').forEach(tag => tag.remove())
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>

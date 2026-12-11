@@ -1,34 +1,40 @@
 // Head-only prerendering for static/listing routes.
 //
-// Why: the app is a client-side SPA, so nginx serves the same generic index.html
-// for every static route. To bots (incl. Googlebot) every URL looks byte-identical
-// with no <link rel="canonical"> -> Google reports "Duplicate without user-selected
-// canonical" and skips indexing. Detail pages (/aktualnosci/<id>, ...) are already
-// handled for bots by the backend OgController via nginx rewrites; only the static
-// and listing routes lack per-page <head>.
+// Why: the app is a client-side SPA, so nginx serves the same generic index.html for every route.
+// This gives the language-neutral routes their own <head> in the raw HTML: title, description,
+// og: tags, <html lang>, canonical and hreflang. Body stays SPA-rendered.
 //
-// This runs after `vite build`. It clones dist/index.html for each static route and
-// rewrites <title>, <meta name="description">, og: tags, injects <link rel="canonical">
-// and (for multilingual routes) hreflang alternates. Body stays SPA-rendered.
+// Each route is written four times, one file per URL Google may index:
+//   dist/prerender/<route>.pl.html   for /<route>?language=pl   (and en, es)
+//   dist/prerender/<route>.x.html    for the bare /<route>, the locale-adaptive x-default
+// nginx picks the file from ?language= (map $prerender_lang in nginx.conf). The links follow the
+// same rules as src/utils/seoLinks.ts (languageNeutralLinks) and the backend sitemap; the
+// architecture test prerender.test.ts holds the three together.
 //
-// Meta text mirrors each page's <PageHead> props (src/components/ui/PageHead.tsx) and
-// is read from the Polish i18n files, so the raw HTML matches what react-helmet sets
-// after hydration (no title flicker / mismatch).
+// ⚠️ dist/index.html is NOT rewritten and must never carry a canonical. nginx serves it for every
+// path without a file of its own (course, article, team member, login, unknown paths). This script
+// once wrote the home page's head into it, so every one of those pages declared the home page as
+// its canonical before React added the right one: two contradicting canonicals on every detail page.
+//
+// ⚠️ Injected tags carry data-prerendered, and main.tsx removes every such tag before the first
+// render. react-helmet-async on React 19 renders native tags and adopts nothing already in <head>,
+// so without that the page ends up with two canonicals, two hreflang sets and two descriptions.
 //
 // Resilient by design: any failure logs a warning and leaves the SPA fallback intact
 // (exit code stays 0 so the build never breaks).
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const SITE_NAME = 'Next Step Pro Climbing'
-const BASE_URL = 'https://nextsteppro.pl'
-const LANGS = ['pl', 'en', 'es']
+export const BASE_URL = 'https://nextsteppro.pl'
+export const LANGS = ['pl', 'en', 'es']
+// File suffix for the bare URL (no ?language=); must match the map default in nginx.conf.
+export const BARE = 'x'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '..')
-const distIndex = join(root, 'dist', 'index.html')
 
 function escapeAttr(s) {
   return String(s)
@@ -45,87 +51,97 @@ function escapeText(s) {
     .replace(/>/g, '&gt;')
 }
 
-function loadLocale(name) {
-  return JSON.parse(readFileSync(join(root, 'src', 'locales', 'pl', `${name}.json`), 'utf-8'))
+// path -> meta read from that language's locale files. Keys mirror the <PageHead> props on each page.
+export const ROUTES = [
+  { path: '/', meta: l => ({ title: null, description: l.home.metaDescription }) },
+  { path: '/calendar', meta: l => ({ title: l.calendar.title, description: l.calendar.metaDescription }) },
+  { path: '/kursy', meta: l => ({ title: l.common.courses.title, description: l.common.courses.metaDescription }) },
+  { path: '/aktualnosci', meta: l => ({ title: l.common.news.title, description: l.common.news.metaDescription }) },
+  { path: '/team/instruktorzy', meta: l => ({ title: l.common.team.instructors, description: l.common.team.instructorsMetaDescription }) },
+  { path: '/team/zawodnicy', meta: l => ({ title: l.common.team.competitors, description: l.common.team.competitorsMetaDescription }) },
+  { path: '/galeria', meta: l => ({ title: l.common.gallery.title, description: l.common.gallery.metaDescription }) },
+  { path: '/filmy', meta: l => ({ title: l.common.videos.title, description: l.common.videos.metaDescription }) },
+  { path: '/kontakt', meta: l => ({ title: l.common.contact.title, description: l.common.contact.metaDescription }) },
+  { path: '/faq', meta: l => ({ title: 'FAQ', description: l.faq.metaDescription }) },
+]
+
+/** Same rules as languageNeutralLinks in src/utils/seoLinks.ts. `lang` null = the bare URL. */
+export function linksFor(path, lang) {
+  const bare = `${BASE_URL}${path}`
+  return {
+    canonical: lang ? `${bare}?language=${lang}` : bare,
+    alternates: [
+      ...LANGS.map(l => ({ hrefLang: l, href: `${bare}?language=${l}` })),
+      { hrefLang: 'x-default', href: bare },
+    ],
+  }
 }
 
-try {
-  const template = readFileSync(distIndex, 'utf-8')
+/** Where the variant is written, relative to dist/. nginx: /prerender$uri.$prerender_lang.html */
+export function outputPath(path, lang) {
+  const name = path === '/' ? 'index' : path.replace(/^\//, '')
+  return `prerender/${name}.${lang ?? BARE}.html`
+}
 
-  const home = loadLocale('home')
-  const calendar = loadLocale('calendar')
-  const faq = loadLocale('faq')
-  const common = loadLocale('common')
+/**
+ * The template with the route's head. `lang` null = the bare URL: Polish text (the school's own
+ * language) under the x-default links.
+ */
+export function renderRoute(template, { path, title, description }, lang) {
+  const fullTitle = title ? `${title} | ${SITE_NAME}` : SITE_NAME
+  const links = linksFor(path, lang)
+  const desc = description ?? ''
 
-  // path -> meta. Keys mirror the <PageHead> props on each page.
-  const routes = [
-    { path: '/', title: null, description: home.metaDescription, multilang: false },
-    { path: '/calendar', title: calendar.title, description: calendar.metaDescription, multilang: false },
-    { path: '/kursy', title: common.courses.title, description: common.courses.metaDescription, multilang: true },
-    { path: '/aktualnosci', title: common.news.title, description: common.news.metaDescription, multilang: true },
-    { path: '/team/instruktorzy', title: common.team.instructors, description: common.team.instructorsMetaDescription, multilang: true },
-    { path: '/team/zawodnicy', title: common.team.competitors, description: common.team.competitorsMetaDescription, multilang: true },
-    { path: '/galeria', title: common.gallery.title, description: common.gallery.metaDescription, multilang: false },
-    { path: '/filmy', title: common.videos.title, description: common.videos.metaDescription, multilang: false },
-    { path: '/kontakt', title: common.contact.title, description: common.contact.metaDescription, multilang: false },
-    { path: '/faq', title: 'FAQ', description: faq.metaDescription, multilang: false },
-  ]
+  let html = template
+  html = html.replace(/<html lang="[^"]*"/, `<html lang="${lang ?? 'pl'}"`)
+  html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeText(fullTitle)}</title>`)
+  html = html.replace(
+    /<meta data-prerendered name="description" content="[^"]*"\s*\/?>/,
+    `<meta data-prerendered name="description" content="${escapeAttr(desc)}" />`,
+  )
+  html = html.replace(
+    /<meta data-prerendered property="og:title" content="[^"]*"\s*\/?>/,
+    `<meta data-prerendered property="og:title" content="${escapeAttr(fullTitle)}" />`,
+  )
+  html = html.replace(
+    /<meta data-prerendered property="og:description" content="[^"]*"\s*\/?>/,
+    `<meta data-prerendered property="og:description" content="${escapeAttr(desc)}" />`,
+  )
 
-  let written = 0
-  for (const route of routes) {
-    const fullTitle = route.title ? `${route.title} | ${SITE_NAME}` : SITE_NAME
-    const url = `${BASE_URL}${route.path}`
-    const desc = route.description ?? ''
-
-    let html = template
-
-    // <title>
-    html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeText(fullTitle)}</title>`)
-
-    // <meta name="description">
-    html = html.replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="description" content="${escapeAttr(desc)}" />`,
-    )
-
-    // og:title / og:description / og:url
-    html = html.replace(
-      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:title" content="${escapeAttr(fullTitle)}" />`,
-    )
-    html = html.replace(
-      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:description" content="${escapeAttr(desc)}" />`,
-    )
-    html = html.replace(
-      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:url" content="${escapeAttr(url)}" />`,
-    )
-
-    // canonical + hreflang injected before </head>
-    let inject = `    <link rel="canonical" href="${escapeAttr(url)}" />\n`
-    if (route.multilang) {
-      for (const lang of LANGS) {
-        const alt = `${url}?language=${lang}`
-        inject += `    <link rel="alternate" hreflang="${lang}" href="${escapeAttr(alt)}" />\n`
-      }
-      inject += `    <link rel="alternate" hreflang="x-default" href="${escapeAttr(`${url}?language=pl`)}" />\n`
-    }
-    html = html.replace('</head>', `${inject}  </head>`)
-
-    // Write: home overwrites dist/index.html, others go to a flat dist/<path>.html
-    // so nginx serves /faq from /faq.html with no trailing-slash redirect and the
-    // served URL matches the canonical (.../faq) exactly.
-    const outFile =
-      route.path === '/'
-        ? distIndex
-        : join(root, 'dist', `${route.path.replace(/^\//, '')}.html`)
-    mkdirSync(dirname(outFile), { recursive: true })
-    writeFileSync(outFile, html, 'utf-8')
-    written++
+  let inject = `    <meta data-prerendered property="og:url" content="${escapeAttr(links.canonical)}" />\n`
+  inject += `    <link data-prerendered rel="canonical" href="${escapeAttr(links.canonical)}" />\n`
+  for (const alt of links.alternates) {
+    inject += `    <link data-prerendered rel="alternate" hreflang="${alt.hrefLang}" href="${escapeAttr(alt.href)}" />\n`
   }
+  return html.replace('</head>', `${inject}  </head>`)
+}
 
-  console.log(`[prerender] generated ${written} static route page(s)`)
-} catch (err) {
-  console.warn(`[prerender] skipped (SPA fallback kept): ${err?.message ?? err}`)
+export function loadLocales(lang) {
+  const read = name => JSON.parse(readFileSync(join(root, 'src', 'locales', lang, `${name}.json`), 'utf-8'))
+  return { home: read('home'), calendar: read('calendar'), faq: read('faq'), common: read('common') }
+}
+
+function main() {
+  try {
+    const template = readFileSync(join(root, 'dist', 'index.html'), 'utf-8')
+    const locales = Object.fromEntries(LANGS.map(l => [l, loadLocales(l)]))
+
+    let written = 0
+    for (const route of ROUTES) {
+      for (const lang of [...LANGS, null]) {
+        const meta = route.meta(locales[lang ?? 'pl'])
+        const outFile = join(root, 'dist', outputPath(route.path, lang))
+        mkdirSync(dirname(outFile), { recursive: true })
+        writeFileSync(outFile, renderRoute(template, { path: route.path, ...meta }, lang), 'utf-8')
+        written++
+      }
+    }
+    console.log(`[prerender] generated ${written} static route page(s)`)
+  } catch (err) {
+    console.warn(`[prerender] skipped (SPA fallback kept): ${err?.message ?? err}`)
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main()
 }
