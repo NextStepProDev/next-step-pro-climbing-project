@@ -25,6 +25,8 @@ export interface User {
   // athlete until they pass the one-time consent screen — the calendar API 409s without it.
   trainingConsentGiven: boolean
   emailNotificationsEnabled: boolean
+  // Opt-in (V113): mail as soon as the team answers in the chat; counts only while the above is on
+  chatReplyMail: boolean
   // Opt-out: everyone is on the public recent-ascents list unless they switch this off
   ascentsPublic: boolean
   preferredLanguage: string
@@ -1285,8 +1287,10 @@ export interface AdminConversationUpdate {
 
 export interface ContactReplyResult {
   message: AdminConversationMessage
-  /** True for a guest (mail is the only way to them); false for an account — the chat never mails. */
+  /** True for a guest (mail is the only way to them); false for an account — the chat never mails its content. */
   mailed: boolean
+  // An account holder who opted in (V113) got the content-free "a reply is waiting" mail
+  notified: boolean
 }
 
 /** The team wrote first. `conversationId` is the person's existing conversation when they had one. */

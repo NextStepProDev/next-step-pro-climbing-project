@@ -134,6 +134,22 @@ public class UserController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Mail on a chat reply",
+        description = "Opt-in: a content-free mail as soon as the team answers in the chat, instead of "
+            + "the 48 h reminder. Has effect only while e-mail notifications are on.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Preference updated"),
+        @ApiResponse(responseCode = "401", description = "User not authenticated")
+    })
+    @PutMapping("/me/notifications/chat-replies")
+    public ResponseEntity<Void> updateChatReplyMail(
+            @Parameter(hidden = true) @CurrentUserId UUID userId,
+            @Valid @RequestBody UpdateNotificationsRequest request) {
+
+        userService.updateChatReplyMail(userId, request.enabled());
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "Public visibility of my ascents",
         description = "Switches this climber in or out of the public recent-ascents list on the "
             + "news page. Opt-out: everyone is listed by default, and turning it off removes every "
@@ -312,6 +328,7 @@ public class UserController {
             user.isAthlete(),
             user.hasTrainingConsent(),
             user.isEmailNotificationsEnabled(),
+            user.isChatReplyMail(),
             user.isAscentsPublic(),
             user.getPreferredLanguage(),
             user.isNewsletterSubscribed(),
@@ -336,6 +353,7 @@ record UserProfileDto(
     @Schema(description = "Whether the user is a coach-designated athlete (personal training calendar)") boolean isAthlete,
     @Schema(description = "Whether the athlete gave explicit consent to training-calendar data processing (drives the one-time consent screen)") boolean trainingConsentGiven,
     @Schema(description = "Whether email notifications are enabled") boolean emailNotificationsEnabled,
+    @Schema(description = "Whether a team answer in the chat mails right away (opt-in, V113; only while email notifications are on)") boolean chatReplyMail,
     @Schema(description = "Whether this climber's ascents appear on the public recent-ascents list (opt-out, default true)") boolean ascentsPublic,
     @Schema(description = "Preferred language (pl, en, es)") String preferredLanguage,
     @Schema(description = "Whether subscribed to the newsletter") boolean newsletterSubscribed,

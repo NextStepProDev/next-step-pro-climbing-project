@@ -59,6 +59,9 @@
     "title": "Notificaciones por email",
     "reservations": "Notificaciones de reservas",
     "description": "Confirmaciones de reservas y cancelaciones, cambios de horario, invitaciones, avisos de la lista de espera y un recordatorio de una respuesta del chat que no hayas leído en 2 días. Si cancelamos tu reserva, te escribiremos siempre.",
+    "chatReplies": "Correo en cuanto respondamos en el chat",
+    "chatRepliesHint": "Sin el contenido del mensaje — solo el aviso de que hay una respuesta y un enlace al chat. Un solo correo hasta que mires el chat. Sustituye al recordatorio a los 2 días.",
+    "chatRepliesNeedsMail": "Solo funciona con las notificaciones de reservas de arriba activadas.",
     "success": "Configuración de notificaciones guardada"
   },
   "newsletter": {

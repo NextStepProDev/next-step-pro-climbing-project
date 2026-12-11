@@ -261,6 +261,14 @@ public class UserService {
         userRepository.save(user);
     }
 
+    public void updateChatReplyMail(UUID userId, boolean enabled) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+
+        user.setChatReplyMail(enabled);
+        userRepository.save(user);
+    }
+
     /**
      * Adds or removes this climber from the public recent-ascents list.
      *

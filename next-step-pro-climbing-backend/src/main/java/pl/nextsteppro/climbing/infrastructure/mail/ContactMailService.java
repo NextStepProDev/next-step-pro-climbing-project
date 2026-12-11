@@ -176,6 +176,33 @@ public class ContactMailService {
         mailDispatcher.sendHtml(to, subject, html);
     }
 
+    /**
+     * The team answered in the chat and the person asked to hear about it right away (V113). The
+     * same shape as {@link #sendUnseenReminder} - no content, a button to the chat - only sent at
+     * once instead of after 48 h.
+     */
+    @Async("mailExecutor")
+    public void sendReplyNotice(String to, String firstName, String language) {
+        String subject = msg.getForLang("email.contact.notice.subject", language);
+        String html = page("""
+                        <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
+                        <p style="color: #333; font-size: 15px;">%s</p>
+                        <div style="margin-top: 20px; text-align: center;">
+                            <a href="%s" style="display: inline-block; padding: 12px 28px; background: #334155; color: white; text-decoration: none; border-radius: 8px; font-size: 15px; font-weight: bold;">%s</a>
+                        </div>
+                        <p style="margin-top: 20px; color: #6b7280; font-size: 13px;">%s</p>
+                        <p style="color: #666; font-size: 14px; margin-top: 20px;">%s</p>
+            """.formatted(
+            esc(msg.getForLang("email.contact.unseen.greeting", language, firstName)),
+            esc(msg.getForLang("email.contact.notice.body", language)),
+            siteUrl + "/my-reservations?tab=messages",
+            esc(msg.getForLang("email.contact.unseen.cta", language)),
+            esc(msg.getForLang("email.contact.notice.hint", language)),
+            esc(msg.getForLang("email.reservation.team", language))
+        ));
+        mailDispatcher.sendHtml(to, subject, html);
+    }
+
     private String subjectTag(Context context) {
         return switch (context.type()) {
             case "COURSE" -> msg.getForLang("email.contact.tag.course", ADMIN_LANG, nullToEmpty(context.courseTitle()));

@@ -168,7 +168,7 @@ describe('AdminMessagesPanel', () => {
 
   it('says whether the reply went out by mail or only into the app', async () => {
     const user = userEvent.setup()
-    reply.mockResolvedValueOnce({ message: staffMessage('r-1', 'Odpowiedź'), mailed: false })
+    reply.mockResolvedValueOnce({ message: staffMessage('r-1', 'Odpowiedź'), mailed: false, notified: false })
     renderPanel('/admin/messages?conversation=c-user')
 
     await user.type(await screen.findByLabelText('contactMessages.reply'), 'Odpowiedź')
@@ -176,6 +176,17 @@ describe('AdminMessagesPanel', () => {
 
     expect(reply).toHaveBeenCalledWith('c-user', 'Odpowiedź')
     expect(await screen.findByText('contactMessages.sentInAppOnly')).toBeInTheDocument()
+  })
+
+  it('says when an account holder who opted in was told by mail that a reply is waiting', async () => {
+    const user = userEvent.setup()
+    reply.mockResolvedValueOnce({ message: staffMessage('r-1', 'Odpowiedź'), mailed: false, notified: true })
+    renderPanel('/admin/messages?conversation=c-user')
+
+    await user.type(await screen.findByLabelText('contactMessages.reply'), 'Odpowiedź')
+    await user.click(screen.getByText('contactMessages.send'))
+
+    expect(await screen.findByText('contactMessages.sentInAppNotified')).toBeInTheDocument()
   })
 
   it('never carries a half-written reply over to another person', async () => {
@@ -291,7 +302,7 @@ describe('AdminMessagesPanel — message centre', () => {
   })
 
   it('renders formatting in a message bubble', async () => {
-    reply.mockResolvedValueOnce({ message: staffMessage('r-2', '**Tak**, w sobotę'), mailed: true })
+    reply.mockResolvedValueOnce({ message: staffMessage('r-2', '**Tak**, w sobotę'), mailed: true, notified: false })
     const user = userEvent.setup()
     renderPanel('/admin/messages?conversation=c-guest')
 
@@ -381,7 +392,7 @@ describe('AdminMessagesPanel — message centre', () => {
 describe('AdminMessagesPanel — chat window', () => {
   it('shows a sent reply at once, from the answer, without re-reading the conversation', async () => {
     const user = userEvent.setup()
-    reply.mockResolvedValueOnce({ message: staffMessage('r-1', 'Tak, w sobotę'), mailed: true })
+    reply.mockResolvedValueOnce({ message: staffMessage('r-1', 'Tak, w sobotę'), mailed: true, notified: false })
     renderPanel('/admin/messages?conversation=c-guest')
 
     await user.type(await screen.findByLabelText('contactMessages.reply'), 'Tak, w sobotę')
@@ -442,6 +453,7 @@ describe('AdminMessagesPanel — files', () => {
         sizeBytes: 10, width: null, height: null, expiresAt: '2027-11-22T10:00:00Z', canDelete: true,
       }] },
       mailed: false,
+      notified: false,
     })
     const { container } = renderPanel('/admin/messages?conversation=c-user')
     await screen.findByText('comments.fileAdd')

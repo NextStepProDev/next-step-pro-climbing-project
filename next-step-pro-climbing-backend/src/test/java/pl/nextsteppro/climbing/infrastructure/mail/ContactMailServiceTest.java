@@ -48,6 +48,19 @@ class ContactMailServiceTest {
         assertEquals(-1, body.indexOf("email.contact.reply"), "no part of the reply mail, which carries the message");
     }
 
+    @Test
+    void shouldNoticeAnAnswerWithALinkToTheChatAndNoContent() {
+        service.sendReplyNotice("ala@example.com", "<b>Ala</b>", "en");
+
+        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
+        verify(dispatcher).sendHtml(eq("ala@example.com"), eq("email.contact.notice.subject"), html.capture());
+        String body = html.getValue();
+        assertTrue(body.contains("href=\"" + appConfig.getSiteUrl() + "/my-reservations?tab=messages\""), "the way into the chat");
+        assertTrue(body.contains("email.contact.notice.hint"), "where this mail is turned off");
+        assertTrue(body.contains("&lt;b&gt;Ala&lt;/b&gt;"), "the name is data, never markup");
+        assertEquals(-1, body.indexOf("email.contact.reply"), "no part of the reply mail, which carries the message");
+    }
+
     // The team's notice of a chat message names who wrote and links to the conversation, but the
     // message itself stays in the app - and no Reply-To, since an inbox answer never reaches the chat.
     @Test

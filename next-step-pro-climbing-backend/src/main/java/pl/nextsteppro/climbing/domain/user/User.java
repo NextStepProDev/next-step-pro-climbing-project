@@ -65,6 +65,14 @@ public class User {
     private boolean emailNotificationsEnabled = true;
 
     /**
+     * Opt-in (V113): a content-free mail as soon as the team answers in the chat, instead of the
+     * 48 h reminder. Only counts while {@link #emailNotificationsEnabled} is on - see
+     * {@link #wantsChatReplyMail()}.
+     */
+    @Column(name = "chat_reply_mail", nullable = false)
+    private boolean chatReplyMail = false;
+
+    /**
      * Whether this climber's ascents appear on the public "recent ascents" list, by name.
      *
      * <p>Opt-OUT (default true): the list is meant to be alive from day one. Publishing a name is
@@ -333,6 +341,23 @@ public class User {
 
     public void setEmailNotificationsEnabled(boolean emailNotificationsEnabled) {
         this.emailNotificationsEnabled = emailNotificationsEnabled;
+    }
+
+    /** The stored choice, shown in the settings whatever the main switch says. */
+    public boolean isChatReplyMail() {
+        return chatReplyMail;
+    }
+
+    public void setChatReplyMail(boolean chatReplyMail) {
+        this.chatReplyMail = chatReplyMail;
+    }
+
+    /**
+     * Whether a team answer in the chat mails this person right away. The main e-mail switch wins:
+     * turning all notifications off must not leave one kind still coming.
+     */
+    public boolean wantsChatReplyMail() {
+        return chatReplyMail && emailNotificationsEnabled;
     }
 
     public boolean isNewsletterSubscribed() {

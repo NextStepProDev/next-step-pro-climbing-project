@@ -439,6 +439,12 @@ export const authApi = {
       method: 'PUT',
       body: JSON.stringify({ enabled }),
     }),
+  /** Opt-in: a content-free mail as soon as the team answers in the chat (V113). */
+  updateChatReplyMail: (enabled: boolean) =>
+    fetchApi<void>('/user/me/notifications/chat-replies', {
+      method: 'PUT',
+      body: JSON.stringify({ enabled }),
+    }),
   logoutAllDevices: () =>
     fetchApi<void>('/user/me/logout-all', { method: 'POST' }),
   updateLanguage: (language: string) =>

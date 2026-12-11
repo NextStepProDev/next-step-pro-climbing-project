@@ -44,6 +44,8 @@ export function SettingsPage() {
       <ChangePasswordSection />
       <NotificationsSection
         enabled={user?.emailNotificationsEnabled ?? true}
+        chatReplyMail={user?.chatReplyMail ?? false}
+        showChat={!user?.isAdmin}
         onUpdated={refreshUser}
       />
       <AscentVisibilitySection
@@ -474,15 +476,29 @@ function ChangePasswordSection() {
 
 function NotificationsSection({
   enabled,
+  chatReplyMail,
+  showChat,
   onUpdated,
 }: {
   enabled: boolean
+  chatReplyMail: boolean
+  // Admins have no chat of their own, so the switch would promise them nothing.
+  showChat: boolean
   onUpdated: () => Promise<void>
 }) {
   const { t } = useTranslation('settings')
   const { showToast } = useToast()
   const mutation = useMutation({
     mutationFn: (newEnabled: boolean) => authApi.updateNotifications(newEnabled),
+    onSuccess: async () => {
+      await onUpdated()
+      showToast(t('notifications.success'))
+    },
+  })
+  // Opt-in (V113), off by default. The main switch wins on the server, so while it is off this one
+  // is shown greyed out with its stored value: switching mail back on restores the earlier choice.
+  const chatMutation = useMutation({
+    mutationFn: (next: boolean) => authApi.updateChatReplyMail(next),
     onSuccess: async () => {
       await onUpdated()
       showToast(t('notifications.success'))
@@ -503,6 +519,22 @@ function NotificationsSection({
         <p className="text-sm text-rose-400/80 mt-2">
           {getErrorMessage(mutation.error)}
         </p>
+      )}
+      {showChat && (
+        <div className="mt-5 pt-5 border-t border-surface-800">
+          <SettingSwitch
+            label={t('notifications.chatReplies')}
+            hint={enabled ? t('notifications.chatRepliesHint') : t('notifications.chatRepliesNeedsMail')}
+            checked={chatReplyMail}
+            disabled={!enabled || chatMutation.isPending}
+            onChange={(value) => chatMutation.mutate(value)}
+          />
+          {chatMutation.isError && (
+            <p className="text-sm text-rose-400/80 mt-2">
+              {getErrorMessage(chatMutation.error)}
+            </p>
+          )}
+        </div>
       )}
     </section>
   )
@@ -730,7 +762,7 @@ function SettingSwitch({ label, hint, checked, disabled, onChange }: {
           aria-describedby={`${id}-hint`}
           className="sr-only peer"
         />
-        <div className="w-11 h-6 bg-surface-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-500"></div>
+        <div className="w-11 h-6 bg-surface-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-500 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
       </label>
     </div>
   )

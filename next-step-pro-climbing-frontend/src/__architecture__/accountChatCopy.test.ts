@@ -22,6 +22,7 @@ const ACCOUNT_ONLY_COPY: Array<[string, string]> = [
   ['reservations.json', 'messages.hint'],
   ['admin.json', 'contactMessages.replyHintUser'],
   ['admin.json', 'contactMessages.sentInAppOnly'],
+  ['admin.json', 'contactMessages.sentInAppNotified'],
   ['admin.json', 'contactMessages.pickHint'],
   ['admin.json', 'users.detail.writeHint'],
 ]
@@ -41,6 +42,10 @@ const NEGATED = /(?<!\p{L})(bez|no|sin|nie wysyłamy|don't send|no la enviamos)(
 // a clause that announces it is honest. It does not excuse any OTHER clause.
 const REMINDER = /przypom\p{L}*|remind\p{L}*|recordatorio\p{L}*|recordar\p{L}*/iu
 
+// The opt-in "a reply is waiting" notice (V113) carries no content either - a clause that says so
+// in the same breath is honest. Like the reminder, it does not excuse any OTHER clause.
+const CONTENT_FREE = /bez treści|no content|without the (?:message|content)|sin (?:el )?contenido/iu
+
 /**
  * Judged clause by clause: one denial ("we don't send it by e-mail") must not excuse a promise
  * elsewhere in the same text ("…; the reply arrives by e-mail").
@@ -50,7 +55,7 @@ function promisesMail(text: string): boolean {
   const prose = text.replace(/\{\{[^}]+\}\}/g, '')
   return prose
     .split(/[.;—]|\s-\s/)
-    .some((clause) => MAIL_WORD.test(clause) && !NEGATED.test(clause) && !REMINDER.test(clause))
+    .some((clause) => MAIL_WORD.test(clause) && !NEGATED.test(clause) && !REMINDER.test(clause) && !CONTENT_FREE.test(clause))
 }
 
 function lookup(file: string, lang: string, path: string): unknown {
@@ -85,6 +90,8 @@ describe('account chat copy matcher', () => {
     // One denial must not excuse a promise in another clause of the same text
     'Nie wysyłamy jej mailem — ale odpowiedź przyjdzie mailem.',
     "We don't send it by e-mail; the reply arrives by e-mail.",
+    // A content-free clause must not excuse a promise of the message in another clause
+    'Odpowiedź przyjdzie mailem — bez treści w powiadomieniu.',
   ])('should catch a promise of mail: %s', (text) => {
     expect(promisesMail(text)).toBe(true)
   })
@@ -100,6 +107,9 @@ describe('account chat copy matcher', () => {
     'Nie wysyłamy jej mailem — po 2 dniach bez odczytu przypomnimy mailem.',
     "We don't send it by e-mail — if it stays unread for 2 days, we send a reminder by e-mail.",
     'No la enviamos por correo — si sigue sin leer 2 días, te enviamos un recordatorio por correo.',
+    // The opt-in notice (V113) carries no content
+    'Zapisano w czacie — klient dostał mail, że czeka odpowiedź (bez treści).',
+    'Saved in the chat — the client got an e-mail that a reply is waiting (no content).',
   ])('should let a denial of mail through: %s', (text) => {
     expect(promisesMail(text)).toBe(false)
   })

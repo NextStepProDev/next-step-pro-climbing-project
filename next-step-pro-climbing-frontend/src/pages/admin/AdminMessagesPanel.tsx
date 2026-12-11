@@ -538,7 +538,9 @@ function ConversationDetail({ conversationId, onBack, onDeleted, onDirtyChange }
           // Both outcomes are success: an account holder's reply staying in the app is the design,
           // not a missed mail, so it must not wear the warning colour.
           <p role="status" className="text-sm text-green-400">
-            {lastResult.mailed ? t('contactMessages.sentMailed') : t('contactMessages.sentInAppOnly')}
+            {lastResult.mailed
+              ? t('contactMessages.sentMailed')
+              : lastResult.notified ? t('contactMessages.sentInAppNotified') : t('contactMessages.sentInAppOnly')}
           </p>
         )}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

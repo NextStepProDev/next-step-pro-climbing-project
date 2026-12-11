@@ -141,6 +141,7 @@ public class AdminContactService {
         ContactConversation conversation = conversationRepository.save(ContactConversation.startedByStaff(person, now));
         ContactMessage first = messageRepository.save(
             ContactMessage.reply(conversation, admin, body, person.getPreferredLanguage(), now));
+        noticePerson(conversation, person, true, now);
         return new StartConversationResultDto(conversation.getId(), AdminConversationMessageDto.from(first, List.of()));
     }
 
@@ -173,20 +174,43 @@ public class AdminContactService {
                 .map(ContactMessage::getLanguage).orElse("pl");
 
         Instant now = Instant.now();
+        // Read BEFORE the reply is recorded: had the person seen everything the team wrote?
+        boolean personHadSeenEverything = !conversation.isUnseenByUser();
         ContactMessage reply = messageRepository.save(ContactMessage.reply(conversation, admin, body, language, now));
         List<ContactMessageFile> saved = attachments.isEmpty() ? List.of() : files.attach(reply, attachments);
         conversation.recordReply(now);
 
         // A guest has no other way to read the answer, so they always get it by mail. An account
         // holder's conversation is an in-app chat: they wrote signed in, so they read the answer
-        // signed in - the unread dot lights and no mail goes, whatever their notification switch.
+        // signed in - the unread dot lights and the content is never mailed.
         boolean mailed = owner == null;
+        boolean notified = false;
         if (mailed) {
             // Never null here: a guest's reply cannot be files only (refused above).
             mailService.sendReply(Objects.requireNonNull(conversation.getGuestEmail()), Objects.requireNonNull(conversation.getGuestName()),
                 Objects.requireNonNull(body), language);
+        } else {
+            notified = noticePerson(conversation, owner, personHadSeenEverything, now);
         }
-        return new ReplyResultDto(AdminConversationMessageDto.from(reply, saved), mailed);
+        return new ReplyResultDto(AdminConversationMessageDto.from(reply, saved), mailed, notified);
+    }
+
+    /**
+     * The opt-in "an answer is waiting" mail (V113): content-free, one per unseen stretch - the
+     * first answer after the person last looked mails, the next ones wait until they open the chat.
+     * It is the 48 h reminder brought forward, so it is stamped as that reminder: the hourly job
+     * must not mail the same unseen answer a second time.
+     *
+     * @return whether the mail went out
+     */
+    private boolean noticePerson(ContactConversation conversation, User person, boolean personHadSeenEverything,
+                                 Instant now) {
+        if (!personHadSeenEverything || !person.isEmailVerified() || person.isAdmin() || !person.wantsChatReplyMail()) {
+            return false;
+        }
+        conversation.markUnseenReminderSent(now);
+        mailService.sendReplyNotice(person.getEmail(), person.getFirstName(), person.getPreferredLanguage());
+        return true;
     }
 
     @Transactional(readOnly = true)

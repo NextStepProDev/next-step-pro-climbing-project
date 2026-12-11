@@ -92,10 +92,12 @@ record AdminMessagePageDto(List<AdminConversationMessageDto> messages, boolean h
 record AdminConversationUpdateDto(ConversationSummaryDto summary, List<AdminConversationMessageDto> messages) {}
 
 /**
- * @param mailed whether the reply went out by mail - true for a guest, false for an account
- *               holder, whose conversation is an in-app chat that never mails
+ * @param mailed   whether the reply itself went out by mail - true for a guest only; an account
+ *                 holder's conversation is an in-app chat that never mails its content
+ * @param notified whether an account holder got the content-free "an answer is waiting" mail
+ *                 they opted into (V113)
  */
-record ReplyResultDto(AdminConversationMessageDto message, boolean mailed) {}
+record ReplyResultDto(AdminConversationMessageDto message, boolean mailed, boolean notified) {}
 
 record ReplyRequest(@NotBlank @Size(max = ContactMessage.MAX_BODY_LENGTH) String body) {}
 
