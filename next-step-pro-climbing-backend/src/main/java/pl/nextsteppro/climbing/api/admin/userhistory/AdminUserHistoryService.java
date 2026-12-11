@@ -183,6 +183,7 @@ public class AdminUserHistoryService {
             user.getOauthProvider(),
             user.getPreferredLanguage(),
             user.isEmailNotificationsEnabled(),
+            user.isChatReplyMail(),
             user.isNewsletterSubscribed(),
             user.isNewsletterChoiceMade(),
             user.getNewsletterSubscribedAt(),

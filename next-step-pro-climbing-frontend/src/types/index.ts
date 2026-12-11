@@ -84,6 +84,8 @@ export interface UserDetail {
   oauthProvider: string | null
   preferredLanguage: string
   emailNotificationsEnabled: boolean
+  // Opt-in (V113): mail right after a team reply in the chat
+  chatReplyMail: boolean
   newsletterSubscribed: boolean
   newsletterChoiceMade: boolean
   newsletterSubscribedAt: string | null

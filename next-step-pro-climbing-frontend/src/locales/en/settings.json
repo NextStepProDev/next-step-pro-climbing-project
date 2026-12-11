@@ -61,7 +61,7 @@
     "description": "Booking and cancellation confirmations, schedule changes, invitations, waitlist notifications and a reminder of a chat reply you haven't read for 2 days. If we cancel your booking, we always email you.",
     "chatReplies": "E-mail me as soon as you reply in the chat",
     "chatRepliesHint": "Without the message itself — only that a reply is waiting, and a link to the chat. One e-mail until you look into the chat. Replaces the reminder after 2 days.",
-    "chatRepliesNeedsMail": "Works only while the booking notifications above are on.",
+    "chatRepliesNeedsMail": "Works only while the reservation notifications above are on.",
     "success": "Notification settings saved"
   },
   "newsletter": {

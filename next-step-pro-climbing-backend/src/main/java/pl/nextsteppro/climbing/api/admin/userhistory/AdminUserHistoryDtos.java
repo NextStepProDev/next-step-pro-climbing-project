@@ -40,6 +40,7 @@ record UserDetailDto(
     @Nullable String oauthProvider,
     String preferredLanguage,
     boolean emailNotificationsEnabled,
+    boolean chatReplyMail,
     boolean newsletterSubscribed,
     boolean newsletterChoiceMade,
     @Nullable Instant newsletterSubscribedAt,
