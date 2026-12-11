@@ -56,7 +56,8 @@ public class ContactMailService {
     /**
      * Forwards a guest's new message to the team. Reply-To is the writer, so "Reply" in the team's
      * inbox answers them directly - that path works even if nobody ever opens the panel.
-     * An account holder's message is never mailed: that conversation lives in the app only.
+     * An account holder's message is never mailed: that conversation lives in the app only, and
+     * the team hears of it through {@link #sendAccountInboundNotice}.
      */
     @Async("mailExecutor")
     public void sendInboundToStaff(UUID conversationId, String senderName, String senderEmail,
@@ -91,6 +92,34 @@ public class ContactMailService {
         ));
         for (String to : AdminRecipients.resolve(adminEmailConfig, appConfig)) {
             mailDispatcher.sendHtmlWithReplyTo(to, subject, html, senderEmail);
+        }
+    }
+
+    /**
+     * An account holder wrote in the chat and the team had read everything before. Deliberately
+     * WITHOUT the message (the chat's content stays in the app, the same rule as
+     * {@link #sendUnseenReminder}) and without Reply-To: an answer from the inbox would never
+     * reach the chat, so the mail sends the team to the panel instead.
+     */
+    @Async("mailExecutor")
+    public void sendAccountInboundNotice(UUID conversationId, String senderName) {
+        String subject = msg.getForLang("email.contact.chat.subject", ADMIN_LANG, senderName);
+        String html = page("""
+                        <h2 style="color: #312e2b; margin-top: 0;">%s</h2>
+                        <p style="color: #333; font-size: 15px;">%s</p>
+                        <div style="margin-top: 20px; text-align: center;">
+                            <a href="%s" style="display: inline-block; padding: 12px 28px; background: #334155; color: white; text-decoration: none; border-radius: 8px; font-size: 15px; font-weight: bold;">%s</a>
+                        </div>
+                        <p style="margin-top: 20px; color: #6b7280; font-size: 13px;">%s</p>
+            """.formatted(
+            esc(msg.getForLang("email.contact.chat.title", ADMIN_LANG, senderName)),
+            esc(msg.getForLang("email.contact.chat.body", ADMIN_LANG)),
+            siteUrl + "/admin/messages?conversation=" + conversationId,
+            esc(msg.getForLang("email.contact.admin.cta", ADMIN_LANG)),
+            esc(msg.getForLang("email.contact.chat.hint", ADMIN_LANG))
+        ));
+        for (String to : AdminRecipients.resolve(adminEmailConfig, appConfig)) {
+            mailDispatcher.sendHtml(to, subject, html);
         }
     }
 

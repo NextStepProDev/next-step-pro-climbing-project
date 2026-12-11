@@ -48,6 +48,29 @@ class ContactMailServiceTest {
         assertEquals(-1, body.indexOf("email.contact.reply"), "no part of the reply mail, which carries the message");
     }
 
+    // The team's notice of a chat message names who wrote and links to the conversation, but the
+    // message itself stays in the app - and no Reply-To, since an inbox answer never reaches the chat.
+    @Test
+    void shouldTellTheTeamWhoWroteInTheChatWithoutTheMessage() {
+        AdminEmailConfig admins = mock(AdminEmailConfig.class);
+        when(admins.getAdminEmails()).thenReturn(java.util.Set.of("trener@example.com"));
+        var withAdmins = new ContactMailService(dispatcher, appConfig, admins, msg);
+        java.util.UUID conversationId = java.util.UUID.randomUUID();
+
+        withAdmins.sendAccountInboundNotice(conversationId, "<b>Jan</b> Kowalski");
+
+        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
+        verify(dispatcher).sendHtml(eq("trener@example.com"), eq("email.contact.chat.subject <b>Jan</b> Kowalski"),
+            html.capture());
+        String body = html.getValue();
+        assertTrue(body.contains("href=\"" + appConfig.getSiteUrl() + "/admin/messages?conversation=" + conversationId + "\""),
+            "the way into the conversation");
+        assertTrue(body.contains("&lt;b&gt;Jan&lt;/b&gt; Kowalski"), "the name is data, never markup");
+        assertFalse(body.contains("<b>Jan</b>"));
+        assertTrue(body.contains("email.contact.chat.hint"), "says that further messages stay silent");
+        verify(dispatcher, org.mockito.Mockito.never()).sendHtmlWithReplyTo(anyString(), anyString(), anyString(), anyString());
+    }
+
     // The reply is written in the panel's rich-text editor: a guest must get the formatting, not
     // raw **markers** - and what the editor cannot produce (<script>) stays text.
     @Test
