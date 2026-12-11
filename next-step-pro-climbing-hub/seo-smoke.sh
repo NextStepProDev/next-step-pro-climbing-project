@@ -30,12 +30,20 @@ fail() { echo "FAIL $1"; FAILED=1; }
 
 get() { curl -sS -m 15 "$@"; }
 
+# ⚠️ Search a captured body with a here-string, never `echo "$BODY" | grep -q`. grep -q exits on
+# the first match and closes the pipe; once the body outgrows what echo writes before that (the
+# multilingual sitemap is ~55 KB), echo dies of SIGPIPE and pipefail reports the pipeline as failed
+# although grep matched. A positive check then fails a healthy deploy, and a negative one (3b)
+# passes when it should fail.
+contains()  { grep -q  -- "$2" <<<"$1"; }
+containsi() { grep -qi -- "$2" <<<"$1"; }
+
 echo "SEO smoke against ${BASE}"
 echo "---"
 
 # 1. robots.txt sanity -------------------------------------------------------
 ROBOTS=$(get "${BASE}/robots.txt" || true)
-if echo "$ROBOTS" | grep -qi "^Sitemap:"; then
+if containsi "$ROBOTS" "^Sitemap:"; then
   pass "robots.txt advertises a Sitemap:"
 else
   fail "robots.txt is missing the Sitemap: line"
@@ -68,7 +76,7 @@ fi
 
 # 2. sitemap.xml reachable & well-formed-ish ---------------------------------
 SITEMAP=$(get "${BASE}/sitemap.xml" || true)
-if echo "$SITEMAP" | grep -q "<urlset"; then
+if contains "$SITEMAP" "<urlset"; then
   pass "sitemap.xml served with <urlset>"
 else
   fail "sitemap.xml missing or has no <urlset> root"
@@ -77,7 +85,7 @@ fi
 # 3. THE bot-UA loop guard ---------------------------------------------------
 # Pull a real published detail page straight from the sitemap so this stays
 # correct as content changes (no hardcoded IDs).
-DETAIL_URL=$(echo "$SITEMAP" | grep -oE "https?://[^<]+/(aktualnosci|kursy|team/(instruktorzy|zawodnicy))/[a-f0-9-]+" | head -1)
+DETAIL_URL=$(grep -m1 -oE "https?://[^<\"]+/(aktualnosci|kursy|team/(instruktorzy|zawodnicy))/[a-f0-9-]+" <<<"$SITEMAP")
 
 if [ -z "$DETAIL_URL" ]; then
   echo "WARN no published detail page found in sitemap — skipping crawler-loop check"
@@ -88,7 +96,7 @@ else
 
   # 3a. Social scraper MUST receive the server-rendered OG stub.
   FB_BODY=$(get -A "$FB_UA" "${BASE}${DPATH}" || true)
-  if echo "$FB_BODY" | grep -qi 'property="og:title"'; then
+  if containsi "$FB_BODY" 'property="og:title"'; then
     pass "social scraper (facebookexternalhit) gets the OG stub"
   else
     fail "social scraper did NOT get OG tags — link previews broken"
@@ -98,7 +106,7 @@ else
   # A meta-refresh served to Googlebot is the exact signature of the $is_bot
   # loop that deindexes pages.
   G_BODY=$(get -A "$GOOGLE_UA" "${BASE}${DPATH}" || true)
-  if echo "$G_BODY" | grep -qi 'http-equiv="refresh"'; then
+  if containsi "$G_BODY" 'http-equiv="refresh"'; then
     fail "search crawler got a meta-refresh — \$is_bot LOOP (GSC redirect error risk)"
   else
     pass "search crawler (Googlebot) gets the SPA, no meta-refresh loop"
