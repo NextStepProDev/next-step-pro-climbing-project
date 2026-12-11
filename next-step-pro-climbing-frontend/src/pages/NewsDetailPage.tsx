@@ -104,8 +104,12 @@ export function NewsDetailPage() {
       <PageHead
         title={article.title}
         description={article.blocks.find(b => b.blockType === 'TEXT' && b.content)?.content?.replace(/<[^>]*>/g, '').slice(0, 160) ?? undefined}
-        path={`/aktualnosci/${newsId}`}
+        path={`/aktualnosci/${article.id}`}
         ogImage={article.thumbnailUrl ?? undefined}
+        record={{
+          language: article.language,
+          translations: translations?.map(tr => ({ path: `/aktualnosci/${tr.id}`, language: tr.language })),
+        }}
       />
       <Helmet>
         <script type="application/ld+json">{JSON.stringify({
@@ -119,7 +123,7 @@ export function NewsDetailPage() {
             name: 'Next Step Pro Climbing',
             url: 'https://nextsteppro.pl',
           },
-          mainEntityOfPage: `https://nextsteppro.pl/aktualnosci/${newsId}`,
+          mainEntityOfPage: `https://nextsteppro.pl/aktualnosci/${article.id}?language=${article.language}`,
           inLanguage: article.language,
         })}</script>
       </Helmet>

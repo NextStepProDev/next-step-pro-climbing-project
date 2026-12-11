@@ -33,7 +33,7 @@ export function FAQPage() {
 
   return (
     <div className="min-h-screen bg-surface-950">
-      <PageHead title="FAQ" description={t('metaDescription')} />
+      <PageHead title="FAQ" description={t('metaDescription')} path="/faq" multilingual />
       {/* Hero */}
       <div className="relative overflow-hidden bg-gradient-to-b from-surface-900 to-surface-950 border-b border-surface-800">
         <div className="absolute inset-0 opacity-5">

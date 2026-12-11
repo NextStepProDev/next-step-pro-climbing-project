@@ -110,7 +110,7 @@ export function CourseDetailPage() {
         price: course.price.replace(/[^\d.,]/g, '').replace(',', '.'),
         priceCurrency: currency,
         availability: 'https://schema.org/InStock',
-        url: `https://nextsteppro.pl/kursy/${courseId}`,
+        url: `https://nextsteppro.pl/kursy/${course.id}?language=${course.language}`,
       },
     }),
     inLanguage: course.language,
@@ -118,7 +118,16 @@ export function CourseDetailPage() {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-3xl">
-      <PageHead title={course.title} description={metaDescription} path={`/kursy/${courseId}`} ogImage={course.thumbnailUrl ?? undefined} />
+      <PageHead
+        title={course.title}
+        description={metaDescription}
+        path={`/kursy/${course.id}`}
+        ogImage={course.thumbnailUrl ?? undefined}
+        record={{
+          language: course.language,
+          translations: translations?.map(tr => ({ path: `/kursy/${tr.id}`, language: tr.language })),
+        }}
+      />
       <Helmet>
         <script type="application/ld+json">{JSON.stringify(courseJsonLd)}</script>
       </Helmet>

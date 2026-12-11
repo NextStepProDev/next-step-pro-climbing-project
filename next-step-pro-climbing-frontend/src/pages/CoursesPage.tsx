@@ -56,7 +56,7 @@ export function CoursesPage() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <PageHead title={t('courses.title')} description={t('courses.metaDescription')} path="/kursy" availableLanguages={['pl', 'en', 'es']} currentLanguage={contentLanguage} />
+      <PageHead title={t('courses.title')} description={t('courses.metaDescription')} path="/kursy" multilingual />
       <div className="flex items-center justify-between mb-8">
         <h1 className="text-3xl font-bold text-surface-100">{t('courses.title')}</h1>
         <div className="flex items-center gap-1 bg-surface-800 border border-surface-700 rounded-lg p-1">

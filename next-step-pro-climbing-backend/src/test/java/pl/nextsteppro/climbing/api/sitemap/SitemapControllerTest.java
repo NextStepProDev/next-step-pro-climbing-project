@@ -78,7 +78,7 @@ class SitemapControllerTest {
 
         String xml = body(response);
         assertDoesNotThrow(() -> parseXml(xml), "sitemap must be well-formed XML");
-        assertTrue(xml.contains("<loc>" + BASE + "</loc>"));
+        assertTrue(xml.contains("<loc>" + BASE + "/</loc>"));
         assertTrue(xml.contains("<loc>" + BASE + "/calendar</loc>"));
         assertTrue(xml.contains("<loc>" + BASE + "/kursy</loc>"));
         assertTrue(xml.contains("<loc>" + BASE + "/aktualnosci</loc>"));
@@ -189,6 +189,74 @@ class SitemapControllerTest {
 
         // Then — no path-only <loc> entries that would resolve against the wrong host
         assertFalse(xml.contains("<loc>/"), "every <loc> must be absolute, prefixed with base-url");
+    }
+
+    @Test
+    void shouldListEveryLanguageOfALanguageNeutralPageWithTheBareUrlAsDefault() {
+        // Given
+        emptyRepositories();
+
+        // When
+        String xml = body(controller.sitemap());
+
+        // Then — each language is its own indexable URL, and all of them name each other
+        assertDoesNotThrow(() -> parseXml(xml));
+        for (String lang : List.of("pl", "en", "es")) {
+            assertTrue(xml.contains("<loc>" + BASE + "/kursy?language=" + lang + "</loc>"));
+            assertTrue(xml.contains("hreflang=\"" + lang + "\" href=\"" + BASE + "/kursy?language=" + lang + "\""));
+        }
+        assertTrue(xml.contains("<loc>" + BASE + "/?language=en</loc>"));
+        assertTrue(xml.contains("hreflang=\"x-default\" href=\"" + BASE + "/kursy\""));
+    }
+
+    @Test
+    void shouldLinkTranslationsOfTheSameCourseToEachOther() {
+        // Given — one course in Polish and English, a second course in Polish only
+        UUID group = UUID.randomUUID();
+        UUID plId = UUID.randomUUID();
+        UUID enId = UUID.randomUUID();
+        UUID loneId = UUID.randomUUID();
+        Course pl = publishedCourse(plId, "pl", group);
+        Course en = publishedCourse(enId, "en", group);
+        Course lone = publishedCourse(loneId, "pl", UUID.randomUUID());
+
+        when(newsRepository.findAll()).thenReturn(List.of());
+        when(courseRepository.findAll()).thenReturn(List.of(pl, en, lone));
+        when(albumRepository.findAllPublishedAlbumSummaries()).thenReturn(List.of());
+        when(instructorRepository.findByActiveTrueOrderByDisplayOrderAscCreatedAtAsc()).thenReturn(List.of());
+
+        // When
+        String xml = body(controller.sitemap());
+
+        // Then
+        String plUrl = BASE + "/kursy/" + plId + "?language=pl";
+        String enUrl = BASE + "/kursy/" + enId + "?language=en";
+        assertTrue(xml.contains("<loc>" + plUrl + "</loc>"));
+        assertTrue(xml.contains("<loc>" + enUrl + "</loc>"));
+        assertEquals(2, count(xml, "hreflang=\"en\" href=\"" + enUrl + "\""), "both rows name the English one");
+        assertEquals(2, count(xml, "hreflang=\"pl\" href=\"" + plUrl + "\""), "both rows name the Polish one");
+        assertEquals(2, count(xml, "hreflang=\"x-default\" href=\"" + enUrl + "\""));
+
+        String loneUrl = BASE + "/kursy/" + loneId + "?language=pl";
+        assertTrue(xml.contains("<loc>" + loneUrl + "</loc>"));
+        assertFalse(xml.contains("href=\"" + loneUrl + "\""), "a course without translations points at nothing");
+    }
+
+    private static Course publishedCourse(UUID id, String language, UUID group) {
+        Course course = mock(Course.class);
+        when(course.isPublished()).thenReturn(true);
+        when(course.getId()).thenReturn(id);
+        when(course.getLanguage()).thenReturn(language);
+        when(course.getTranslationGroupId()).thenReturn(group);
+        return course;
+    }
+
+    private static int count(String haystack, String needle) {
+        int count = 0;
+        for (int i = haystack.indexOf(needle); i >= 0; i = haystack.indexOf(needle, i + 1)) {
+            count++;
+        }
+        return count;
     }
 
     private void emptyRepositories() {
