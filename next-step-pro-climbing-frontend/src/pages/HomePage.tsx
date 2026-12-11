@@ -152,7 +152,7 @@ export function HomePage() {
 
   return (
     <div>
-      <PageHead description={t('metaDescription')} path="/" />
+      <PageHead description={t('metaDescription')} path="/" multilingual />
       <Helmet>
         <script type="application/ld+json">{JSON.stringify({
           '@context': 'https://schema.org',

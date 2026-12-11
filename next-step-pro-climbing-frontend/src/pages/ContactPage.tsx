@@ -14,7 +14,7 @@ export function ContactPage() {
 
   return (
     <div className="min-h-screen bg-surface-950">
-      <PageHead title={t('contact.title')} description={t('contact.metaDescription')} />
+      <PageHead title={t('contact.title')} description={t('contact.metaDescription')} path="/kontakt" multilingual />
       {/* Hero */}
       <div className="relative overflow-hidden bg-gradient-to-b from-surface-900 to-surface-950 border-b border-surface-800">
         <div className="absolute inset-0 opacity-5">

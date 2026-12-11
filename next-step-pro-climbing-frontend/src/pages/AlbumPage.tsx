@@ -48,7 +48,7 @@ export function AlbumPage() {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <PageHead title={album.name} />
+      <PageHead title={album.name} path={`/galeria/${album.id}`} />
       {/* Breadcrumb */}
       <Link
         to="/galeria"

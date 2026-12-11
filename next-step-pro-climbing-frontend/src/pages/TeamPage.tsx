@@ -302,6 +302,7 @@ export function TeamPage({ memberType }: { memberType: InstructorType }) {
   const title = memberType === 'INSTRUCTOR' ? t('team.instructors') : t('team.competitors')
   const certificationsLabel = memberType === 'INSTRUCTOR' ? t('team.certifications') : t('team.achievements')
   const aboutLabel = t('team.about')
+  const metaDescription = memberType === 'INSTRUCTOR' ? t('team.instructorsMetaDescription') : t('team.competitorsMetaDescription')
 
   const openModal = (m: InstructorPublic) => {
     navigate(memberUrl(m.id))
@@ -332,7 +333,20 @@ export function TeamPage({ memberType }: { memberType: InstructorType }) {
 
   return (
     <>
-      <PageHead title={title} description={memberType === 'INSTRUCTOR' ? t('team.instructorsMetaDescription') : t('team.competitorsMetaDescription')} path={memberType === 'INSTRUCTOR' ? '/team/instruktorzy' : '/team/zawodnicy'} availableLanguages={['pl', 'en', 'es']} currentLanguage={contentLanguage} />
+      {/* One head at a time: Helmet keeps alternates from every instance, so a member's page
+          rendered under the list's head would carry the list's hreflang links too. The member's
+          translations are named in the sitemap, which is enough for Google. */}
+      {selected ? (
+        <PageHead
+          title={`${selected.firstName} ${selected.lastName}`.trim()}
+          description={metaDescription}
+          path={`${basePath}/${selected.id}`}
+          ogImage={selected.photoUrl ?? undefined}
+          record={{ language: selected.language }}
+        />
+      ) : (
+        <PageHead title={title} description={metaDescription} path={basePath} multilingual />
+      )}
       <div className="container mx-auto px-4 py-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <h1 className="text-3xl font-bold text-surface-100">{title}</h1>

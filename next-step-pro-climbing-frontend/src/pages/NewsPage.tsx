@@ -124,7 +124,7 @@ export function NewsPage() {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <PageHead title={t('news.title')} description={t('news.metaDescription')} path="/aktualnosci" availableLanguages={['pl', 'en', 'es']} currentLanguage={contentLanguage} />
+      <PageHead title={t('news.title')} description={t('news.metaDescription')} path="/aktualnosci" multilingual />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <h1 className="text-3xl font-bold text-surface-100">{t('news.title')}</h1>
         <div className="flex items-center gap-1 bg-surface-800 border border-surface-700 rounded-lg p-1">

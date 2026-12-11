@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Clock3 } from 'lucide-react'
 import { Navbar } from './Navbar'
 import { Footer } from './Footer'
+import { SeoDefaults } from './SeoDefaults'
 import { ScrollToTopButton } from '../ui/ScrollToTopButton'
 import { GlobalLoadingBar } from '../ui/GlobalLoadingBar'
 import { useAuth } from '../../context/AuthContext'
@@ -36,6 +37,7 @@ export function Layout() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SeoDefaults />
       {/* ⚠️ First in the DOM on purpose: measured with a driven browser, the content of every page
           sits 14 to 15 Tab presses behind the navbar, and a keyboard user pays that on every single
           navigation. A screen reader can jump by landmark to <main>, so this is for the people
