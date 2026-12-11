@@ -111,6 +111,27 @@ else
   else
     pass "search crawler (Googlebot) gets the SPA, no meta-refresh loop"
   fi
+
+  # 3c. The shell served for detail pages must not name a canonical: React sets the right one, and
+  # a canonical in the shell (it once carried the home page's) makes every course and article
+  # claim to be a copy of another page.
+  if contains "$G_BODY" ' rel="canonical"'; then
+    fail "the SPA shell carries a canonical — every page without its own file would claim it"
+  else
+    pass "the SPA shell names no canonical"
+  fi
+fi
+
+# 4. Every language is its own URL in the raw HTML too -------------------------
+# nginx serves /prerender/<route>.<lang>.html by ?language=; a canonical pointing anywhere else
+# folds that language back into another page (the bug that kept EN/ES out of the index).
+echo "---"
+LANG_BODY=$(get "${BASE}/kursy?language=en" || true)
+# Host-agnostic on purpose: the canonical always names the production host, BASE may not.
+if contains "$LANG_BODY" ' rel="canonical" href="[^"]*/kursy?language=en"'; then
+  pass "/kursy?language=en is canonical to itself in the raw HTML"
+else
+  fail "/kursy?language=en raw HTML lacks its own canonical — prerender or nginx map broken"
 fi
 
 # Retired header stays retired ------------------------------------------------
