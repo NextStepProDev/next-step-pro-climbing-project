@@ -1,4 +1,4 @@
-import { fixOrphans } from '../utils/typography'
+import { fixOrphans, fixOrphansInHtml } from '../utils/typography'
 
 /**
  * Elements whose text is not prose: CSS or a script would break on a no-break
@@ -16,7 +16,17 @@ const RAW_TEXT = new Set(['script', 'style', 'code', 'pre', 'kbd', 'samp', 'text
  */
 export function withTypography(type: unknown, props: unknown): unknown {
   if (typeof type === 'string' && RAW_TEXT.has(type)) return props
-  if (props === null || typeof props !== 'object' || !('children' in props)) return props
+  if (props === null || typeof props !== 'object') return props
+
+  // Rich text from the API arrives as HTML. Its text between tags gets the same
+  // typography; an element with inner HTML has no children to look at.
+  const inner = (props as { dangerouslySetInnerHTML?: { __html?: unknown } }).dangerouslySetInnerHTML
+  if (inner && typeof inner.__html === 'string') {
+    const html = fixOrphansInHtml(inner.__html)
+    return html === inner.__html ? props : { ...props, dangerouslySetInnerHTML: { ...inner, __html: html } }
+  }
+
+  if (!('children' in props)) return props
 
   const children = (props as { children: unknown }).children
   if (typeof children === 'string') {
