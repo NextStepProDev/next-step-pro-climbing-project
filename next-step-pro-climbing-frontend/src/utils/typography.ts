@@ -9,7 +9,9 @@
  *    tsconfig.app.json), texts in code, translations and API data alike,
  *  • every translation, through an i18next post-processor (`src/i18n.ts`) —
  *    that also covers `<Trans>`, which builds its elements out of the
- *    runtime's reach.
+ *    runtime's reach,
+ *  • HTML set through `dangerouslySetInnerHTML` (rich text from the API) —
+ *    the runtime runs it through `fixOrphansInHtml()`.
  * Applying it twice changes nothing: after the first pass no ordinary space
  * follows a one-letter word.
  */
@@ -30,4 +32,33 @@ export function fixOrphans(text: string): string {
   // Fast path: most strings have no one-letter word at all.
   if (text.length < 2) return text
   return text.replace(ORPHAN, `$1${NBSP}`)
+}
+
+// A tag or a comment. split() with a capturing group puts them at odd indexes,
+// so the even ones are exactly the text between tags.
+const HTML_TAG = /(<!--[\s\S]*?-->|<[^>]*>)/
+// Elements whose content is not prose: CSS or a script would break on a
+// no-break space, and code or preformatted text must stay as written.
+const RAW_HTML = /^<(\/?)(script|style|code|pre|kbd|samp|textarea)\b/i
+
+/**
+ * `fixOrphans()` for an HTML string — rich text from the API rendered through
+ * `dangerouslySetInnerHTML`. Only the text between tags changes; tags,
+ * attributes, comments and the content of code, pre, script and style stay
+ * exactly as they were. The JSX runtime calls it on every such prop.
+ */
+export function fixOrphansInHtml(html: string): string {
+  const parts = html.split(HTML_TAG)
+  let raw = 0
+  for (let i = 0; i < parts.length; i++) {
+    if (i % 2 === 1) {
+      const tag = RAW_HTML.exec(parts[i])
+      if (tag && !parts[i].endsWith('/>')) raw = Math.max(0, raw + (tag[1] ? -1 : 1))
+    } else if (raw === 0) {
+      // Editors write a no-break space as an entity; as the character it renders
+      // the same, and a one-letter word after it is then seen as a word start.
+      parts[i] = fixOrphans(parts[i].replace(/&nbsp;|&#160;|&#xa0;/gi, NBSP))
+    }
+  }
+  return parts.join('')
 }

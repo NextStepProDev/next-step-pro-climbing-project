@@ -1,6 +1,6 @@
 import { assert, test } from 'vitest'
 
-import { fixOrphans } from './typography'
+import { fixOrphans, fixOrphansInHtml } from './typography'
 
 const N = '\u00A0'
 
@@ -56,4 +56,25 @@ test('the glue is U+00A0 itself, not whatever character the source happens to ho
 test('applying it twice changes nothing', () => {
   const once = fixOrphans('sprzęt i w górach, a nie z domu')
   assert.strictEqual(fixOrphans(once), once)
+})
+
+test('in HTML only the text between tags is fixed', () => {
+  assert.strictEqual(
+    fixOrphansInHtml('<p>Skała i ludzie, <a href="/a b">z nami</a> w górach</p>'),
+    `<p>Skała i${N}ludzie, <a href="/a b">z${N}nami</a> w${N}górach</p>`,
+  )
+})
+
+test('in HTML code, preformatted text and scripts are left as written', () => {
+  const html = '<pre>a b</pre><code>i w</code><script>var a = i ? 1 : 2</script><style>a b {}</style>'
+  assert.strictEqual(fixOrphansInHtml(html), html)
+  assert.strictEqual(fixOrphansInHtml('<pre>a b</pre> i w domu'), `<pre>a b</pre> i${N}w${N}domu`)
+})
+
+test('an HTML comment is not text', () => {
+  assert.strictEqual(fixOrphansInHtml('<!-- a b --><p>a b</p>'), `<!-- a b --><p>a${N}b</p>`)
+})
+
+test('in HTML a &nbsp; entity before a one-letter word counts as a space', () => {
+  assert.strictEqual(fixOrphansInHtml('<p>skała&nbsp;i ludzie</p>'), `<p>skała${N}i${N}ludzie</p>`)
 })

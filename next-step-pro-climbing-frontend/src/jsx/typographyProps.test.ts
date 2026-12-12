@@ -38,3 +38,15 @@ test('the same object comes back when there is nothing to fix', () => {
   assert.strictEqual(withTypography('p', props), props)
   assert.strictEqual(withTypography('p', null), null)
 })
+
+test('HTML set through dangerouslySetInnerHTML is fixed between its tags', () => {
+  assert.deepEqual(
+    withTypography('div', { className: 'x', dangerouslySetInnerHTML: { __html: '<p>Skała i ludzie</p>' } }),
+    { className: 'x', dangerouslySetInnerHTML: { __html: `<p>Skała i${N}ludzie</p>` } },
+  )
+})
+
+test('a script with inner HTML (JSON-LD) is left alone', () => {
+  const props = { type: 'application/ld+json', dangerouslySetInnerHTML: { __html: '{"a": "i w"}' } }
+  assert.strictEqual(withTypography('script', props), props)
+})

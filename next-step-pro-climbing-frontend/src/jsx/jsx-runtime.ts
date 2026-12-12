@@ -5,7 +5,8 @@
  * React's own runtime with one addition: string children — of HTML elements
  * and components alike — go through `fixOrphans()`, so no one-letter Polish
  * word is ever left at the end of a line, in texts written in code and in data
- * from the API alike, without anyone remembering it.
+ * from the API alike, without anyone remembering it. HTML set through
+ * `dangerouslySetInnerHTML` (rich text from the API) is fixed between its tags.
  *
  * Not covered: text a library builds itself, with its own compiled JSX (it
  * imports `react/jsx-runtime` directly). Our text passed to a library component
