@@ -57,7 +57,8 @@ export function fixOrphansInHtml(html: string): string {
     } else if (raw === 0) {
       // Editors write a no-break space as an entity; as the character it renders
       // the same, and a one-letter word after it is then seen as a word start.
-      parts[i] = fixOrphans(parts[i].replace(/&nbsp;|&#160;|&#xa0;/gi, NBSP))
+      // Entity names are case-sensitive (`&NBSP;` is shown as typed), numbers not.
+      parts[i] = fixOrphans(parts[i].replace(/&nbsp;|&#0*160;|&#[xX]0*[aA]0;/g, NBSP))
     }
   }
   return parts.join('')

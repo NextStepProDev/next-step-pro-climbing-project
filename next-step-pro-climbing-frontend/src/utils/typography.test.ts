@@ -78,3 +78,9 @@ test('an HTML comment is not text', () => {
 test('in HTML a &nbsp; entity before a one-letter word counts as a space', () => {
   assert.strictEqual(fixOrphansInHtml('<p>skała&nbsp;i ludzie</p>'), `<p>skała${N}i${N}ludzie</p>`)
 })
+
+test('in HTML only real no-break space entities are read as one', () => {
+  // Entity names are case-sensitive: the browser shows "&NBSP;" as typed.
+  assert.strictEqual(fixOrphansInHtml('<p>x&NBSP;i y</p>'), `<p>x&NBSP;i y</p>`)
+  assert.strictEqual(fixOrphansInHtml('<p>x&#xA0;i y</p>'), `<p>x${N}i${N}y</p>`)
+})
