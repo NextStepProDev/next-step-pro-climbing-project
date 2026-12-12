@@ -1,5 +1,6 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
+import { fixOrphans } from './utils/typography'
 import LanguageDetector from 'i18next-browser-languagedetector'
 
 import commonPl from './locales/pl/common.json'
@@ -38,9 +39,18 @@ import faqEs from './locales/es/faq.json'
 import trainingEs from './locales/es/training.json'
 import ascentsEs from './locales/es/ascents.json'
 
+// Polish typography for every translation, `<Trans>` included — it builds its
+// elements itself, out of the JSX runtime's reach (see src/utils/typography.ts).
+const typography = {
+  type: 'postProcessor' as const,
+  name: 'typography',
+  process: (value: string) => fixOrphans(value),
+}
+
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
+  .use(typography)
   .init({
     resources: {
       pl: {
@@ -83,6 +93,7 @@ i18n
         ascents: ascentsEs,
       },
     },
+    postProcess: ['typography'],
     fallbackLng: 'en',
     // ⚠️ The three codes the rest of the app compares against. Browsers report a region ("pl-PL"),
     // and passed through, that read as "not Polish" everywhere a code is compared: a Polish visitor

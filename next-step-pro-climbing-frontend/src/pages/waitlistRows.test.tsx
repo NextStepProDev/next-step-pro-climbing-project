@@ -4,6 +4,7 @@ import { Calendar, Clock } from 'lucide-react'
 import { pl } from 'date-fns/locale'
 import { eventWaitlistRow, slotWaitlistRow } from './waitlistRows'
 import type { EventWaitlistEntry, WaitlistEntry } from '../types'
+import { fixOrphans } from '../utils/typography'
 
 /* The four waitlist sections now share two components, fed by these rows. The silent mistake a
    shared component invites is leaving by the wrong id — an event row sent with a slot's id would
@@ -30,7 +31,8 @@ describe('waitlist rows', () => {
     const event = eventWaitlistRow(eventEntry, pl)
 
     expect(render(<>{slot.when}</>).container.textContent).toContain('10:00 - 11:30')
-    expect(render(<>{event.title}</>).container.textContent).toBe('Wyjazd w Jurę')
+    // Rendered text carries Polish typography (no-break space after one-letter words).
+    expect(render(<>{event.title}</>).container.textContent).toBe(fixOrphans('Wyjazd w Jurę'))
     expect(render(<>{event.when}</>).container.textContent).toContain('12 czerwca 2030')
     expect(slot.whenIcon).toBe(Clock)
     expect(event.whenIcon).toBe(Calendar)
