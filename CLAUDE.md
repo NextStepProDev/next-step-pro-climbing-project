@@ -525,6 +525,8 @@ Podfoldery: `gallery/`, `instructors/`, `news/`, `courses/`, `assets/`, `avatars
 - `course_content_blocks.block_type` to wciąż VARCHAR(10) — VIDEO_EMBED jest tylko w newsach (VARCHAR(20)).
 - **Produkcyjny `robots.txt` jest zarządzany przez Cloudflare**, nie przez `public/robots.txt` z repo.
 
+- ⚠️ **Polska typografia — automatycznie, nie ręcznie** (od 12.12.2026). Żadne jednoliterowe słowo (a, i, o, u, w, z) nie zostaje na końcu linii: własny JSX runtime (`src/jsx/`, `jsxImportSource: '@typography/jsx'` w `vite.config.ts` — alias na ten katalog — i w `tsconfig.app.json`) przepuszcza każdy tekst-dziecko elementów i komponentów przez `fixOrphans()` (`src/utils/typography.ts`; twarda spacja jako escape `\u00A0`, nigdy dosłowny znak). Tłumaczenia (pl, en, es) przechodzą dodatkowo przez postprocessor i18next (`src/i18n.ts`) — to on obejmuje `<Trans>` i atrybuty z `t()`. `src/i18nTypography.test.ts` przechodzi po wszystkich polskich kluczach. **Test szukający tekstu z jednoliterowym słowem:** `fixOrphans('…')` albo `\s` w regexie — dosłowna spacja już nie pasuje. Playwright normalizuje białe znaki, więc e2e tego nie potrzebuje. Bez justowania tekstu.
+
 ---
 
 ## Duplikacja odłożona świadomie
