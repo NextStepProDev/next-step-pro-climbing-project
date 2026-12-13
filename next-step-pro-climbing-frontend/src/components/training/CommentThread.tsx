@@ -11,6 +11,7 @@ import { decodeHtmlEntities } from '../../utils/htmlEntities'
 import { renderRichText } from '../../utils/renderRichText'
 import { continueList, normalizeBulletMarker, type TextEdit } from '../../utils/richTextInput'
 import { getErrorMessage } from '../../utils/errors'
+import { scrollCaretIntoView } from '../../utils/caretScroll'
 import { isSendShortcut } from '../../utils/sendShortcut'
 import { SendShortcutHint } from '../ui/SendShortcutHint'
 import { useDraft, useInitialDraft } from '../../hooks/useDraft'
@@ -74,6 +75,7 @@ function useCaretRestore() {
     if (!ta || ta.value !== target.value) return
     ta.focus()
     ta.setSelectionRange(target.caret, target.caret)
+    scrollCaretIntoView(ta)
   })
 
   const applyEdit: ApplyEdit = (edit, setValue) => {

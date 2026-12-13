@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import { Bold, Italic, Underline, Strikethrough, Heading, List, ListOrdered, Eye, Pencil } from 'lucide-react'
 import { BULLET_MARKER, LIST_PREFIX_RE, continueList, normalizeBulletMarker } from '../../utils/richTextInput'
 import { renderRichText } from '../../utils/renderRichText'
+import { scrollCaretIntoView } from '../../utils/caretScroll'
 import { isSendShortcut } from '../../utils/sendShortcut'
 import { SendShortcutHint } from './SendShortcutHint'
 
@@ -205,6 +206,7 @@ export const RichTextEditor = forwardRef<HTMLTextAreaElement, RichTextEditorProp
     if (!ta || ta.value !== pending.value) return
     ta.focus()
     ta.setSelectionRange(pending.start, pending.end)
+    scrollCaretIntoView(ta)
   })
 
   // Auto-grow: measure the content and size the box to it; the CSS max-height caps it, and past
