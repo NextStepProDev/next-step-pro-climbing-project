@@ -315,6 +315,9 @@ export function TrainingBlock({
     >
       <button
         onClick={onClick}
+        // A long press starts a drag here, so `:active` would dim the tile for the whole hold
+        // and stack with the drag fade; the long-press ring is this tile's touch feedback.
+        data-press={draggable ? 'off' : undefined}
         className={clsx('w-full h-full px-1.5 py-1 text-xs text-left', draggable && 'select-none')}
         title={training.title}
       >

@@ -414,7 +414,7 @@ export function CommentThread({ target, api, onPosted, onDirtyChange }: CommentT
           onClick={send}
           disabled={(!draft.trim() && staged.length === 0) || postMutation.isPending || picking}
           aria-label={t('comments.send')}
-          className="px-3 rounded-lg bg-primary-600 hover:bg-primary-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition-colors"
+          className="px-3 rounded-lg bg-primary-600 hover:bg-primary-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition enabled:active:scale-90"
         >
           <Send className="w-4 h-4" />
         </button>
@@ -521,7 +521,7 @@ function CommentBubble({
                 type="button"
                 onClick={edit.onSave}
                 disabled={!edit.draft.trim() || edit.saving}
-                className="px-2 py-0.5 rounded bg-primary-600 hover:bg-primary-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition-colors"
+                className="px-2 py-0.5 rounded bg-primary-600 hover:bg-primary-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition enabled:active:scale-90"
               >
                 {t('comments.editSave')}
               </button>

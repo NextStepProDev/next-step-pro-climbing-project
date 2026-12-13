@@ -140,6 +140,41 @@ body {
   }
 }
 
+/* ⚠️ On touch screens every button MUST answer a tap visibly — this is the only press feedback
+   most of them have.
+
+   The app writes its plain `<button>`s with `hover:` styles only (~340 of them), and Tailwind 4
+   wraps `hover:` in `@media (hover: hover)`, so on a phone the tap changed nothing on screen:
+   no colour shift, no movement, at best the grey iOS tap flash. A tap that looks ignored gets
+   tapped again — on "next week" that skips a week, on "−" it removes two people.
+
+   Decisions, each with a reason:
+   - `pointer: coarse`, like the 16 px rule above: a mouse already gets hover feedback.
+   - Opacity, NOT scale. A scale on every button would make a full-width calendar tile or a
+     table row "swim"; dimming reads right on any size, in both themes, with any background
+     (including the transparent icon buttons, where a colour change would be invisible).
+   - Anything that styles its own press (`active:` anywhere in its classes — `<Button>`'s
+     `enabled:active:scale-95` included) is skipped, so a press never animates twice.
+   - Disabled controls stay inert; `opacity-0` ones (revealed on hover) would flash into view.
+   - Tiles that start a drag on a long press opt out with `data-press="off"` (calendar drag
+     runs on pointer events, so `[draggable]` alone does not catch them): iOS holds `:active`
+     for the whole hold, and the dim would then stack with the drag fade. Their touch feedback
+     is the long-press ring.
+   - No `transition` here: being unlayered, it would REPLACE the element's own transition list
+     instead of adding to it. The instant dim on press is the native feel anyway.
+   - Unlayered for the same reason as above: `opacity-*` utilities would otherwise win.
+   - The grey iOS tap rectangle is switched off for these buttons only — it drew a box around a
+     button that now answers by itself. Links keep it. */
+@media (pointer: coarse) {
+  :is(button, [role="button"]):not(:disabled):not([aria-disabled="true"]):not([draggable="true"]):not([data-press="off"]):not([class*="active:"]):not([class*="opacity-0"]) {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :is(button, [role="button"]):not(:disabled):not([aria-disabled="true"]):not([draggable="true"]):not([data-press="off"]):not([class*="active:"]):not([class*="opacity-0"]):active {
+    opacity: 0.6;
+  }
+}
+
 /* Space Grotesk for headings (+ .font-display); body text stays on Inter */
 h1, h2, h3, h4, h5, h6, .font-display {
   font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
