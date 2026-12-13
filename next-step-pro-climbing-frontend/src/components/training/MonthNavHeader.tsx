@@ -31,7 +31,7 @@ export function MonthNavHeader({ currentMonth, onMonthChange }: MonthNavHeaderPr
       <button
         aria-label={t('nav.prevMonth')}
         onClick={() => changeMonth(-1)}
-        className="p-2 text-surface-400 hover:text-surface-100 hover:bg-surface-800 rounded-lg transition-colors"
+        className="p-2 text-surface-400 hover:text-surface-100 hover:bg-surface-800 rounded-lg transition active:scale-90"
       >
         <ChevronLeft className="w-5 h-5" />
       </button>
@@ -41,7 +41,7 @@ export function MonthNavHeader({ currentMonth, onMonthChange }: MonthNavHeaderPr
         </h2>
         <button
           onClick={() => onMonthChange(nowInWarsaw())}
-          className="px-2 py-1 text-xs font-medium text-surface-400 border border-surface-700 rounded-md hover:text-surface-100 hover:border-surface-500 transition-colors"
+          className="px-2 py-1 text-xs font-medium text-surface-400 border border-surface-700 rounded-md hover:text-surface-100 hover:border-surface-500 transition active:scale-95"
         >
           {t('nav.today')}
         </button>
@@ -49,7 +49,7 @@ export function MonthNavHeader({ currentMonth, onMonthChange }: MonthNavHeaderPr
       <button
         aria-label={t('nav.nextMonth')}
         onClick={() => changeMonth(1)}
-        className="p-2 text-surface-400 hover:text-surface-100 hover:bg-surface-800 rounded-lg transition-colors"
+        className="p-2 text-surface-400 hover:text-surface-100 hover:bg-surface-800 rounded-lg transition active:scale-90"
       >
         <ChevronRight className="w-5 h-5" />
       </button>

@@ -130,14 +130,14 @@ export function UpcomingReservations({
                         <button
                           type="button"
                           onClick={() => setEditCount(Math.max(1, editCount - 1))}
-                          className="w-6 h-6 rounded bg-surface-800 border border-surface-700 text-surface-200 hover:bg-surface-700 transition-colors text-sm font-bold flex items-center justify-center"
+                          className="w-6 h-6 rounded bg-surface-800 border border-surface-700 text-surface-200 hover:bg-surface-700 transition active:scale-90 text-sm font-bold flex items-center justify-center"
                         >-</button>
                         <span className="text-surface-100 font-medium w-4 text-center text-sm">{editCount}</span>
                         <button
                           type="button"
                           onClick={() => setEditCount(Math.min(event.spotsAvailable, editCount + 1))}
                           disabled={editCount >= event.spotsAvailable}
-                          className="w-6 h-6 rounded bg-surface-800 border border-surface-700 text-surface-200 hover:bg-surface-700 transition-colors text-sm font-bold flex items-center justify-center disabled:opacity-40"
+                          className="w-6 h-6 rounded bg-surface-800 border border-surface-700 text-surface-200 hover:bg-surface-700 transition enabled:active:scale-90 text-sm font-bold flex items-center justify-center disabled:opacity-40"
                         >+</button>
                         <button
                           type="button"
@@ -291,14 +291,14 @@ export function UpcomingReservations({
                             <button
                               type="button"
                               onClick={() => setEditCount(Math.max(1, editCount - 1))}
-                              className="w-6 h-6 rounded bg-surface-800 border border-surface-700 text-surface-200 hover:bg-surface-700 transition-colors text-sm font-bold flex items-center justify-center"
+                              className="w-6 h-6 rounded bg-surface-800 border border-surface-700 text-surface-200 hover:bg-surface-700 transition active:scale-90 text-sm font-bold flex items-center justify-center"
                             >-</button>
                             <span className="text-surface-100 font-medium w-4 text-center text-sm">{editCount}</span>
                             <button
                               type="button"
                               onClick={() => setEditCount(Math.min(reservation.spotsAvailable, editCount + 1))}
                               disabled={editCount >= reservation.spotsAvailable}
-                              className="w-6 h-6 rounded bg-surface-800 border border-surface-700 text-surface-200 hover:bg-surface-700 transition-colors text-sm font-bold flex items-center justify-center disabled:opacity-40"
+                              className="w-6 h-6 rounded bg-surface-800 border border-surface-700 text-surface-200 hover:bg-surface-700 transition enabled:active:scale-90 text-sm font-bold flex items-center justify-center disabled:opacity-40"
                             >+</button>
                             <button
                               type="button"

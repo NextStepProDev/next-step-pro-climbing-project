@@ -100,7 +100,7 @@ export function MonthCalendar({ currentMonth, onMonthChange, days, events, onDay
         <button
           aria-label={t('month.previousMonth')}
           onClick={goToPreviousMonth}
-          className="p-2 text-surface-400 hover:text-surface-100 hover:bg-surface-800 rounded-lg transition-colors"
+          className="p-2 text-surface-400 hover:text-surface-100 hover:bg-surface-800 rounded-lg transition active:scale-90"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
@@ -110,7 +110,7 @@ export function MonthCalendar({ currentMonth, onMonthChange, days, events, onDay
         <button
           aria-label={t('month.nextMonth')}
           onClick={goToNextMonth}
-          className="p-2 text-surface-400 hover:text-surface-100 hover:bg-surface-800 rounded-lg transition-colors"
+          className="p-2 text-surface-400 hover:text-surface-100 hover:bg-surface-800 rounded-lg transition active:scale-90"
         >
           <ChevronRight className="w-5 h-5" />
         </button>

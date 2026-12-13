@@ -112,7 +112,7 @@ export function TrainingWeekCalendar({
         <button
           aria-label={t('nav.prevWeek')}
           onClick={onPrevWeek}
-          className="p-2 text-surface-400 hover:text-surface-100 hover:bg-surface-800 rounded-lg transition-colors"
+          className="p-2 text-surface-400 hover:text-surface-100 hover:bg-surface-800 rounded-lg transition active:scale-90"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
@@ -123,7 +123,7 @@ export function TrainingWeekCalendar({
           </h2>
           <button
             onClick={onToday}
-            className="px-3 py-1 text-xs font-medium text-primary-400 border border-primary-500/30 rounded-lg hover:bg-primary-500/10 transition-colors"
+            className="px-3 py-1 text-xs font-medium text-primary-400 border border-primary-500/30 rounded-lg hover:bg-primary-500/10 transition active:scale-95"
           >
             {t('nav.today')}
           </button>
@@ -132,7 +132,7 @@ export function TrainingWeekCalendar({
         <button
           aria-label={t('nav.nextWeek')}
           onClick={onNextWeek}
-          className="p-2 text-surface-400 hover:text-surface-100 hover:bg-surface-800 rounded-lg transition-colors"
+          className="p-2 text-surface-400 hover:text-surface-100 hover:bg-surface-800 rounded-lg transition active:scale-90"
         >
           <ChevronRight className="w-5 h-5" />
         </button>
