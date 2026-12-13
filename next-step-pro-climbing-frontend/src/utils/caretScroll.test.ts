@@ -50,4 +50,56 @@ describe('scrollCaretIntoView', () => {
     scrollCaretIntoView(ta)
     expect([...document.body.children]).toEqual([ta])
   })
+
+  // Caret line 60-80 in a field scrolled by 20, so 40-60 below the field's top edge.
+  const rectAt = (top: number) => ({ top }) as DOMRect
+
+  it('scrolls a modal body when the field reaches past its bottom edge', () => {
+    const ta = field(60, 20)
+    const modal = document.createElement('div')
+    modal.style.overflowY = 'auto'
+    Object.defineProperty(modal, 'scrollHeight', { value: 1000 })
+    Object.defineProperty(modal, 'clientHeight', { value: 200 })
+    modal.getBoundingClientRect = () => rectAt(0)
+    modal.appendChild(ta)
+    document.body.appendChild(modal)
+    ta.getBoundingClientRect = () => rectAt(300)
+    vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+
+    scrollCaretIntoView(ta)
+
+    // Line bottom at 360 on screen, modal shows 0-200: 160 over, plus the 8 px gap.
+    expect(modal.scrollTop).toBe(168)
+  })
+
+  it('scrolls the page when the field reaches below the screen', () => {
+    const ta = field(60, 20)
+    ta.getBoundingClientRect = () => rectAt(1000)
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+
+    scrollCaretIntoView(ta)
+
+    // Line bottom at 1060, jsdom's window is 768 tall: 292 over, plus the 8 px gap.
+    expect(scrollBy).toHaveBeenCalledWith(0, 300)
+  })
+
+  it('scrolls the page up when the caret line sits above the screen', () => {
+    const ta = field(60, 20)
+    ta.getBoundingClientRect = () => rectAt(-500)
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+
+    scrollCaretIntoView(ta)
+
+    // Line top at -460: 460 above the screen, plus the 8 px gap.
+    expect(scrollBy).toHaveBeenCalledWith(0, -468)
+  })
+
+  it('leaves the page alone when the caret line is on screen', () => {
+    const ta = field(60, 20)
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+
+    scrollCaretIntoView(ta)
+
+    expect(scrollBy).not.toHaveBeenCalled()
+  })
 })
