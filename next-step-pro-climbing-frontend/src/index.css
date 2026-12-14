@@ -751,6 +751,27 @@ h1, h2, h3, h4, h5, h6, .font-display {
     rgba(255, 255, 255, 0.16) 72%,
     transparent 86%);
 }
+/* Side layout (default photo, content in a right-hand column): the patch follows the content.
+   70% is the column's centre across real screens (65% at 1920 wide, 72% on a tablet); the
+   ellipse is narrower because the column is. On top of it a sideways ramp shades the whole
+   right half, so the text reads on calm ground from the first line to the buttons. The ramp
+   starts at 42% — past the climber, whose head sits at ~45% and body further left — so he stays
+   at full brightness. Same sign rule as above: darkens in the dark theme, brightens in the light. */
+.hero-underlay.hero-underlay-side {
+  background:
+    linear-gradient(to right, transparent 42%, rgba(0, 0, 0, 0.22) 62%, rgba(0, 0, 0, 0.36) 100%),
+    radial-gradient(ellipse 45% 70% at 70% 50%,
+      rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.05) 60%, transparent 80%);
+}
+[data-theme="light"] .hero-underlay.hero-underlay-side {
+  background:
+    linear-gradient(to right, transparent 42%, rgba(255, 255, 255, 0.22) 62%, rgba(255, 255, 255, 0.34) 100%),
+    radial-gradient(ellipse 36% 50% at 70% 56%,
+      rgba(255, 255, 255, 0.68),
+      rgba(255, 255, 255, 0.45) 50%,
+      rgba(255, 255, 255, 0.16) 72%,
+      transparent 86%);
+}
 
 /* The gradient blending the photo into the page background. In the dark theme the stops are set
    by Tailwind utilities on the element (`to-surface-950` with `via` at half height) and stay
@@ -844,15 +865,79 @@ h1, h2, h3, h4, h5, h6, .font-display {
      drop-shadow utility). The natural easing makes the logo "settle" into place. */
   0%   { opacity: 0; transform: scale(0.7);
          filter: blur(8px) brightness(1.25) drop-shadow(0 0 0 rgba(59, 130, 246, 0)); }
-  55%  { opacity: 1;
+  55%  { opacity: var(--hero-logo-opacity);
          filter: blur(0) brightness(1.2) drop-shadow(0 0 50px rgba(59, 130, 246, 0.7)); }
-  100% { opacity: 1; transform: scale(1);
+  100% { opacity: var(--hero-logo-opacity); transform: scale(1);
          filter: blur(0) brightness(1) drop-shadow(0 0 30px rgba(59, 130, 246, 0.3)); }
 }
+/* The resting opacity lives in the keyframes, not on a utility: the animation fills `both`, so
+   its last frame overrides any `opacity-*` class on the element. In the dark theme the logo is a
+   solid white blob, the brightest thing on the screen, so it rests slightly see-through; the
+   black logo of the light theme does not glare and stays solid. */
 .hero-logo-in {
+  --hero-logo-opacity: 0.8;
   opacity: 0;
   will-change: transform, opacity, filter;
   animation: hero-logo-in 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+[data-theme="light"] .hero-logo-in {
+  --hero-logo-opacity: 1;
+}
+
+/* From `sm` up (HeroLogo): the logo "climbs" in — revealed bottom-up by a sliding mask while it
+   rises a few pixels — and then sits on the rock like a plaque, with a real shadow instead of the
+   blue glow. A light logo on light rock has nothing for a glow to stand out against (the blue one
+   was invisible on the default photo), but a shadow reads on any of it. Phones keep the pop-in
+   above: the card there is glass, not rock.
+   The mask is 2.5× the logo's height, opaque on its lower 45%: at `0 0` the logo sees only the
+   transparent top, at `0 100%` only the opaque bottom (opaque up to 1.125× the height, so the
+   landed logo carries no faded band). The keyframes leave `filter` alone, so the plaque shadow
+   below holds for the whole entrance and HeroLogo can move it afterwards through the two vars. */
+@keyframes hero-logo-climb {
+  0%   { opacity: 0; translate: 0 14px; -webkit-mask-position: 0 0; mask-position: 0 0; }
+  100% { opacity: var(--hero-logo-opacity); translate: 0 0;
+         -webkit-mask-position: 0 100%; mask-position: 0 100%; }
+}
+@media (min-width: 40rem) {
+  .hero-logo-in {
+    --plaque-x: 2px;
+    --plaque-y: 4px;
+    will-change: opacity, translate;
+    -webkit-mask-image: linear-gradient(to top, #000 45%, transparent 55%);
+    mask-image: linear-gradient(to top, #000 45%, transparent 55%);
+    -webkit-mask-size: 100% 250%;
+    mask-size: 100% 250%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    filter: drop-shadow(var(--plaque-x) var(--plaque-y) 3px rgba(0, 0, 0, 0.45))
+            drop-shadow(calc(var(--plaque-x) * 3) calc(var(--plaque-y) * 3) 14px rgba(0, 0, 0, 0.28));
+    animation: hero-logo-climb 1.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+}
+
+/* The cursor light over the hero logo (HeroLogo, mouse only). The glow sits on this wrapper, not
+   on the masked spot inside: `filter` runs before `mask`, so a glow on the masked element itself
+   is clipped away with everything outside the drawing. */
+.hero-logo-torch {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.7)) drop-shadow(0 0 10px rgba(147, 197, 253, 0.45));
+}
+.hero-logo-torch > div {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+/* Chalk dust from the little climber (HeroLogo); HeroLogo sizes and places it around the logo. */
+.hero-logo-chalk {
+  position: absolute;
+  pointer-events: none;
 }
 
 /* The keyword in the hero heading (wspinaczce/climbing/escalada) — filled with a cool gradient;

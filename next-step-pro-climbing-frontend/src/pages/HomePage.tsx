@@ -20,6 +20,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
 import { useThemeLogo } from "../hooks/useThemeLogo";
+import { HeroLogo } from "../components/home/HeroLogo";
 import { trainingCalendarApi } from "../api/client";
 import { Button } from "../components/ui/Button";
 import { AnimatedCounter } from "../components/ui/AnimatedCounter";
@@ -139,7 +140,7 @@ export function HomePage() {
   const heroReady = heroImgLoaded || heroRevealTimedOut;
 
   const objectPosition = isDefaultHero
-    ? '52% 20%' // crop: more rock above the climber (climber lower → gap from the logo) + slightly left
+    ? '52% 20%' // crop: more rock above the climber + slightly left (he stays in the left half, clear of the side-layout column)
     : homeSettings?.hero.focalPointX != null
       ? `${(homeSettings.hero.focalPointX * 100).toFixed(1)}% ${((homeSettings.hero.focalPointY ?? 0.5) * 100).toFixed(1)}%`
       : 'center center';
@@ -149,6 +150,13 @@ export function HomePage() {
     : homeSettings?.heroMobile?.focalPointX != null
       ? `${(homeSettings.heroMobile.focalPointX * 100).toFixed(1)}% ${((homeSettings.heroMobile.focalPointY ?? 0.5) * 100).toFixed(1)}%`
       : 'center center';
+
+  // Above the phone breakpoint the default photo gets a SIDE layout: the climber hangs in the left
+  // half of the frame (his head at ~45% of the width on every desktop and tablet aspect ratio),
+  // so the content moves to the empty rock on the right instead of sitting centred on his face.
+  // Tied to that one photo: an admin's custom hero may put its subject anywhere, so it keeps the
+  // centred layout. Phones are untouched — they have their own vertical photo and glass card.
+  const heroSideLayout = isDefaultHero;
 
   return (
     <div>
@@ -215,8 +223,9 @@ export function HomePage() {
                 text/logo stay readable on any photo; fades to transparency, so the photo edges stay
                 bright. Painted in index.css (.hero-underlay), because it darkens in the dark theme and
                 BRIGHTENS in the light one — it has to push the same way as the text color, not against
-                it. The text itself also gets a halo (.hero-over-photo). */}
-            <div className="hero-underlay hidden sm:block absolute inset-0 z-[1] pointer-events-none" />
+                it. The text itself also gets a halo (.hero-over-photo). In the side layout the patch
+                follows the content to the right (.hero-underlay-side). */}
+            <div className={`hero-underlay ${heroSideLayout ? 'hero-underlay-side' : ''} hidden sm:block absolute inset-0 z-[1] pointer-events-none`} />
           </>
         )}
         {badgeLeftImageUrl && (
@@ -226,11 +235,22 @@ export function HomePage() {
             className="absolute top-20 left-3 sm:top-24 sm:left-36 z-20 w-[52px] h-[52px] sm:w-24 sm:h-24"
           />
         )}
+        {/* In the side layout the right corner belongs to the content (on short screens the badge
+            landed on the location badge and the logo), so the right badge moves to the top-left
+            corner, above the climber — next to the left badge when there is one. Below md the
+            column starts at ~46% of the width, so beside the left badge it would hit the location
+            badge (measured at 640px); there it goes UNDER the left badge instead. */}
         {badgeImageUrl && (
           <BadgeImg
             src={badgeImageUrl}
             href={homeSettings?.badge.linkUrl}
-            className="absolute top-20 right-3 sm:top-24 sm:right-36 z-20 w-[52px] h-[52px] sm:w-24 sm:h-24"
+            className={`absolute top-20 right-3 z-20 w-[52px] h-[52px] sm:w-24 sm:h-24 ${
+              !heroSideLayout
+                ? 'sm:top-24 sm:right-36'
+                : badgeLeftImageUrl
+                  ? 'sm:right-auto sm:left-36 sm:top-[13.5rem] md:top-24 md:left-[16.5rem]'
+                  : 'sm:top-24 sm:right-auto sm:left-36'
+            }`}
           />
         )}
         {/* Mobile: a fixed photo strip at the top (the card never slides under the PZA badges)
@@ -240,8 +260,9 @@ export function HomePage() {
         <div aria-hidden="true" className="sm:hidden flex-1" />
         <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-6 sm:py-8">
           {/* Mobile: content in the lower glass card (text readability on any photo).
-              Desktop (sm:): the card fades to transparency — same look as before. */}
-          <div className="hero-card text-center max-w-3xl mx-auto rounded-2xl border border-white/12 bg-surface-950/30 backdrop-blur-[2px] shadow-2xl shadow-black/40 px-5 py-6 sm:rounded-none sm:border-0 sm:bg-transparent sm:backdrop-blur-none sm:shadow-none sm:p-0">
+              Desktop (sm:): the card fades to transparency — same look as before. In the side
+              layout it is a right-hand column (half the screen, capped), still centred inside. */}
+          <div className={`hero-card text-center max-w-3xl mx-auto ${heroSideLayout ? 'sm:mr-0 sm:max-w-[min(50vw,40rem)]' : ''} rounded-2xl border border-white/12 bg-surface-950/30 backdrop-blur-[2px] shadow-2xl shadow-black/40 px-5 py-6 sm:rounded-none sm:border-0 sm:bg-transparent sm:backdrop-blur-none sm:shadow-none sm:p-0`}>
             {/* === ANDALUSIA BADGE — shown when the section is active and the badge is non-empty === */}
             {locationEnabled && locationBadge && (
               <div className="location-badge inline-flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-amber-500/15 backdrop-blur-md border border-amber-400/40 rounded-full text-amber-400 text-sm sm:text-base font-medium mb-4 sm:mb-6 shadow-lg">
@@ -250,16 +271,9 @@ export function HomePage() {
               </div>
             )}
             {/* === END BADGE === */}
-            {/* The logo follows the theme, like every other logo in the app (navbar, footer, login):
-                in the light theme the hero photo is veiled to the cream page background, so the white
-                logo washes out into it — and it was the last white element left among dark text.
-                It "pops in" (hero-logo-in) as the FINALE — only after the heading is typed out (titleTyped). */}
-            <img
-              src={logo}
-              alt="Next Step Pro Climbing"
-              style={{ animationDelay: '1100ms' }}
-              className={`h-20 sm:h-36 lg:h-40 mx-auto mb-4 sm:mb-6 drop-shadow-[0_0_30px_rgba(59,130,246,0.3)] ${titleTyped ? 'hero-logo-in' : 'opacity-0'}`}
-            />
+            {/* The logo makes its entrance as the FINALE — only after the heading is typed out
+                (titleTyped); its effects live in HeroLogo. */}
+            <HeroLogo src={logo} alt="Next Step Pro Climbing" revealed={titleTyped} />
             {/* text-surface-100, not text-white: in the light theme the bottom of the frame fades
                 into the cream page background (to-surface-950), so white loses contrast exactly
                 where the text stands. The token flips with the theme — white in dark, nearly black
