@@ -884,6 +884,62 @@ h1, h2, h3, h4, h5, h6, .font-display {
   --hero-logo-opacity: 1;
 }
 
+/* From `sm` up (HeroLogo): the logo "climbs" in — revealed bottom-up by a sliding mask while it
+   rises a few pixels — and then sits on the rock like a plaque, with a real shadow instead of the
+   blue glow. A light logo on light rock has nothing for a glow to stand out against (the blue one
+   was invisible on the default photo), but a shadow reads on any of it. Phones keep the pop-in
+   above: the card there is glass, not rock.
+   The mask is 2.5× the logo's height, opaque on its lower 45%: at `0 0` the logo sees only the
+   transparent top, at `0 100%` only the opaque bottom (opaque up to 1.125× the height, so the
+   landed logo carries no faded band). The keyframes leave `filter` alone, so the plaque shadow
+   below holds for the whole entrance and HeroLogo can move it afterwards through the two vars. */
+@keyframes hero-logo-climb {
+  0%   { opacity: 0; translate: 0 14px; -webkit-mask-position: 0 0; mask-position: 0 0; }
+  100% { opacity: var(--hero-logo-opacity); translate: 0 0;
+         -webkit-mask-position: 0 100%; mask-position: 0 100%; }
+}
+@media (min-width: 40rem) {
+  .hero-logo-in {
+    --plaque-x: 2px;
+    --plaque-y: 4px;
+    will-change: opacity, translate;
+    -webkit-mask-image: linear-gradient(to top, #000 45%, transparent 55%);
+    mask-image: linear-gradient(to top, #000 45%, transparent 55%);
+    -webkit-mask-size: 100% 250%;
+    mask-size: 100% 250%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    filter: drop-shadow(var(--plaque-x) var(--plaque-y) 3px rgba(0, 0, 0, 0.45))
+            drop-shadow(calc(var(--plaque-x) * 3) calc(var(--plaque-y) * 3) 14px rgba(0, 0, 0, 0.28));
+    animation: hero-logo-climb 1.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+}
+
+/* The cursor light over the hero logo (HeroLogo, mouse only). The glow sits on this wrapper, not
+   on the masked spot inside: `filter` runs before `mask`, so a glow on the masked element itself
+   is clipped away with everything outside the drawing. */
+.hero-logo-torch {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.7)) drop-shadow(0 0 10px rgba(147, 197, 253, 0.45));
+}
+.hero-logo-torch > div {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+/* Chalk dust from the little climber (HeroLogo); HeroLogo sizes and places it around the logo. */
+.hero-logo-chalk {
+  position: absolute;
+  pointer-events: none;
+}
+
 /* The keyword in the hero heading (wspinaczce/climbing/escalada) — filled with a cool gradient;
    it "lights up" with a bloom of blue glow the moment the heading has been typed out and the
    word enters the stage. The gradient stays with prefers-reduced-motion too. */

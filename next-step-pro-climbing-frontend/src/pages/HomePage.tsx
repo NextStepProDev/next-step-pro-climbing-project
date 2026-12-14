@@ -20,6 +20,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
 import { useThemeLogo } from "../hooks/useThemeLogo";
+import { HeroLogo } from "../components/home/HeroLogo";
 import { trainingCalendarApi } from "../api/client";
 import { Button } from "../components/ui/Button";
 import { AnimatedCounter } from "../components/ui/AnimatedCounter";
@@ -270,16 +271,9 @@ export function HomePage() {
               </div>
             )}
             {/* === END BADGE === */}
-            {/* The logo follows the theme, like every other logo in the app (navbar, footer, login):
-                in the light theme the hero photo is veiled to the cream page background, so the white
-                logo washes out into it — and it was the last white element left among dark text.
-                It "pops in" (hero-logo-in) as the FINALE — only after the heading is typed out (titleTyped). */}
-            <img
-              src={logo}
-              alt="Next Step Pro Climbing"
-              style={{ animationDelay: '1100ms' }}
-              className={`h-20 sm:h-36 lg:h-40 mx-auto mb-4 sm:mb-6 drop-shadow-[0_0_30px_rgba(59,130,246,0.3)] ${titleTyped ? 'hero-logo-in' : 'opacity-0'}`}
-            />
+            {/* The logo makes its entrance as the FINALE — only after the heading is typed out
+                (titleTyped); its effects live in HeroLogo. */}
+            <HeroLogo src={logo} alt="Next Step Pro Climbing" revealed={titleTyped} />
             {/* text-surface-100, not text-white: in the light theme the bottom of the frame fades
                 into the cream page background (to-surface-950), so white loses contrast exactly
                 where the text stands. The token flips with the theme — white in dark, nearly black
