@@ -32,10 +32,6 @@ import { siteSettingsApi } from "../api/client";
 import logoBlack from "../assets/logo/logo-black.png";
 import heroDefault from "../assets/hero-default.jpg";
 import heroDefaultMobile from "../assets/hero-default-mobile.jpg";
-// The climber's silhouette cut out of hero-default.jpg (same 1280×854 canvas, white + alpha).
-// It masks a second copy of the photo laid OVER the logo, so the logo sits behind the climber
-// instead of on his face. Tied to that one photo: an admin's custom hero gets no mask.
-import heroDefaultClimberMask from "../assets/hero-default-climber-mask.png";
 
 function usePreloadImage(url: string | null | undefined) {
   useEffect(() => {
@@ -143,7 +139,7 @@ export function HomePage() {
   const heroReady = heroImgLoaded || heroRevealTimedOut;
 
   const objectPosition = isDefaultHero
-    ? '52% 20%' // crop: more rock above the climber (climber lower → gap from the logo) + slightly left
+    ? '52% 20%' // crop: more rock above the climber + slightly left (he stays in the left half, clear of the side-layout column)
     : homeSettings?.hero.focalPointX != null
       ? `${(homeSettings.hero.focalPointX * 100).toFixed(1)}% ${((homeSettings.hero.focalPointY ?? 0.5) * 100).toFixed(1)}%`
       : 'center center';
@@ -154,9 +150,12 @@ export function HomePage() {
       ? `${(homeSettings.heroMobile.focalPointX * 100).toFixed(1)}% ${((homeSettings.heroMobile.focalPointY ?? 0.5) * 100).toFixed(1)}%`
       : 'center center';
 
-  // Shared by the real fade and its copy in the climber layer — the copy must paint exactly
-  // what is under it, or the silhouette shows as a lighter/darker outline.
-  const heroFadeClass = `hero-fade absolute inset-0 bg-gradient-to-b from-surface-950/30 via-transparent to-surface-950 sm:from-transparent sm:via-surface-950/4 transition-opacity duration-700 ${heroImgLoaded ? 'opacity-100' : 'opacity-0'}`;
+  // Above the phone breakpoint the default photo gets a SIDE layout: the climber hangs in the left
+  // half of the frame (his head at ~45% of the width on every desktop and tablet aspect ratio),
+  // so the content moves to the empty rock on the right instead of sitting centred on his face.
+  // Tied to that one photo: an admin's custom hero may put its subject anywhere, so it keeps the
+  // centred layout. Phones are untouched — they have their own vertical photo and glass card.
+  const heroSideLayout = isDefaultHero;
 
   return (
     <div>
@@ -218,46 +217,14 @@ export function HomePage() {
                 card), subtle on desktop — so the photo edges stay bright. The utility stops are the
                 DARK theme; .hero-fade repaints them for the light one (index.css), where surface-950
                 is cream and the same ramp bleaches half the photo instead of seating it. */}
-            <div className={heroFadeClass} />
+            <div className={`hero-fade absolute inset-0 bg-gradient-to-b from-surface-950/30 via-transparent to-surface-950 sm:from-transparent sm:via-surface-950/4 transition-opacity duration-700 ${heroImgLoaded ? 'opacity-100' : 'opacity-0'}`} />
             {/* Desktop: a constant, gentle underlay beneath the content — mainly under the logo, so the
                 text/logo stay readable on any photo; fades to transparency, so the photo edges stay
                 bright. Painted in index.css (.hero-underlay), because it darkens in the dark theme and
                 BRIGHTENS in the light one — it has to push the same way as the text color, not against
-                it. The text itself also gets a halo (.hero-over-photo). */}
-            <div className="hero-underlay hidden sm:block absolute inset-0 z-[1] pointer-events-none" />
-            {/* Desktop, default photo only: the climber IN FRONT of the logo. A full copy of the
-                photo stack (photo + fade + underlay), masked to the climber's silhouette, sits
-                between the logo (z-10) and the text (z-12). The mask uses `cover` + the same
-                position as the photo's object-fit/object-position, which is the same geometry, so
-                the copy lands pixel-on-pixel at every viewport; the ken-burns runs on the masked
-                wrapper, so mask and photo scale together. Until the mask file loads the layer
-                paints nothing — the logo just shows as before. */}
-            {isDefaultHero && (
-              <div aria-hidden="true" className="hidden sm:block absolute inset-0 z-[11] pointer-events-none">
-                <div
-                  className={`absolute inset-0 ${heroImgLoaded ? 'hero-cinematic' : 'opacity-0'}`}
-                  style={{
-                    maskImage: `url(${heroDefaultClimberMask})`,
-                    maskSize: 'cover',
-                    maskPosition: objectPosition,
-                    maskRepeat: 'no-repeat',
-                    WebkitMaskImage: `url(${heroDefaultClimberMask})`,
-                    WebkitMaskSize: 'cover',
-                    WebkitMaskPosition: objectPosition,
-                    WebkitMaskRepeat: 'no-repeat',
-                  }}
-                >
-                  <img
-                    src={heroImageUrl}
-                    alt=""
-                    className="absolute inset-0 w-full h-full object-cover"
-                    style={{ objectPosition }}
-                  />
-                  <div className={heroFadeClass} />
-                  <div className="hero-underlay absolute inset-0" />
-                </div>
-              </div>
-            )}
+                it. The text itself also gets a halo (.hero-over-photo). In the side layout the patch
+                follows the content to the right (.hero-underlay-side). */}
+            <div className={`hero-underlay ${heroSideLayout ? 'hero-underlay-side' : ''} hidden sm:block absolute inset-0 z-[1] pointer-events-none`} />
           </>
         )}
         {badgeLeftImageUrl && (
@@ -267,11 +234,22 @@ export function HomePage() {
             className="absolute top-20 left-3 sm:top-24 sm:left-36 z-20 w-[52px] h-[52px] sm:w-24 sm:h-24"
           />
         )}
+        {/* In the side layout the right corner belongs to the content (on short screens the badge
+            landed on the location badge and the logo), so the right badge moves to the top-left
+            corner, above the climber — next to the left badge when there is one. Below md the
+            column starts at ~46% of the width, so beside the left badge it would hit the location
+            badge (measured at 640px); there it goes UNDER the left badge instead. */}
         {badgeImageUrl && (
           <BadgeImg
             src={badgeImageUrl}
             href={homeSettings?.badge.linkUrl}
-            className="absolute top-20 right-3 sm:top-24 sm:right-36 z-20 w-[52px] h-[52px] sm:w-24 sm:h-24"
+            className={`absolute top-20 right-3 z-20 w-[52px] h-[52px] sm:w-24 sm:h-24 ${
+              !heroSideLayout
+                ? 'sm:top-24 sm:right-36'
+                : badgeLeftImageUrl
+                  ? 'sm:right-auto sm:left-36 sm:top-[13.5rem] md:top-24 md:left-[16.5rem]'
+                  : 'sm:top-24 sm:right-auto sm:left-36'
+            }`}
           />
         )}
         {/* Mobile: a fixed photo strip at the top (the card never slides under the PZA badges)
@@ -279,17 +257,14 @@ export function HomePage() {
             ones (instead of pushing content under the navbar — that used to break the layout). */}
         <div aria-hidden="true" className="sm:hidden shrink-0 h-16" />
         <div aria-hidden="true" className="sm:hidden flex-1" />
-        {/* ⚠️ No z-index on this wrapper (nor on the card below, on desktop): a stacking context here
-            would keep the logo and the text on ONE level, and the climber layer (z-11) must slip
-            between them. Each child carries its own level instead — logo z-10, everything else
-            z-12. A new child of the card needs `relative z-[12]`, or it lands under the climber. */}
-        <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-6 sm:py-8">
+        <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-6 sm:py-8">
           {/* Mobile: content in the lower glass card (text readability on any photo).
-              Desktop (sm:): the card fades to transparency — same look as before. */}
-          <div className="hero-card text-center max-w-3xl mx-auto rounded-2xl border border-white/12 bg-surface-950/30 backdrop-blur-[2px] shadow-2xl shadow-black/40 px-5 py-6 sm:rounded-none sm:border-0 sm:bg-transparent sm:backdrop-blur-none sm:shadow-none sm:p-0">
+              Desktop (sm:): the card fades to transparency — same look as before. In the side
+              layout it is a right-hand column (half the screen, capped), still centred inside. */}
+          <div className={`hero-card text-center max-w-3xl mx-auto ${heroSideLayout ? 'sm:mr-0 sm:max-w-[min(50vw,40rem)]' : ''} rounded-2xl border border-white/12 bg-surface-950/30 backdrop-blur-[2px] shadow-2xl shadow-black/40 px-5 py-6 sm:rounded-none sm:border-0 sm:bg-transparent sm:backdrop-blur-none sm:shadow-none sm:p-0`}>
             {/* === ANDALUSIA BADGE — shown when the section is active and the badge is non-empty === */}
             {locationEnabled && locationBadge && (
-              <div className="location-badge relative z-[12] inline-flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-amber-500/15 backdrop-blur-md border border-amber-400/40 rounded-full text-amber-400 text-sm sm:text-base font-medium mb-4 sm:mb-6 shadow-lg">
+              <div className="location-badge inline-flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-amber-500/15 backdrop-blur-md border border-amber-400/40 rounded-full text-amber-400 text-sm sm:text-base font-medium mb-4 sm:mb-6 shadow-lg">
                 <span className="location-badge-pin">📍</span>
                 <span>{locationBadge}</span>
               </div>
@@ -298,22 +273,18 @@ export function HomePage() {
             {/* The logo follows the theme, like every other logo in the app (navbar, footer, login):
                 in the light theme the hero photo is veiled to the cream page background, so the white
                 logo washes out into it — and it was the last white element left among dark text.
-                It "pops in" (hero-logo-in) as the FINALE — only after the heading is typed out (titleTyped).
-                Desktop lifts it a touch with `translate` (its own CSS property in Tailwind 4, so it
-                composes with the entrance animation's `transform: scale` instead of being
-                overwritten), visual only: the block below does not move. Not on mobile, where the
-                logo sits inside the glass card and would press against its edge. */}
+                It "pops in" (hero-logo-in) as the FINALE — only after the heading is typed out (titleTyped). */}
             <img
               src={logo}
               alt="Next Step Pro Climbing"
               style={{ animationDelay: '1100ms' }}
-              className={`relative z-10 sm:-translate-y-3 h-20 sm:h-36 lg:h-40 mx-auto mb-4 sm:mb-6 drop-shadow-[0_0_30px_rgba(59,130,246,0.3)] ${titleTyped ? 'hero-logo-in' : 'opacity-0'}`}
+              className={`h-20 sm:h-36 lg:h-40 mx-auto mb-4 sm:mb-6 drop-shadow-[0_0_30px_rgba(59,130,246,0.3)] ${titleTyped ? 'hero-logo-in' : 'opacity-0'}`}
             />
             {/* text-surface-100, not text-white: in the light theme the bottom of the frame fades
                 into the cream page background (to-surface-950), so white loses contrast exactly
                 where the text stands. The token flips with the theme — white in dark, nearly black
                 in light — and the halo (.hero-over-photo) flips the same way. */}
-            <h1 style={{ '--hero-delay': '240ms' } as CSSProperties} className="hero-rise relative z-[12] text-3xl sm:text-4xl lg:text-5xl font-bold mb-3 sm:mb-4 text-surface-100 sm:hero-over-photo">
+            <h1 style={{ '--hero-delay': '240ms' } as CSSProperties} className="hero-rise text-3xl sm:text-4xl lg:text-5xl font-bold mb-3 sm:mb-4 text-surface-100 sm:hero-over-photo">
               <Typewriter
                 text={heroTagline}
                 active={heroReady}
@@ -333,11 +304,11 @@ export function HomePage() {
                 Caveat at 600, with the tight -sm contour: the wide bloom softens handwritten
                 strokes until the line stops looking like the face that was chosen. The size is not
                 loudness — a low x-height means 40px reads about as big as 26px of Inter. */}
-            <p style={{ '--hero-delay': '120ms' } as CSSProperties} className={`relative z-[12] font-hand text-[30px] leading-[1.15] sm:text-[40px] sm:leading-[1.2] mb-6 max-w-md sm:max-w-2xl mx-auto text-surface-100 sm:hero-over-photo sm:hero-over-photo-sm ${titleTyped ? 'hero-rise' : 'opacity-0'}`}>
+            <p style={{ '--hero-delay': '120ms' } as CSSProperties} className={`font-hand text-[30px] leading-[1.15] sm:text-[40px] sm:leading-[1.2] mb-6 max-w-md sm:max-w-2xl mx-auto text-surface-100 sm:hero-over-photo sm:hero-over-photo-sm ${titleTyped ? 'hero-rise' : 'opacity-0'}`}>
               {t("hero.motto")}
             </p>
             {/* the buttons slide in right after the paragraph — a top-down cascade, only after the heading is typed */}
-            <div style={{ '--hero-delay': '320ms' } as CSSProperties} className={`relative z-[12] flex flex-col sm:flex-row gap-4 justify-center ${titleTyped ? 'hero-rise' : 'opacity-0'}`}>
+            <div style={{ '--hero-delay': '320ms' } as CSSProperties} className={`flex flex-col sm:flex-row gap-4 justify-center ${titleTyped ? 'hero-rise' : 'opacity-0'}`}>
               <Link to="/calendar">
                 <Button size="lg" className="w-full sm:w-auto btn-glow">
                   <Calendar className="w-5 h-5 mr-2" />

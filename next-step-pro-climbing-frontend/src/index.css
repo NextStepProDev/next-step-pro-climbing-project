@@ -751,6 +751,27 @@ h1, h2, h3, h4, h5, h6, .font-display {
     rgba(255, 255, 255, 0.16) 72%,
     transparent 86%);
 }
+/* Side layout (default photo, content in a right-hand column): the patch follows the content.
+   70% is the column's centre across real screens (65% at 1920 wide, 72% on a tablet); the
+   ellipse is narrower because the column is. On top of it a sideways ramp shades the whole
+   right half, so the text reads on calm ground from the first line to the buttons. The ramp
+   starts at 42% — past the climber, whose head sits at ~45% and body further left — so he stays
+   at full brightness. Same sign rule as above: darkens in the dark theme, brightens in the light. */
+.hero-underlay.hero-underlay-side {
+  background:
+    linear-gradient(to right, transparent 42%, rgba(0, 0, 0, 0.22) 62%, rgba(0, 0, 0, 0.36) 100%),
+    radial-gradient(ellipse 45% 70% at 70% 50%,
+      rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.05) 60%, transparent 80%);
+}
+[data-theme="light"] .hero-underlay.hero-underlay-side {
+  background:
+    linear-gradient(to right, transparent 42%, rgba(255, 255, 255, 0.22) 62%, rgba(255, 255, 255, 0.34) 100%),
+    radial-gradient(ellipse 36% 50% at 70% 56%,
+      rgba(255, 255, 255, 0.68),
+      rgba(255, 255, 255, 0.45) 50%,
+      rgba(255, 255, 255, 0.16) 72%,
+      transparent 86%);
+}
 
 /* The gradient blending the photo into the page background. In the dark theme the stops are set
    by Tailwind utilities on the element (`to-surface-950` with `via` at half height) and stay
