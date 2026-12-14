@@ -298,12 +298,16 @@ export function HomePage() {
             {/* The logo follows the theme, like every other logo in the app (navbar, footer, login):
                 in the light theme the hero photo is veiled to the cream page background, so the white
                 logo washes out into it — and it was the last white element left among dark text.
-                It "pops in" (hero-logo-in) as the FINALE — only after the heading is typed out (titleTyped). */}
+                It "pops in" (hero-logo-in) as the FINALE — only after the heading is typed out (titleTyped).
+                Desktop lifts it a touch with `translate` (its own CSS property in Tailwind 4, so it
+                composes with the entrance animation's `transform: scale` instead of being
+                overwritten), visual only: the block below does not move. Not on mobile, where the
+                logo sits inside the glass card and would press against its edge. */}
             <img
               src={logo}
               alt="Next Step Pro Climbing"
               style={{ animationDelay: '1100ms' }}
-              className={`relative z-10 h-20 sm:h-36 lg:h-40 mx-auto mb-4 sm:mb-6 drop-shadow-[0_0_30px_rgba(59,130,246,0.3)] ${titleTyped ? 'hero-logo-in' : 'opacity-0'}`}
+              className={`relative z-10 sm:-translate-y-3 h-20 sm:h-36 lg:h-40 mx-auto mb-4 sm:mb-6 drop-shadow-[0_0_30px_rgba(59,130,246,0.3)] ${titleTyped ? 'hero-logo-in' : 'opacity-0'}`}
             />
             {/* text-surface-100, not text-white: in the light theme the bottom of the frame fades
                 into the cream page background (to-surface-950), so white loses contrast exactly

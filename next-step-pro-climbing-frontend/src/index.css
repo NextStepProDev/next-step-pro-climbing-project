@@ -844,15 +844,23 @@ h1, h2, h3, h4, h5, h6, .font-display {
      drop-shadow utility). The natural easing makes the logo "settle" into place. */
   0%   { opacity: 0; transform: scale(0.7);
          filter: blur(8px) brightness(1.25) drop-shadow(0 0 0 rgba(59, 130, 246, 0)); }
-  55%  { opacity: 1;
+  55%  { opacity: var(--hero-logo-opacity);
          filter: blur(0) brightness(1.2) drop-shadow(0 0 50px rgba(59, 130, 246, 0.7)); }
-  100% { opacity: 1; transform: scale(1);
+  100% { opacity: var(--hero-logo-opacity); transform: scale(1);
          filter: blur(0) brightness(1) drop-shadow(0 0 30px rgba(59, 130, 246, 0.3)); }
 }
+/* The resting opacity lives in the keyframes, not on a utility: the animation fills `both`, so
+   its last frame overrides any `opacity-*` class on the element. In the dark theme the logo is a
+   solid white blob, the brightest thing on the screen, so it rests slightly see-through; the
+   black logo of the light theme does not glare and stays solid. */
 .hero-logo-in {
+  --hero-logo-opacity: 0.8;
   opacity: 0;
   will-change: transform, opacity, filter;
   animation: hero-logo-in 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+[data-theme="light"] .hero-logo-in {
+  --hero-logo-opacity: 1;
 }
 
 /* The keyword in the hero heading (wspinaczce/climbing/escalada) — filled with a cool gradient;
