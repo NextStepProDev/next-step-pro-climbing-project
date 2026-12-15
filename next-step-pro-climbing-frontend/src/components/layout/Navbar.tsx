@@ -40,13 +40,15 @@ import { Avatar } from "../ui/Avatar";
 import { SuccessCheckmark } from "../ui/SuccessCheckmark";
 import { LanguageSwitcher } from "../ui/LanguageSwitcher";
 import { MobileNavPanel, type MobileNavSection } from "./MobileNavPanel";
+import { NavDropdown } from "./NavDropdown";
 import clsx from "clsx";
 import { useThemeLogo } from "../../hooks/useThemeLogo";
 
 /**
- * `icon` is required even though the desktop bar never draws one: the mobile drawer does, and a
- * link declared without it would only fail once someone opened the menu. Required here means the
- * compiler asks for the icon at the moment the tab is added.
+ * `icon` is required even though the desktop bar's own tabs never draw one: the mobile drawer and
+ * the desktop dropdowns (Team, Media) do, and a link declared without it would only fail once
+ * someone opened the menu. Required here means the compiler asks for the icon at the moment the
+ * tab is added.
  */
 type NavLink = {
   to: string;
@@ -75,8 +77,6 @@ export function Navbar() {
   const [showLogoutSuccess, setShowLogoutSuccess] = useState(false);
   const lastScrollY = useRef(0);
   const userMenuRef = useRef<HTMLDivElement>(null);
-  const mediaMenuRef = useRef<HTMLDivElement>(null);
-  const teamMenuRef = useRef<HTMLDivElement>(null);
 
   // The chat is a tab of My Reservations, so it is the one link with a query: it is active only
   // on its own tab, and My Reservations steps back there so a single link is lit at a time.
@@ -214,12 +214,9 @@ export function Navbar() {
     { key: 'more', title: t('nav.sections.more'), items: chatLink ? [chatLink, ...navLinksAfter] : navLinksAfter },
   ];
 
-  const isMediaActive = mediaLinks.some((l) => isLinkActive(l.to));
-  const isTeamActive = teamLinks.some((l) => isLinkActive(l.to));
-
   useClickOutside(userMenuRef, () => setUserMenuOpen(false), userMenuOpen);
-  useClickOutside(mediaMenuRef, () => setMediaMenuOpen(false), mediaMenuOpen);
-  useClickOutside(teamMenuRef, () => setTeamMenuOpen(false), teamMenuOpen);
+
+  const dropdownOpen = teamMenuOpen || mediaMenuOpen;
 
   // Mobile Safari/Chrome render this `position: sticky` navbar overlapping the
   // page content on the very first paint (before any scroll), tucking the top
@@ -384,7 +381,11 @@ export function Navbar() {
       navHidden && !mobileMenuOpen && "-translate-y-full",
       heroOverlay
         ? "bg-transparent border-b border-transparent"
-        : "bg-surface-900/80 backdrop-blur-sm border-b border-surface-800",
+        // ⚠️ The blur sits on ::before, not on <nav>: an element with backdrop-filter is a
+        // backdrop root, and the glass dropdowns inside (NavDropdown) would then blur only the
+        // bar, never the page under them. `z-50` makes <nav> the stacking context that keeps the
+        // -z-10 layer above its background and below its content.
+        : "bg-surface-900/80 border-b border-surface-800 before:absolute before:inset-0 before:-z-10 before:backdrop-blur-sm",
     )}>
       {/* Wider than the pages' max-w-7xl content, and deliberately so: the bar has up to 10 tabs
           today, and a logged-in user also gets "Twoja strefa" with a badge. At 80rem the label did
@@ -397,7 +398,9 @@ export function Navbar() {
         <div className={clsx(
           "flex items-center justify-between",
           heroOverlay
-            ? "h-14 mx-6 sm:mx-0 rounded-full px-5 sm:px-6 border border-white/12 bg-surface-950/40 backdrop-blur-[2px] xl:bg-surface-950/45"
+            // Blur on ::before for the same reason as on <nav> above; `relative isolate` anchors
+            // the layer and keeps its -z-10 inside the pill.
+            ? "relative isolate h-14 mx-6 sm:mx-0 rounded-full px-5 sm:px-6 border border-white/12 bg-surface-950/40 xl:bg-surface-950/45 before:absolute before:inset-0 before:-z-10 before:rounded-full before:backdrop-blur-[2px]"
             : "h-18",
         )}>
           {/* Logo */}
@@ -416,7 +419,34 @@ export function Navbar() {
               on the right cluster, the hamburger (`xl:hidden`) and the drawer in MobileNavPanel —
               change them together. It used to be `md`, and from 768 to 1279 px a signed-in bar did
               not fit: tabs fell off the screen and the page scrolled sideways (measured, 2026-11-24). */}
-          <div ref={navContainerRef} className="hidden xl:flex items-center gap-1 relative">
+          <div
+            ref={navContainerRef}
+            className={clsx(
+              "hidden xl:flex items-center gap-1 relative",
+              // While Team or Media is open, every other tab softly blurs; hovering one brings it
+              // back (and so does keyboard focus), since it still works: a press elsewhere closes
+              // the menu and navigates. Kept light: a stronger blur dissolved the labels on the
+              // hero photo into smudges, and the tabs must still read as tabs.
+              // ⚠️ The blur is a TEXT SHADOW under transparent letters, never `filter: blur`: a
+              // filter puts each tab on its own compositing layer over the bar's backdrop blur,
+              // and the browser painted magenta lines along those layers' edges (seen on macOS).
+              dropdownOpen && [
+                "[&>*:not(:has([aria-expanded=true]))]:[-webkit-text-fill-color:transparent]",
+                // Two layers: the wide one blurs, the tight one keeps the word's body dense
+                // enough to read on the hero photo.
+                "[&>*:not(:has([aria-expanded=true]))]:[text-shadow:0_0_3px_currentColor,0_0_1px_currentColor]",
+                // ⚠️ Browsers reset text-shadow on <button>, while the transparent fill above
+                // still inherits — without this the other dropdown's label vanished outright.
+                "[&>*:not(:has([aria-expanded=true]))_button]:[text-shadow:inherit]",
+                "[&>*:not(:has([aria-expanded=true]))_svg]:opacity-40",
+                // Sharp again on hover or keyboard focus. `:has(:focus-visible)` because in the
+                // other dropdown the focusable button sits one level inside the blurred element.
+                "[&>*:not(:has([aria-expanded=true])):is(:hover,:focus-visible,:has(:focus-visible))]:[-webkit-text-fill-color:currentColor]",
+                "[&>*:not(:has([aria-expanded=true])):is(:hover,:focus-visible,:has(:focus-visible))]:[text-shadow:none]",
+                "[&>*:not(:has([aria-expanded=true])):is(:hover,:focus-visible,:has(:focus-visible))_svg]:opacity-100",
+              ],
+            )}
+          >
             {hasIndicator && (
               <div
                 className={clsx(
@@ -428,93 +458,22 @@ export function Navbar() {
             )}
             {navLinksBefore.map(renderDesktopLink)}
 
-            {/* Team dropdown */}
-            <div className="relative" ref={teamMenuRef}>
-              <button
-                onClick={() => setTeamMenuOpen(!teamMenuOpen)}
-                data-nav-active={isTeamActive || undefined}
-                className={clsx(
-                  "flex items-center gap-1 px-3 whitespace-nowrap py-1.5 rounded-lg text-base font-semibold tracking-wide transition-all duration-150 active:scale-95",
-                  isTeamActive
-                    ? "text-surface-100"
-                    : "text-surface-400 hover:bg-surface-800/60 hover:text-surface-200",
-                )}
-              >
-                {t('nav.team')}
-                <ChevronDown
-                  className={clsx(
-                    "w-3.5 h-3.5 transition-transform",
-                    teamMenuOpen && "rotate-180",
-                  )}
-                />
-              </button>
-
-              {teamMenuOpen && (
-                <div className="absolute left-0 mt-2 w-40 bg-surface-900 border border-surface-700 rounded-xl shadow-lg shadow-black/30 overflow-hidden">
-                  <div className="py-1">
-                    {teamLinks.map((link) => (
-                      <Link
-                        key={link.to}
-                        to={link.to}
-                        onClick={() => setTeamMenuOpen(false)}
-                        className={clsx(
-                          "block px-4 py-2.5 text-sm transition-all duration-150 active:scale-95",
-                          isLinkActive(link.to)
-                            ? "text-surface-100 bg-surface-800"
-                            : "text-surface-300 hover:bg-surface-800 hover:text-surface-100",
-                        )}
-                      >
-                        {link.label}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Media dropdown */}
-            <div className="relative" ref={mediaMenuRef}>
-              <button
-                onClick={() => setMediaMenuOpen(!mediaMenuOpen)}
-                data-nav-active={isMediaActive || undefined}
-                className={clsx(
-                  "flex items-center gap-1 px-3 whitespace-nowrap py-1.5 rounded-lg text-base font-semibold tracking-wide transition-all duration-150 active:scale-95",
-                  isMediaActive
-                    ? "text-surface-100"
-                    : "text-surface-400 hover:bg-surface-800/60 hover:text-surface-200",
-                )}
-              >
-                {t('nav.media')}
-                <ChevronDown
-                  className={clsx(
-                    "w-3.5 h-3.5 transition-transform",
-                    mediaMenuOpen && "rotate-180",
-                  )}
-                />
-              </button>
-
-              {mediaMenuOpen && (
-                <div className="absolute left-0 mt-2 w-40 bg-surface-900 border border-surface-700 rounded-xl shadow-lg shadow-black/30 overflow-hidden">
-                  <div className="py-1">
-                    {mediaLinks.map((link) => (
-                      <Link
-                        key={link.to}
-                        to={link.to}
-                        onClick={() => setMediaMenuOpen(false)}
-                        className={clsx(
-                          "block px-4 py-2.5 text-sm transition-all duration-150 active:scale-95",
-                          isLinkActive(link.to)
-                            ? "text-surface-100 bg-surface-800"
-                            : "text-surface-300 hover:bg-surface-800 hover:text-surface-100",
-                        )}
-                      >
-                        {link.label}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
+            <NavDropdown
+              label={t('nav.team')}
+              links={teamLinks}
+              open={teamMenuOpen}
+              onOpenChange={setTeamMenuOpen}
+              isLinkActive={isLinkActive}
+              heroOverlay={heroOverlay}
+            />
+            <NavDropdown
+              label={t('nav.media')}
+              links={mediaLinks}
+              open={mediaMenuOpen}
+              onOpenChange={setMediaMenuOpen}
+              isLinkActive={isLinkActive}
+              heroOverlay={heroOverlay}
+            />
 
             {navLinksAfter.map(renderDesktopLink)}
           </div>
