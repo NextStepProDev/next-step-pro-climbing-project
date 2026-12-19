@@ -39,7 +39,7 @@ flowchart LR
     db -. nightly pg_dump .-> backup[(Encrypted offsite<br/>rclone crypt)]
 ```
 
-One VM (Oracle Cloud free tier, ARM, 6 GB) runs everything in Docker Compose. Backend and frontend are separate images built by CI from tested artifacts and deployed by a manual workflow that fails if the public smoke tests or the SEO routing checks fail.
+One VM (Oracle Cloud free tier, ARM, 6 GB) runs everything in Docker Compose. Backend and frontend are separate images built by CI from tested artifacts and deployed by a manual workflow that fails if the smoke tests or the SEO routing checks fail.
 
 ## Decisions worth a look
 
@@ -118,7 +118,7 @@ VERSION                            application version, bumped with every releas
 
 ## Operations
 
-- **Deploy:** merging to `main` builds and scans the images. Production is updated by a manual workflow, one run at a time, followed by external smoke and SEO checks.
+- **Deploy:** merging to `main` builds and scans the images. Production is updated by a manual workflow, one run at a time, followed by smoke and SEO checks that run on the server itself (nginx is asked on `127.0.0.1` under the site's host name, so Cloudflare's Bot Fight Mode cannot turn a healthy release red).
 - **Backups:** nightly `pg_dump` plus an uploads archive, encrypted before leaving the server, kept 7 days locally and 40 days offsite, with a healthcheck ping on every run. The restore procedure and the quarterly restore drill are in [`next-step-pro-climbing-hub/RESTORE.md`](next-step-pro-climbing-hub/RESTORE.md).
 
 ## License
