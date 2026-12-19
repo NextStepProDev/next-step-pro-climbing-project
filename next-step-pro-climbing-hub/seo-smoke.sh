@@ -10,10 +10,15 @@
 #   - robots.txt fat-fingers (a stray "Disallow: /" blanks the whole site,
 #     a dropped "Sitemap:" line hides the map).
 #
-# Safe & cheap: a handful of read-only GETs from wherever you run it (your laptop
-# or a CI runner). It does NOT run in the browser, on the prod server, or inside
-# the app process — zero impact on the running app, its RAM, or its speed. It
-# just visits a few pages like a human would, then exits.
+# Safe & cheap: a handful of read-only GETs. It does NOT run in the browser or
+# inside the app process — zero impact on the running app, its RAM, or its speed.
+# It just visits a few pages like a human would, then exits.
+#
+# Where it runs: from your laptop it asks the public address. Deploy runs it ON the
+# server with SMOKE_LOCAL=1, which sends every request to nginx on this machine
+# (`--resolve` to 127.0.0.1) under the site's own host name. Reason: Cloudflare's
+# Bot Fight Mode answers 403 to a curl from a CI runner, so a public check would
+# fail a healthy release.
 #
 # Usage:  ./seo-smoke.sh [BASE_URL]      (default: https://nextsteppro.pl)
 # Exit:   0 = all checks passed, 1 = at least one check failed.
@@ -24,6 +29,19 @@ BASE="${1:-https://nextsteppro.pl}"
 GOOGLE_UA="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
 FB_UA="facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
 FAILED=0
+
+# SMOKE_LOCAL=1: ask nginx on this machine, not the public address (see the header).
+# `-k`: the request goes to 127.0.0.1, so the certificate cannot match; the
+# connection never leaves the machine.
+if [ -n "${SMOKE_LOCAL:-}" ]; then
+  curl() {
+    local arg host=""
+    for arg in "$@"; do
+      case "$arg" in https://*) host="${arg#https://}"; host="${host%%/*}" ;; esac
+    done
+    command curl -k ${host:+--resolve "${host}:443:127.0.0.1"} "$@"
+  }
+fi
 
 pass() { echo "OK   $1"; }
 fail() { echo "FAIL $1"; FAILED=1; }
