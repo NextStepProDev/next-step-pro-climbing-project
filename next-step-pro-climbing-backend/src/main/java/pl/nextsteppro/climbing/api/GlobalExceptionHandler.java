@@ -1,6 +1,8 @@
 package pl.nextsteppro.climbing.api;
 
 import io.jsonwebtoken.JwtException;
+import jakarta.validation.ConstraintViolation;
+import org.springframework.validation.FieldError;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -26,6 +28,8 @@ import pl.nextsteppro.climbing.infrastructure.i18n.LocalizedMessage;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 
 import java.time.Instant;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -99,13 +103,54 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
+        // The raw field name never reaches the response: it is a Java identifier (for @AssertTrue it is
+        // the method name, e.g. "sameDayTimeRangeValid"). The log keeps it for diagnosis.
         String message = ex.getBindingResult().getFieldErrors().stream()
-            .map(e -> e.getField() + ": " + e.getDefaultMessage())
-            .collect(Collectors.joining(", "));
+            .map(this::validationSentence)
+            .distinct()
+            .collect(Collectors.joining(". "));
 
-        log.warn("Validation failed: {}", message);
+        log.warn("Validation failed: {}", ex.getBindingResult().getFieldErrors().stream()
+            .map(e -> e.getField() + ": " + e.getDefaultMessage())
+            .collect(Collectors.joining(", ")));
         return ResponseEntity.badRequest()
             .body(new ErrorResponse("VALIDATION_ERROR", message, Instant.now()));
+    }
+
+    /**
+     * A constraint with its own message ({@code @AssertTrue(message = "{validation...}")}) is already a
+     * full sentence. A bare constraint ({@code @NotBlank}) resolves to a fragment ("must not be blank")
+     * from the bundle, so it gets the field's human label in front: "Title: must not be blank".
+     */
+    private String validationSentence(FieldError error) {
+        String text = Objects.requireNonNullElse(error.getDefaultMessage(), "");
+        if (!isDefaultConstraintMessage(error)) {
+            return text;
+        }
+        String label = messageService.find("validation.field." + leafName(error.getField()));
+        if (label == null) {
+            return capitalize(text);
+        }
+        return label + ": " + text;
+    }
+
+    private static boolean isDefaultConstraintMessage(FieldError error) {
+        if (!error.contains(ConstraintViolation.class)) {
+            return false;
+        }
+        ConstraintViolation<?> violation = error.unwrap(ConstraintViolation.class);
+        return violation.getMessageTemplate().startsWith("{jakarta.validation.constraints.");
+    }
+
+    /** {@code participants[0].firstName} → {@code firstName}. */
+    private static String leafName(String field) {
+        String leaf = field.substring(field.lastIndexOf('.') + 1);
+        int bracket = leaf.indexOf('[');
+        return bracket >= 0 ? leaf.substring(0, bracket) : leaf;
+    }
+
+    private static String capitalize(String text) {
+        return text.isEmpty() ? text : text.substring(0, 1).toUpperCase(Locale.ROOT) + text.substring(1);
     }
 
     @ExceptionHandler(JwtException.class)

@@ -1,5 +1,6 @@
 package pl.nextsteppro.climbing.infrastructure.i18n;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,14 @@ public class MessageService {
      */
     public String get(String key, Object... args) {
         return messageSource.getMessage(key, args, LocaleContextHolder.getLocale());
+    }
+
+    /**
+     * Message for the current request locale, or {@code null} when the key does not exist.
+     * For optional lookups (a label that only some fields have) where a missing key is not an error.
+     */
+    public @Nullable String find(String key) {
+        return messageSource.getMessage(key, null, null, LocaleContextHolder.getLocale());
     }
 
     /**
