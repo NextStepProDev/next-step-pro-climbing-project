@@ -25,8 +25,8 @@ public interface AuthTokenRepository extends JpaRepository<AuthToken, UUID> {
 
     /**
      * Finds a token whatever state it is in — expired, used, both. Every other lookup here filters
-     * those out; this one exists so a dead confirmation link can still be traced back to its owner
-     * and swapped for a fresh one.
+     * those out; this one exists so a dead confirmation link can still be traced back to its owner:
+     * to be swapped for a fresh one, or answered with success when the account is confirmed already.
      */
     Optional<AuthToken> findFirstByTokenHashAndTokenTypeOrderByCreatedAtDesc(String tokenHash, TokenType tokenType);
 

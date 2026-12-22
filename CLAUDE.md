@@ -523,7 +523,7 @@ Podfoldery: `gallery/`, `instructors/`, `news/`, `courses/`, `assets/`, `avatars
 - **Backend nie może być w sieci NPM** — tylko `default`. W `first-aid-kit_default` `postgres` rozwiązuje się do **obcej bazy**.
 - **Zmiana hasła Postgresa wymaga usunięcia wolumenu** (`docker volume rm nsp-app_postgres_data_prod_pg18` — ⚠️ nazwa zmieniła się z obrazem 18).
 - ⚠️ **Obraz ustawia `SPRING_PROFILES_ACTIVE=prod` i to ON decyduje, bo `docker-compose.prod.yml` NIE ustawia profilu w ogóle.** Zły profil oznacza, że `application-prod.yml` nie ładuje się wcale, bez objawu poza poziomem logów. **Profil w obrazie jest jedynym profilem, więc musi być poprawny sam z siebie** — compose nie ma go czym poprawić. Na profilu nie warunkuje się kodu poza `dev` (`SecurityConfig`, `DevAuthController`, `DevDataSeeder`).
-- **Cache staleness:** 15 min TTL, więc `@CacheEvict` musi być na **wszystkich** metodach mutujących.
+- **Cache staleness:** TTL od 2 min (kalendarz) do 60 min (kurs) — wartości w `CacheConfig` — więc `@CacheEvict` musi być na **wszystkich** metodach mutujących.
 - `course_content_blocks.block_type` to wciąż VARCHAR(10) — VIDEO_EMBED jest tylko w newsach (VARCHAR(20)).
 - **Produkcyjny `robots.txt` jest zarządzany przez Cloudflare**, nie przez `public/robots.txt` z repo.
 

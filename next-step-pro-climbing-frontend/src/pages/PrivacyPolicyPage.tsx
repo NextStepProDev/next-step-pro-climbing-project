@@ -4,8 +4,8 @@ import { useLocation } from 'react-router-dom'
 import { useThemeLogo } from '../hooks/useThemeLogo'
 import { CONTACT } from '../constants/contact'
 
-const LAST_UPDATED_PL = '11 grudnia 2026'
-const LAST_UPDATED_EN = '11 December 2026'
+const LAST_UPDATED_PL = '22 grudnia 2026'
+const LAST_UPDATED_EN = '22 December 2026'
 
 export function PrivacyPolicyPage() {
   const { i18n } = useTranslation()
@@ -477,7 +477,9 @@ function PrivacyPolicyPl({ logo }: { logo: string }) {
             </p>
             <p>
               <span className="text-surface-200 font-medium">Tokeny bezpieczeństwa</span> (weryfikacja e-mail: 24h, reset hasła: 1h,
-              sesja: 7 dni) — usuwane automatycznie po wygaśnięciu przez wbudowany mechanizm czyszczenia.
+              sesja: 7 dni) — usuwane automatycznie po wygaśnięciu przez wbudowany mechanizm czyszczenia. Wyjątkiem jest token
+              weryfikacji e-mail: przestaje działać po 24 godzinach, ale jego skrót (hash) usuwamy po 7 dniach od
+              wysłania linku — dzięki temu ze starego linku można poprosić o nowy.
             </p>
             <p>
               <span className="text-surface-200 font-medium">Timestamp zgody na newsletter</span> — przechowywany do momentu
@@ -1044,7 +1046,9 @@ function PrivacyPolicyEn({ logo }: { logo: string }) {
             </p>
             <p>
               <span className="text-surface-200 font-medium">Security tokens</span> (email verification: 24h, password reset: 1h,
-              session: 7 days) — automatically deleted upon expiry by a built-in cleanup mechanism.
+              session: 7 days) — automatically deleted upon expiry by a built-in cleanup mechanism. The email verification
+              token is the exception: it stops working after 24 hours, but its hash is deleted 7 days after the link was
+              sent — so that an old link can still be used to request a new one.
             </p>
             <p>
               <span className="text-surface-200 font-medium">Newsletter consent timestamp</span> — stored until account deletion

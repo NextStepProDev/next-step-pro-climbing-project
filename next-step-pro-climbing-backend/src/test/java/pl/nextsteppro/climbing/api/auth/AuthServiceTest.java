@@ -496,6 +496,50 @@ class AuthServiceTest {
         assertEquals("Invalid verification token", exception.getMessage());
     }
 
+    @Test
+    void shouldReportSuccessWhenLinkWasAlreadyUsedForConfirmedAccount() {
+        // Given — a mail scanner opened the link first, so the token is spent but the account is live
+        String token = "scannedToken";
+        String hashedToken = "hashedScannedToken";
+        AuthToken spent = new AuthToken(testUser, hashedToken, TokenType.EMAIL_VERIFICATION, Instant.now().plusSeconds(900));
+        spent.markAsUsed();
+        testUser.setEmailVerified(true);
+
+        when(jwtService.hashToken(token)).thenReturn(hashedToken);
+        when(authTokenRepository.findFirstByTokenHashAndTokenTypeOrderByCreatedAtDesc(hashedToken, TokenType.EMAIL_VERIFICATION))
+            .thenReturn(Optional.of(spent));
+        when(msg.get("auth.verify.success")).thenReturn("Email verified");
+
+        // When
+        MessageResponse response = authService.verifyEmail(token);
+
+        // Then — the same answer as a first click, and nothing re-done behind it
+        assertEquals("Email verified", response.message());
+        verify(authMailService, never()).sendWelcomeEmail(any());
+        verify(activityLogService, never()).logAccountConfirmed(any(), any());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldStillRejectDeadLinkWhenAccountIsNotConfirmed() {
+        // Given
+        String token = "expiredToken";
+        String hashedToken = "hashedExpiredToken";
+        AuthToken expired = new AuthToken(testUser, hashedToken, TokenType.EMAIL_VERIFICATION, Instant.now().minusSeconds(60));
+        testUser.setEmailVerified(false);
+
+        when(jwtService.hashToken(token)).thenReturn(hashedToken);
+        when(authTokenRepository.findValidToken(eq(hashedToken), eq(TokenType.EMAIL_VERIFICATION), any(Instant.class)))
+            .thenReturn(Optional.empty());
+        when(authTokenRepository.findFirstByTokenHashAndTokenTypeOrderByCreatedAtDesc(hashedToken, TokenType.EMAIL_VERIFICATION))
+            .thenReturn(Optional.of(expired));
+        when(msg.get("auth.verify.invalid")).thenReturn("Invalid verification token");
+
+        // When & Then
+        assertThrows(IllegalArgumentException.class, () -> authService.verifyEmail(token));
+        assertFalse(testUser.isEmailVerified());
+    }
+
     // ========== RESEND VERIFICATION TESTS ==========
 
     @Test
