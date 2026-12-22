@@ -23,15 +23,11 @@
     <meta property="og:image:width" content="1500" />
     <meta property="og:image:height" content="1057" />
     <title>Next Step Pro Climbing</title>
+    <!-- A file, not an inline script: the CSP in nginx.conf refuses inline ones. Not a module:
+         it has to run before the first paint, or a light theme flashes dark. -->
+    <script src="/theme-init.js"></script>
   </head>
   <body>
-    <script>
-      (function(){
-        var t = localStorage.getItem('nsp-theme');
-        if (t === 'system' || !t) t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-        document.documentElement.dataset.theme = t;
-      })();
-    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
