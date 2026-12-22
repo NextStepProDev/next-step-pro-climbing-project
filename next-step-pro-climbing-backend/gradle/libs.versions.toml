@@ -11,7 +11,7 @@
 # Dependabot supports the Gradle version catalog format directly, so versions are still in
 # one file and the tools can see them. Do not go back to "${...}" in build.gradle.
 [versions]
-spring-boot = "4.2.0"
+spring-boot = "4.2.1"
 dependency-management = "1.1.7"
 jspecify = "1.0.1"
 springdoc = "3.3.0"
