@@ -194,6 +194,20 @@ public class AuthService {
     public MessageResponse verifyEmail(String token) {
         String tokenHash = jwtService.hashToken(token);
 
+        // Asked before the token's validity: once the account is confirmed, any of its links — spent,
+        // expired or still live — gets the same success and changes nothing. Corporate mail gateways
+        // (Defender Safe Links and the like) open every link in an incoming message, some in a real
+        // browser that runs our confirmation page, so the scanner spent the token and the person
+        // clicking a minute later was told "invalid link" about an active account. A second live link
+        // (after a resend) confirmed all over again: another welcome mail, log entry and badge.
+        boolean alreadyConfirmed = authTokenRepository
+            .findFirstByTokenHashAndTokenTypeOrderByCreatedAtDesc(tokenHash, TokenType.EMAIL_VERIFICATION)
+            .map(row -> row.getUser().isEmailVerified())
+            .orElse(false);
+        if (alreadyConfirmed) {
+            return new MessageResponse(msg.get("auth.verify.success"));
+        }
+
         AuthToken authToken = authTokenRepository.findValidToken(tokenHash, TokenType.EMAIL_VERIFICATION, Instant.now())
             .orElseThrow(() -> new IllegalArgumentException(msg.get("auth.verify.invalid")));
 
