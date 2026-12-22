@@ -194,7 +194,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        String cacheKey = getClientIp(request) + ":" + rule.bucket();
+        String cacheKey = ClientNetwork.key(getClientIp(request)) + ":" + rule.bucket();
         AtomicInteger counter = requestCounts.get(cacheKey, k -> new AtomicInteger(0));
         int count = counter.incrementAndGet();
 
