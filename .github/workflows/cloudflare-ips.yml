@@ -1,0 +1,41 @@
+name: Cloudflare IP ranges
+
+# Once a week: are the ranges the origin firewall lets in still Cloudflare's?
+# next-step-pro-climbing-hub/cloudflare-v4.txt vs https://www.cloudflare.com/ips-v4.
+# A range Cloudflare adds and we lack = error 522 for visitors routed through it;
+# a range it drops = an address still let in that is no longer Cloudflare's. A
+# failed run emails the person who last changed this file (GitHub's own notification).
+# IPv4 only: the server has no public IPv6 address.
+# Monday 05:00 UTC = 06:00 in Warsaw in winter, 07:00 in summer — beside the
+# Monday Dependabot review. Nothing is changed by this job: a mismatch is fixed by
+# hand in cloudflare-v4.txt, with a VERSION bump, then Deploy installs it.
+# The same job runs in the sibling projects (2026-12-22).
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compare with Cloudflare's published list
+        run: |
+          set -euo pipefail
+          # The published file ends without a newline, hence the echo.
+          { curl -fsS --retry 3 -m 20 https://www.cloudflare.com/ips-v4; echo; } \
+            | sed '/^$/d' | sort > "$RUNNER_TEMP/cloudflare.txt"
+          grep -E '^[0-9]' next-step-pro-climbing-hub/cloudflare-v4.txt | sort > "$RUNNER_TEMP/ours.txt"
+          # An empty download must never read as "Cloudflare dropped everything".
+          [ "$(wc -l < "$RUNNER_TEMP/cloudflare.txt")" -ge 10 ] || { echo "Cloudflare's list came back nearly empty"; exit 1; }
+          if diff -u "$RUNNER_TEMP/ours.txt" "$RUNNER_TEMP/cloudflare.txt"; then
+            echo "OK: $(wc -l < "$RUNNER_TEMP/ours.txt") ranges, the same as Cloudflare's."
+          else
+            echo "::error::next-step-pro-climbing-hub/cloudflare-v4.txt differs from Cloudflare's list (+ = to add, - = to remove)."
+            exit 1
+          fi

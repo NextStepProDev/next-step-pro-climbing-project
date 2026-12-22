@@ -85,6 +85,16 @@ jobs:
         id: backuprotate
         run: echo "content=$(base64 -w 0 next-step-pro-climbing-hub/nsp-backup.logrotate)" >> "$GITHUB_OUTPUT"
 
+      - name: Encode origin firewall
+        id: firewall
+        run: |
+          {
+            echo "fw=$(base64 -w 0 next-step-pro-climbing-hub/cf-origin-firewall.sh)"
+            echo "fwunit=$(base64 -w 0 next-step-pro-climbing-hub/cf-origin-firewall.service)"
+            echo "fwranges=$(base64 -w 0 next-step-pro-climbing-hub/cloudflare-v4.txt)"
+            echo "fwsetup=$(base64 -w 0 next-step-pro-climbing-hub/setup-cf-origin-firewall.sh)"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Deploy to production VM
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
@@ -92,11 +102,15 @@ jobs:
           SWAP_B64: ${{ steps.swap.outputs.content }}
           BACKUP_B64: ${{ steps.backup.outputs.content }}
           BACKUP_ROTATE_B64: ${{ steps.backuprotate.outputs.content }}
+          FW_B64: ${{ steps.firewall.outputs.fw }}
+          FWUNIT_B64: ${{ steps.firewall.outputs.fwunit }}
+          FWRANGES_B64: ${{ steps.firewall.outputs.fwranges }}
+          FWSETUP_B64: ${{ steps.firewall.outputs.fwsetup }}
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
-          envs: COMPOSE_B64,SWAP_B64,BACKUP_B64,BACKUP_ROTATE_B64
+          envs: COMPOSE_B64,SWAP_B64,BACKUP_B64,BACKUP_ROTATE_B64,FW_B64,FWUNIT_B64,FWRANGES_B64,FWSETUP_B64
           script: |
             echo "$COMPOSE_B64" | base64 -d > ${{ secrets.DEPLOY_PATH }}/docker-compose.prod.yml
             # Ensure swap exists before starting memory-hungry containers (idempotent).
@@ -112,6 +126,16 @@ jobs:
               && sudo -n install -m 0644 ${{ secrets.DEPLOY_PATH }}/nsp-backup.logrotate /etc/logrotate.d/nsp-backup \
               && echo "Backup script + logrotate installed." \
               || echo "WARN: backup script install skipped/failed (check passwordless sudo)"
+            # Port 443 answers Cloudflare only (cf-origin-firewall.sh). On failure the previous rules
+            # stay and the site keeps working, so this warns instead of failing the deploy; check the
+            # log for "WARN: origin firewall".
+            mkdir -p ${{ secrets.DEPLOY_PATH }}/firewall
+            echo "$FW_B64" | base64 -d > ${{ secrets.DEPLOY_PATH }}/firewall/cf-origin-firewall.sh
+            echo "$FWUNIT_B64" | base64 -d > ${{ secrets.DEPLOY_PATH }}/firewall/cf-origin-firewall.service
+            echo "$FWRANGES_B64" | base64 -d > ${{ secrets.DEPLOY_PATH }}/firewall/cloudflare-v4.txt
+            echo "$FWSETUP_B64" | base64 -d > ${{ secrets.DEPLOY_PATH }}/firewall/setup-cf-origin-firewall.sh
+            sudo -n bash ${{ secrets.DEPLOY_PATH }}/firewall/setup-cf-origin-firewall.sh ${{ secrets.DEPLOY_PATH }}/firewall \
+              || echo "WARN: origin firewall not applied (see above; check passwordless sudo)"
             cd ${{ secrets.DEPLOY_PATH }}
             export VERSION=${{ steps.version.outputs.version }}
             # Old app images go BEFORE the pull. `compose pull` keeps every tag it ever pulled (by

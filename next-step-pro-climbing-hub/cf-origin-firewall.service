@@ -1,7 +1,9 @@
 [Unit]
 Description=Restrict origin :443 to Cloudflare ranges (DOCKER-USER)
+# iptables rules do not survive a reboot — this puts them back once Docker is
+# up. PartOf: a restart of Docker runs it again.
 After=docker.service
-Requires=docker.service
+PartOf=docker.service
 
 [Service]
 Type=oneshot
@@ -9,4 +11,4 @@ ExecStart=/usr/local/sbin/cf-origin-firewall.sh
 RemainAfterExit=yes
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=multi-user.target docker.service

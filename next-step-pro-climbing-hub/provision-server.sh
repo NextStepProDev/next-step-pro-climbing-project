@@ -20,7 +20,8 @@
 
 set -euo pipefail
 
-# Script directory (sibling files: setup-swap.sh, nsp-backup.*, cf-origin-firewall.*)
+# Script directory (sibling files: setup-swap.sh, nsp-backup.*, setup-cf-origin-firewall.sh,
+# cf-origin-firewall.*, cloudflare-v4.txt)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Non-root user to be added to the docker group (SUDO_USER when run via sudo)
@@ -92,16 +93,10 @@ grep -q '^HEALTHCHECK_URL=' /etc/nsp-backup.env \
 
 # ---------------------------------------------------------------------------
 log "6/7 Cloudflare origin firewall (script + systemd service)"
-install -m 0755 "${SCRIPT_DIR}/cf-origin-firewall.sh" /usr/local/sbin/cf-origin-firewall.sh
-install -m 0644 "${SCRIPT_DIR}/cf-origin-firewall.service" /etc/systemd/system/cf-origin-firewall.service
-systemctl daemon-reload
-systemctl enable cf-origin-firewall.service
-# start only once docker + containers are up (the DOCKER-USER chain must exist).
-# The script itself waits up to 60 s for the chain; if docker is already running, start now:
-if docker info >/dev/null 2>&1; then
-  systemctl start cf-origin-firewall.service || echo "    (start deferred — run once the stack is up: sudo systemctl start cf-origin-firewall)"
-fi
-echo "    firewall: 443 Cloudflare-only, 81 blocked, 80 open (cert renewal)"
+# The same installer the Deploy workflow runs. It needs a running Docker (the
+# DOCKER-USER chain); the rules themselves wait up to 60 s for it.
+bash "${SCRIPT_DIR}/setup-cf-origin-firewall.sh" "${SCRIPT_DIR}" \
+  || echo "    (start deferred — run once the stack is up: sudo systemctl start cf-origin-firewall)"
 
 # ---------------------------------------------------------------------------
 log "7/7 weekly Docker image cleanup (user ${TARGET_USER})"
