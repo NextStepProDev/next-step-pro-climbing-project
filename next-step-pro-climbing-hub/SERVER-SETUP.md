@@ -21,7 +21,10 @@ Warstwę systemową stawia automat `provision-server.sh`; sekrety i dane wgrywa 
 - **`provision-server.sh`** — orkiestrator całości (idempotentny, `sudo bash`)
 - **`setup-swap.sh`** — 2 GB swap, swappiness 10
 - **`nsp-backup.sh`** + **`nsp-backup.logrotate`** — codzienny backup: `pg_dump` + tar uploadów (tylko gdy pliki się zmieniły, najrzadziej co 30 dni) → `rclone copy` na zaszyfrowany Google Drive (`gdrive-crypt:`). Retencja **7 dni lokalnie, 40 dni na GDrive, 90 dni dla ręcznych zrzutów w `/backups/milestones`** (archiwa starzeją się niezależnie; najnowsze archiwum plików zostaje lokalnie zawsze). Wszystkie trzy liczby są obietnicą w polityce prywatności. Każdy artefakt jest weryfikowany przed nadaniem właściwej nazwy, a wynik przebiegu raportowany do healthchecks.io. Cron root `0 3 * * *`. **Odtwarzanie: `RESTORE.md`.**
-- **`cf-origin-firewall.sh`** + **`cf-origin-firewall.service`** — hardening: port 443 tylko z zakresów IP Cloudflare, 81 (panel NPM) zablokowany, 80 otwarty (renewal certów). Reaplikuje się przy każdym boocie (usługa `After=docker`).
+- **`cf-origin-firewall.sh`** + **`cf-origin-firewall.service`** + **`cloudflare-v4.txt`** — hardening: port 443 tylko z zakresów IP Cloudflare, 81 (panel NPM) zablokowany, 80 otwarty (renewal certów; NPM tylko tam przekierowuje). Własny łańcuch `NSP-ORIGIN` wpięty w `DOCKER-USER`, dopasowanie `--ctstate DNAT`, żeby nie łapać wyjścia backendu na HTTPS (Google OAuth). Wraca po restarcie maszyny i Dockera.
+  - **Instaluje go `setup-cf-origin-firewall.sh`, przy każdym Deployu** (od 22.12.2026) i z `provision-server.sh`. Nieudana instalacja to `WARN: origin firewall` w logu, **nie czerwony Deploy**; stare reguły wtedy zostają.
+  - **Lista adresów jest w `cloudflare-v4.txt`, nie w nginx**: nginx aplikacji stoi za NPM i nigdy nie widzi adresu Cloudflare. Co poniedziałek porównuje ją `.github/workflows/cloudflare-ips.yml`; czerwony przebieg = poprawić plik, podbić `VERSION`, Deploy.
+  - **Wyłączenie awaryjne:** `sudo /usr/local/sbin/cf-origin-firewall.sh --remove` — do restartu maszyny lub Dockera albo następnego Deployu. ⚠️ Otwiera też panel NPM na 81. Na trwałe: najpierw `sudo systemctl disable --now cf-origin-firewall`. Z powrotem: `sudo systemctl enable cf-origin-firewall && sudo systemctl restart cf-origin-firewall`.
 
 ---
 
@@ -68,7 +71,7 @@ Warstwę systemową stawia automat `provision-server.sh`; sekrety i dane wgrywa 
 7. **Firewall** (jeśli provision odłożył start bo docker nie stał):
    ```bash
    sudo systemctl start cf-origin-firewall
-   sudo iptables -S DOCKER-USER    # sanity: reguły CF + DROP 443/81
+   sudo iptables -S NSP-ORIGIN    # sanity: reguły CF + DROP 443/81
    ```
 
 ---
