@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFocusTrap } from '../../utils/useFocusTrap'
 import { skipToken, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Image as ImageIcon, Plus, Pencil, Trash2, Upload, ChevronUp, ChevronDown, Star, Eye, EyeOff, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { Image as ImageIcon, Plus, Pencil, Trash2, Upload, ChevronUp, ChevronDown, Star, Eye, EyeOff, ChevronLeft, ChevronRight, X, Loader2 } from 'lucide-react'
 import { adminGalleryApi } from '../../api/client'
 import type { AlbumAdmin, CreateAlbumRequest, UpdateAlbumRequest, UpdatePhotoRequest } from '../../types'
 import { Button } from '../../components/ui/Button'
@@ -25,7 +25,6 @@ export function AdminGalleryPanel() {
   const [editAlbumModalOpen, setEditAlbumModalOpen] = useState(false)
   const [uploadPhotoModalOpen, setUploadPhotoModalOpen] = useState(false)
   const [editPhotoModalOpen, setEditPhotoModalOpen] = useState(false)
-  const [deleteAlbumConfirmOpen, setDeleteAlbumConfirmOpen] = useState(false)
   const [deletePhotoConfirmOpen, setDeletePhotoConfirmOpen] = useState(false)
   const [deleteAllPhotosConfirmOpen, setDeleteAllPhotosConfirmOpen] = useState(false)
   const [selectedAlbum, setSelectedAlbum] = useState<AlbumAdmin | null>(null)
@@ -95,11 +94,22 @@ export function AdminGalleryPanel() {
     mutationFn: adminGalleryApi.deleteAlbum,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'gallery'] })
-      setDeleteAlbumConfirmOpen(false)
-      setSelectedAlbum(null)
       setExpandedAlbumId(null)
     },
   })
+
+  // Asked before the delete confirmation opens, which it does only once this has settled either
+  // way: the dialog appears in its final form, and the album cannot go while the answer is pending.
+  const albumUsageCheck = useMutation({
+    mutationFn: (album: AlbumAdmin) => adminGalleryApi.getAlbumArticles(album.id),
+    // Offline must count as a failed check, not wait silently for the network to come back.
+    networkMode: 'always',
+    // The dialog itself says the check failed; without a handler main.tsx would add a toast.
+    onError: () => {},
+  })
+  const albumToDelete = albumUsageCheck.isSuccess || albumUsageCheck.isError
+    ? albumUsageCheck.variables
+    : undefined
 
   const uploadPhotoMutation = useMutation({
     mutationFn: ({ albumId, file, caption }: { albumId: string; file: File; caption?: string }) =>
@@ -466,12 +476,22 @@ export function AdminGalleryPanel() {
                           variant="danger"
                           size="sm"
                           onClick={() => {
-                            setSelectedAlbum(album)
-                            setDeleteAlbumConfirmOpen(true)
+                            if (!albumUsageCheck.isPending) albumUsageCheck.mutate(album)
                           }}
+                          // Not `disabled`/`loading`: a disabled button drops focus, and the dialog
+                          // hands focus back here when it closes.
+                          aria-disabled={albumUsageCheck.isPending}
                           title={t('galleryAdmin.deleteAlbumTitle')}
+                          className="relative"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          {albumUsageCheck.isPending && albumUsageCheck.variables.id === album.id ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                              <span role="status" className="sr-only">{t('galleryAdmin.albumUsage.checking')}</span>
+                            </>
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
                         </Button>
                       </div>
                     </div>
@@ -905,19 +925,16 @@ export function AdminGalleryPanel() {
 
       {/* Delete Album Confirm */}
       <ConfirmModal
-        isOpen={deleteAlbumConfirmOpen}
-        onClose={() => {
-          setDeleteAlbumConfirmOpen(false)
-          setSelectedAlbum(null)
-        }}
+        isOpen={albumToDelete !== undefined}
+        onClose={() => albumUsageCheck.reset()}
         onConfirm={() => {
-          if (selectedAlbum) {
-            deleteAlbumMutation.mutate(selectedAlbum.id)
+          if (albumToDelete) {
+            deleteAlbumMutation.mutate(albumToDelete.id)
           }
         }}
         title={t('galleryAdmin.deleteAlbumTitle')}
-        message={t('galleryAdmin.deleteAlbumMessage', { name: selectedAlbum?.name ?? '' })}
-        details={deleteAlbumConfirmOpen && selectedAlbum ? <AlbumUsageNotice albumId={selectedAlbum.id} /> : undefined}
+        message={t('galleryAdmin.deleteAlbumMessage', { name: albumToDelete?.name ?? '' })}
+        details={<AlbumUsageNotice articles={albumUsageCheck.data} />}
         confirmText={t('galleryAdmin.deleteAlbumConfirm')}
       />
 
