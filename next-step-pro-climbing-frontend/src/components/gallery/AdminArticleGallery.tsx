@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Check, Images } from 'lucide-react'
 import clsx from 'clsx'
 import { adminGalleryApi } from '../../api/client'
-import type { AlbumAdmin } from '../../types'
+import type { AlbumAdmin, AlbumArticle } from '../../types'
 import { Modal } from '../ui/Modal'
 import { LoadingSpinner } from '../ui/LoadingSpinner'
 import { GalleryGrid } from './ArticleGallery'
@@ -130,24 +130,18 @@ export function AdminGalleryBlockPreview({ albumId, caption }: { albumId: string
 /**
  * For the album delete confirmation: the articles that embed the album and will lose it. The
  * delete is still allowed (the articles stay, the block stops showing) — this only makes sure it
- * does not happen without the admin knowing where.
+ * does not happen without the admin knowing where. `articles` is undefined when the check failed.
+ *
+ * It takes a finished answer and never fetches one itself: every answer has a different height
+ * (nothing, one line, a list), so a dialog that opened first and asked second jumped.
  */
-export function AlbumUsageNotice({ albumId }: { albumId: string }) {
+export function AlbumUsageNotice({ articles }: { articles: AlbumArticle[] | undefined }) {
   const { t } = useTranslation('admin')
-  const { data: articles, isLoading, isError } = useQuery({
-    queryKey: ['admin', 'gallery', 'album', albumId, 'articles'],
-    queryFn: () => adminGalleryApi.getAlbumArticles(albumId),
-    placeholderData: undefined,
-    retry: false,
-  })
 
-  if (isLoading) {
-    return <p className="text-xs text-surface-500 mt-2">{t('galleryAdmin.albumUsage.checking')}</p>
-  }
-  if (isError) {
+  if (!articles) {
     return <p className="text-xs text-amber-400 mt-2">{t('galleryAdmin.albumUsage.checkFailed')}</p>
   }
-  if (!articles || articles.length === 0) return null
+  if (articles.length === 0) return null
 
   return (
     <div className="mt-3 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-400">
