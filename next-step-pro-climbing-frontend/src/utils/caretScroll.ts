@@ -22,6 +22,16 @@ const MIRRORED = [
 const EDGE_GAP = 8
 
 /**
+ * Breathing room kept between the caret line and the field's own edge: at most this many pixels,
+ * and never more than this share of the field's height. ⚠️ The same numbers as the
+ * `scroll-padding-block` of `textarea` in index.css, which covers the scrolls the browser does
+ * itself. When the two differ, the text jumps on the first letter typed after an edit made here;
+ * __architecture__/textareaCaretGap.test.ts compares them.
+ */
+const FIELD_GAP_MAX = 20
+const FIELD_GAP_SHARE = 0.25
+
+/**
  * Scrolls so the line holding a textarea's caret is visible: first inside the field, then in every
  * scrolling container around it (a modal body), then the page.
  *
@@ -40,13 +50,15 @@ export function scrollCaretIntoView(ta: HTMLTextAreaElement): void {
   const style = getComputedStyle(ta)
   const { lineTop, lineBottom } = measureCaretLine(ta, style)
 
-  const paddingTop = parseFloat(style.paddingTop) || 0
-  const paddingBottom = parseFloat(style.paddingBottom) || 0
   if (ta.scrollHeight > ta.clientHeight) {
-    if (lineTop - paddingTop < ta.scrollTop) {
-      ta.scrollTop = lineTop - paddingTop
-    } else if (lineBottom + paddingBottom > ta.scrollTop + ta.clientHeight) {
-      ta.scrollTop = lineBottom + paddingBottom - ta.clientHeight
+    // The last term is the room there is: in a one-row field a larger gap could not hold on both
+    // sides, and consecutive edits would move the text up and down.
+    const room = Math.max(0, (ta.clientHeight - (lineBottom - lineTop)) / 2)
+    const gap = Math.min(FIELD_GAP_MAX, ta.clientHeight * FIELD_GAP_SHARE, room)
+    if (lineTop - gap < ta.scrollTop) {
+      ta.scrollTop = lineTop - gap
+    } else if (lineBottom + gap > ta.scrollTop + ta.clientHeight) {
+      ta.scrollTop = lineBottom + gap - ta.clientHeight
     }
   }
 
