@@ -140,6 +140,21 @@ body {
   }
 }
 
+/* Breathing room around the caret in every multi-line field.
+
+   When a new line reaches the bottom of a full textarea, the browser scrolls only until the caret
+   itself is visible and leaves the field's own padding out of view, so the letters sat right on
+   the bottom border (15-17 px short, the same in Chromium and WebKit; the top edge did it when
+   moving up). `scroll-padding` is what both engines respect when they reveal the caret. Edits made
+   by our code (a list continued on Enter) do not go through it: utils/caretScroll keeps the same
+   gap for those, so change both together - in px, because the helper counts in px.
+
+   The 25% cap is for the one-row comment composer: 20 px on both sides does not fit in it, and
+   the line would stop off-centre. */
+textarea {
+  scroll-padding-block: min(20px, 25%);
+}
+
 /* ⚠️ On touch screens every button MUST answer a tap visibly — this is the only press feedback
    most of them have.
 
