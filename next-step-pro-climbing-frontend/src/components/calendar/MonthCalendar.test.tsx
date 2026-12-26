@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { format } from 'date-fns'
 import { MonthCalendar } from './MonthCalendar'
 import type { DaySummary } from '../../types'
 
@@ -150,5 +152,39 @@ describe('MonthCalendar — a session nobody can book', () => {
 
     expect(cell.innerHTML).toContain('indigo')
     expect(cell.textContent).not.toContain('day.closedSessionNoPayer')
+  })
+})
+
+/* The month on screen is anchored on a day, not on the 1st, and the calendar opens on today's. So
+   on the 29th-31st a neighbouring month may not have that day at all. */
+describe('MonthCalendar — paging from the end of a month', () => {
+  const pageFrom = async (month: Date, arrow: 'month.previousMonth' | 'month.nextMonth') => {
+    const onMonthChange = vi.fn<(date: Date) => void>()
+    const { unmount } = render(
+      <MonthCalendar
+        currentMonth={month}
+        onMonthChange={onMonthChange}
+        days={[]}
+        events={[]}
+        onDayClick={vi.fn()}
+        eventColorMap={new Map()}
+      />,
+    )
+    await userEvent.setup().click(screen.getByRole('button', { name: arrow }))
+    unmount()
+    return format(onMonthChange.mock.calls[0][0], 'yyyy-MM')
+  }
+
+  it('should go back to November from 31 December', async () => {
+    expect(await pageFrom(new Date(2026, 11, 31), 'month.previousMonth')).toBe('2026-11')
+  })
+
+  it('should not skip February when going forward from 31 January', async () => {
+    expect(await pageFrom(new Date(2027, 0, 31), 'month.nextMonth')).toBe('2027-02')
+  })
+
+  it('should cross the year in both directions', async () => {
+    expect(await pageFrom(new Date(2026, 11, 15), 'month.nextMonth')).toBe('2027-01')
+    expect(await pageFrom(new Date(2027, 0, 15), 'month.previousMonth')).toBe('2026-12')
   })
 })

@@ -145,6 +145,24 @@ describe('calendar clock', () => {
     ).toEqual([])
   })
 
+  /*
+   * The day of the month survives the step, so from the 29th-31st `setMonth` lands past the end of
+   * a shorter month: "previous" from 31 December stayed in December and "next" from 31 January
+   * skipped February. Found in the training calendar first and, months later, in the booking one,
+   * because the bug only exists on the last days of a month.
+   */
+  it('never steps a month or a year with a Date setter', () => {
+    const offenders: string[] = []
+    for (const file of allSourceFiles()) {
+      const source = stripComments(readFileSync(file, 'utf-8'))
+      for (const hit of source.match(/\.set(?:UTC)?(?:Month|FullYear)\(/g) ?? []) {
+        offenders.push(`${relative(file)}: ${hit}`)
+      }
+    }
+
+    expect(offenders, 'Use addMonths() / addYears() from date-fns — they stop at the last valid day').toEqual([])
+  })
+
   it('exports the calendar time zone from one place', () => {
     const source = readFileSync(join(SRC, 'utils', 'calendarDate.ts'), 'utf-8')
     expect(source).toContain("APP_TIME_ZONE = 'Europe/Warsaw'")

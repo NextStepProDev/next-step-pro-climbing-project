@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { renderRichText, toPlainText } from './renderRichText'
+import { renderRichText, toPlainText, toSummary } from './renderRichText'
 
 describe('renderRichText', () => {
   it('should render the inline markers', () => {
@@ -113,5 +113,25 @@ describe('toPlainText', () => {
   it('should leave no marker character behind for a description using all of them', () => {
     const plain = toPlainText('## Plan\n- **ważne** i *pilne*\n~~odwołane~~ __uwaga__')
     expect(plain).not.toMatch(/\*|~~|__|^#/m)
+  })
+})
+
+describe('toSummary', () => {
+  it('should read as one sentence in a search result, without markers or line breaks', () => {
+    expect(toSummary('## Co zabrać\n\n**uprząż**, *buty*\r\ni   kask')).toBe('Co zabrać uprząż, buty i kask')
+  })
+
+  it('should drop the markup of texts written before the editor', () => {
+    expect(toSummary('<p>Zapisy <b>otwarte</b></p>')).toBe('Zapisy otwarte')
+  })
+
+  it('should cut a long text only after the markers are gone', () => {
+    // Cutting first could leave half a marker behind
+    expect(toSummary(`${'a'.repeat(155)} **ważne słowa**`)).toBe(`${'a'.repeat(155)} waż…`)
+  })
+
+  it('should answer nothing for a text with nothing to read', () => {
+    expect(toSummary('  \n ')).toBeUndefined()
+    expect(toSummary(null)).toBeUndefined()
   })
 })

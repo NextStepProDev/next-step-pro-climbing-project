@@ -20,9 +20,11 @@ import { EventListItem } from "../components/calendar/EventListItem";
 import { ProposeTrainingModal, type ProposeWindow } from "../components/calendar/ProposeTrainingModal";
 import { LoadingSpinner } from "../components/ui/LoadingSpinner";
 import { QueryError } from "../components/ui/QueryError";
+import { ConfirmModal } from "../components/ui/ConfirmModal";
 import { Phone, Mail, ExternalLink, Scissors, Copy, X, Bell, CalendarPlus } from "lucide-react";
 import { buildEventColorMap } from "../utils/events";
 import { useCalendarPromo } from "../hooks/useCalendarPromo";
+import { invalidateEventBooking } from '../utils/bookingInvalidation';
 import { nowInWarsaw, parseCalendarDate, todayInWarsaw } from '../utils/calendarDate';
 import { travellingPayoutSource } from '../utils/slotClipboard';
 import { takesParticipants, type CreatedCalendarEntry } from '../utils/createdEntry';
@@ -42,8 +44,26 @@ const CreateEventModal = lazy(() =>
 const shiftedEndTime = (newStart: string, sourceStart: string, sourceEnd: string): string =>
   minutesToTime(timeToMinutes(newStart) + (timeToMinutes(sourceEnd) - timeToMinutes(sourceStart)));
 
+/** A slot already moved on the server but not confirmed yet: where it stood, so the move can be undone. */
+interface PendingSlotMove {
+  slotId: string
+  originalDate: string
+  originalStartTime: string
+  originalEndTime: string
+}
+
+interface SlotMove {
+  slotId: string
+  date: string
+  startTime: string
+  endTime: string
+  /** What stays pending if the server refuses: the state this slot was in before the request. */
+  pendingIfRefused: PendingSlotMove | null
+}
+
 export function CalendarPage() {
   const { t } = useTranslation('calendar');
+  const { t: tr } = useTranslation('reservations');
   const promo = useCalendarPromo();
   const { isAdmin } = useAuth();
   const queryClient = useQueryClient();
@@ -105,15 +125,12 @@ export function CalendarPage() {
   const [copiedEvent, setCopiedEvent] = useState<EventSummary | null>(null);
   const [notifyToast, setNotifyToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const lastSlotMoveRef = useRef<Map<string, { previousDate: string; previousStartTime: string; previousEndTime: string }>>(new Map());
-  const [pendingSlotMove, setPendingSlotMove] = useState<{
-    slotId: string
-    originalDate: string
-    originalStartTime: string
-    originalEndTime: string
-  } | null>(null);
+  const [pendingSlotMove, setPendingSlotMove] = useState<PendingSlotMove | null>(null);
   const pendingSlotMoveRef = useRef(pendingSlotMove);
   useEffect(() => { pendingSlotMoveRef.current = pendingSlotMove; }, [pendingSlotMove]);
   const eventsRef = useRef<HTMLDivElement>(null);
+  // The event whose seat the visitor is about to give up — asked first, like everywhere else.
+  const [eventToLeave, setEventToLeave] = useState<string | null>(null);
 
   const yearMonth = format(currentMonth, "yyyy-MM");
 
@@ -357,20 +374,29 @@ export function CalendarPage() {
   }, [setSearchParams, navigate, deepLinkReturnTo, selectedEvent]);
 
   const moveSlotMutation = useMutation({
-    mutationFn: ({ slotId, date, startTime, endTime }: { slotId: string; date: string; startTime: string; endTime: string }) =>
+    mutationFn: ({ slotId, date, startTime, endTime }: SlotMove) =>
       adminApi.updateTimeSlot(slotId, { date, startTime, endTime, sendNotifications: false }),
     onSuccess: (data, variables) => {
       if (data.slot.currentParticipants === 0) {
         lastSlotMoveRef.current.delete(variables.slotId);
       }
+    },
+    // The slot stands where it did before this request, so the banner has to go back with it:
+    // left up, it offered to mail the participants about a move that never happened. Another
+    // slot's pending move is not this one's to touch.
+    onError: (error, { slotId, pendingIfRefused }) => {
+      lastSlotMoveRef.current.delete(slotId);
+      setPendingSlotMove(prev => prev && prev.slotId !== slotId ? prev : pendingIfRefused);
+      setNotifyToast({ type: 'error', message: getErrorMessage(error) });
+    },
+    // After a failure too: a refusal usually means the grid is out of date (somebody else moved or
+    // deleted the slot), and a lost answer may hide a move that did happen.
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['calendar'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'slots'] });
       // ⚠️ A drag changes the DATE, and for a session somebody settles in bulk the date decides
       // which month of theirs it counts in — so this moves a figure two screens away.
       void queryClient.invalidateQueries({ queryKey: ['admin', 'settlements'] });
-    },
-    onError: (_err, variables) => {
-      lastSlotMoveRef.current.delete(variables.slotId);
     },
   });
 
@@ -392,19 +418,22 @@ export function CalendarPage() {
   });
 
   const handleSlotDrop = useCallback((slotId: string, newDate: string, newStartTime: string, newEndTime: string, oldDate: string, oldStartTime: string, oldEndTime: string) => {
-    setPendingSlotMove(prev => {
-      if (prev && prev.slotId !== slotId) {
-        // Auto-confirm the previous pending slot when dragging another one
-        lastSlotMoveRef.current.set(prev.slotId, {
-          previousDate: prev.originalDate,
-          previousStartTime: prev.originalStartTime,
-          previousEndTime: prev.originalEndTime,
-        });
-      }
-      if (prev?.slotId === slotId) return prev; // re-drag of the same slot — keep the original
-      return { slotId, originalDate: oldDate, originalStartTime: oldStartTime, originalEndTime: oldEndTime };
-    });
-    moveSlotMutation.mutate({ slotId, date: newDate, startTime: newStartTime, endTime: newEndTime });
+    const pending = pendingSlotMoveRef.current;
+    const earlierMove = pending?.slotId === slotId ? pending : null;
+    if (pending && !earlierMove) {
+      // Auto-confirm the previous pending slot when dragging another one
+      lastSlotMoveRef.current.set(pending.slotId, {
+        previousDate: pending.originalDate,
+        previousStartTime: pending.originalStartTime,
+        previousEndTime: pending.originalEndTime,
+      });
+    }
+    // Moving the same slot again keeps the original — that is where "undo" has to take it
+    const next = earlierMove
+      ?? { slotId, originalDate: oldDate, originalStartTime: oldStartTime, originalEndTime: oldEndTime };
+    pendingSlotMoveRef.current = next;
+    setPendingSlotMove(next);
+    moveSlotMutation.mutate({ slotId, date: newDate, startTime: newStartTime, endTime: newEndTime, pendingIfRefused: earlierMove });
   }, [moveSlotMutation]);
 
   const handleConfirmSlotMove = useCallback((slotId: string) => {
@@ -433,6 +462,7 @@ export function CalendarPage() {
       date: pending.originalDate,
       startTime: pending.originalStartTime,
       endTime: pending.originalEndTime,
+      pendingIfRefused: pending,
     });
   }, [moveSlotMutation]);
 
@@ -440,7 +470,7 @@ export function CalendarPage() {
     notifyParticipantsMutation.mutate(slotId);
   }, [notifyParticipantsMutation]);
 
-  const fireRevertFetch = useCallback((pending: NonNullable<typeof pendingSlotMove>) => {
+  const fireRevertFetch = useCallback((pending: PendingSlotMove) => {
     adminApi.revertSlotMoveOnUnload(pending.slotId, {
       date: pending.originalDate,
       startTime: pending.originalStartTime,
@@ -607,17 +637,8 @@ export function CalendarPage() {
     const endTime = shiftedEndTime(startTime, source.startTime, source.endTime);
 
     if (cutSlot) {
-      setPendingSlotMove(prev => {
-        if (prev && prev.slotId !== cutSlot.id) {
-          lastSlotMoveRef.current.set(prev.slotId, {
-            previousDate: prev.originalDate,
-            previousStartTime: prev.originalStartTime,
-            previousEndTime: prev.originalEndTime,
-          });
-        }
-        return { slotId: cutSlot.id, originalDate: cutSlot.date, originalStartTime: cutSlot.startTime, originalEndTime: cutSlot.endTime };
-      });
-      moveSlotMutation.mutate({ slotId: cutSlot.id, date, startTime, endTime });
+      // Pasting a cut slot is the same move as dragging it there
+      handleSlotDrop(cutSlot.id, date, startTime, endTime, cutSlot.date, cutSlot.startTime, cutSlot.endTime);
       setCutSlot(null);
     } else if (copiedSlot) {
       copySlotMutation.mutate({
@@ -632,14 +653,11 @@ export function CalendarPage() {
       });
       setCopiedSlot(null);
     }
-  }, [cutSlot, copiedSlot, copiedEvent, moveSlotMutation, copySlotMutation, copyEventMutation]);
+  }, [cutSlot, copiedSlot, copiedEvent, handleSlotDrop, copySlotMutation, copyEventMutation]);
 
   const cancelEventMutation = useMutation({
     mutationFn: (eventId: string) => reservationApi.cancelForEvent(eventId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['calendar', 'day', selectedDate] });
-      void queryClient.invalidateQueries({ queryKey: ['reservations'] });
-    },
+    onSuccess: (_data, eventId) => invalidateEventBooking(queryClient, eventId),
   });
 
   return (
@@ -741,7 +759,7 @@ export function CalendarPage() {
           onBack={handleBackFromDay}
           onSlotClick={handleSlotClick}
           onEventClick={setSelectedEvent}
-          onCancelEvent={(id) => cancelEventMutation.mutate(id)}
+          onCancelEvent={setEventToLeave}
           onAddEntry={isAdmin ? () => setShowAddChoice(true) : undefined}
           onProposeTraining={!isAdmin && selectedDate >= todayInWarsaw()
             ? () => setProposeContext({ date: selectedDate })
@@ -1071,6 +1089,15 @@ export function CalendarPage() {
           </button>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={!!eventToLeave}
+        onClose={() => setEventToLeave(null)}
+        onConfirm={() => { if (eventToLeave) cancelEventMutation.mutate(eventToLeave); }}
+        title={tr('confirmCancel.title')}
+        message={tr('confirmCancel.eventMessage')}
+        confirmText={tr('confirmCancel.confirm')}
+      />
 
       <ContactModal
         isOpen={contactFor !== null}

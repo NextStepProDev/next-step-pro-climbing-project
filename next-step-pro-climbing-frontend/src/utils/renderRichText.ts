@@ -200,3 +200,14 @@ export function toPlainText(content: string): string {
     })
     .join('\n')
 }
+
+/**
+ * One line for places that show no formatting and little text: a search result, a link preview.
+ * HTML tags go as well — the oldest CMS texts were written in it. Cut last, so a cut cannot land
+ * inside a marker and leave half of it on screen.
+ */
+export function toSummary(content: string | null | undefined, maxLength = 160): string | undefined {
+  const line = toPlainText((content ?? '').replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim()
+  if (!line) return undefined
+  return line.length > maxLength ? `${line.slice(0, maxLength - 1).trimEnd()}…` : line
+}

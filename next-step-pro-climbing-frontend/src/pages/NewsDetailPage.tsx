@@ -10,7 +10,7 @@ import { PageHead } from '../components/ui/PageHead'
 import { LoadingSpinner } from '../components/ui/LoadingSpinner'
 import { QueryError } from '../components/ui/QueryError'
 import { ShareButtons } from '../components/ui/ShareButtons'
-import { renderRichText } from '../utils/renderRichText'
+import { renderRichText, toSummary } from '../utils/renderRichText'
 import { ArticleGalleryBlock } from '../components/gallery/ArticleGallery'
 import { useAuth } from '../context/AuthContext'
 import { COURSE_CONTENT_LANGUAGES, getDefaultCourseContentLanguage, pickBestTranslation } from '../constants/courseLanguages'
@@ -103,7 +103,7 @@ export function NewsDetailPage() {
       <ReadingProgressBar />
       <PageHead
         title={article.title}
-        description={article.blocks.find(b => b.blockType === 'TEXT' && b.content)?.content?.replace(/<[^>]*>/g, '').slice(0, 160) ?? undefined}
+        description={toSummary(article.blocks.find(b => b.blockType === 'TEXT' && b.content)?.content)}
         path={`/aktualnosci/${article.id}`}
         ogImage={article.thumbnailUrl ?? undefined}
         record={{
