@@ -4,6 +4,7 @@ import { useTranslation, Trans } from 'react-i18next'
 import { registerUser } from '../api/auth'
 import { validatePassword, validatePhone, validateName } from '../utils/validation'
 import { getErrorMessage } from '../utils/errors'
+import { rememberRegistration } from '../utils/mailedLink'
 import { Button } from '../components/ui/Button'
 import { SuccessCheckmark } from '../components/ui/SuccessCheckmark'
 import { PasswordStrengthMeter } from '../components/ui/PasswordStrengthMeter'
@@ -67,6 +68,7 @@ export function RegisterPage() {
         newsletterSubscribed,
         preferredLanguage: i18n.language,
       })
+      rememberRegistration()
       setShowCheckmark(true)
     } catch (err) {
       setError(getErrorMessage(err))

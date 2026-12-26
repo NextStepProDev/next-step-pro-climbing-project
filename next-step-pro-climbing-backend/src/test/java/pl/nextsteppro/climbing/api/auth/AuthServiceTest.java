@@ -460,6 +460,7 @@ class AuthServiceTest {
         when(jwtService.hashToken(token)).thenReturn(hashedToken);
         when(authTokenRepository.findValidToken(eq(hashedToken), eq(TokenType.EMAIL_VERIFICATION), any(Instant.class)))
             .thenReturn(Optional.of(authToken));
+        when(authTokenRepository.spend(any(), any(Instant.class))).thenReturn(1);
         when(msg.get("auth.verify.success")).thenReturn("Email verified");
 
         // When
@@ -471,7 +472,7 @@ class AuthServiceTest {
         assertNotNull(testUser.getEmailVerifiedAt());
 
         verify(userRepository).save(testUser);
-        verify(authTokenRepository).save(authToken);
+        verify(authTokenRepository).spend(any(), any(Instant.class));
         // The admin panel badge counts email_verified_at, so a confirmation the timeline cannot
         // show would leave the dot claiming an account nobody can find.
         verify(activityLogService).logAccountConfirmed(testUser, "e-mail");
@@ -797,6 +798,7 @@ class AuthServiceTest {
         when(jwtService.hashToken(token)).thenReturn(hashedToken);
         when(authTokenRepository.findValidToken(eq(hashedToken), eq(TokenType.PASSWORD_RESET), any(Instant.class)))
             .thenReturn(Optional.of(authToken));
+        when(authTokenRepository.spend(any(), any(Instant.class))).thenReturn(1);
         when(passwordEncoder.encode(request.newPassword())).thenReturn("encodedNewPassword");
         when(msg.get("auth.reset.success")).thenReturn("Password reset successfully");
 
@@ -808,7 +810,7 @@ class AuthServiceTest {
         assertEquals("encodedNewPassword", testUser.getPasswordHash());
 
         verify(userRepository).save(testUser);
-        verify(authTokenRepository).save(authToken);
+        verify(authTokenRepository).spend(any(), any(Instant.class));
         verify(authTokenRepository).deleteByUserIdAndTokenType(testUser.getId(), TokenType.REFRESH_TOKEN);
         verify(authMailService).sendPasswordChangedNotification(testUser);
     }
@@ -844,6 +846,7 @@ class AuthServiceTest {
         when(jwtService.hashToken(token)).thenReturn(hashedToken);
         when(authTokenRepository.findValidToken(eq(hashedToken), eq(TokenType.PASSWORD_RESET), any(Instant.class)))
             .thenReturn(Optional.of(authToken));
+        when(authTokenRepository.spend(any(), any(Instant.class))).thenReturn(1);
         when(passwordEncoder.encode(request.newPassword())).thenReturn("encodedNewPassword");
         when(msg.get("auth.reset.success")).thenReturn("Password reset successfully");
 

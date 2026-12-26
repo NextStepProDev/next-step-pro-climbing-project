@@ -3,6 +3,7 @@ package pl.nextsteppro.climbing.api.auth;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.nextsteppro.climbing.api.auth.AuthDtos.*;
@@ -79,8 +80,11 @@ public class AuthController {
 
     @PostMapping("/oauth/exchange")
     @Operation(summary = "Swap the one-time Google sign-in code for tokens",
-        description = "The code arrives in the URL fragment of /oauth-callback, works once and for a minute.")
-    public ResponseEntity<AuthTokensResponse> exchangeOAuthCode(@Valid @RequestBody OAuthExchangeRequest request) {
-        return ResponseEntity.ok(exchangeCodes.exchange(request.code()));
+        description = "The code arrives in the URL fragment of /oauth-callback, works once and for a minute, "
+            + "and only in the browser that signed in (it carries the matching cookie).")
+    public ResponseEntity<AuthTokensResponse> exchangeOAuthCode(
+            @Valid @RequestBody OAuthExchangeRequest request,
+            @CookieValue(name = OAuthExchangeCodes.BROWSER_COOKIE, required = false) @Nullable String browserKey) {
+        return ResponseEntity.ok(exchangeCodes.exchange(request.code(), browserKey));
     }
 }

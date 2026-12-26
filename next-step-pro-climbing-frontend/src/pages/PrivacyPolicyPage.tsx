@@ -4,8 +4,8 @@ import { useLocation } from 'react-router-dom'
 import { useThemeLogo } from '../hooks/useThemeLogo'
 import { CONTACT } from '../constants/contact'
 
-const LAST_UPDATED_PL = '22 grudnia 2026'
-const LAST_UPDATED_EN = '22 December 2026'
+const LAST_UPDATED_PL = '26 grudnia 2026'
+const LAST_UPDATED_EN = '26 December 2026'
 
 export function PrivacyPolicyPage() {
   const { i18n } = useTranslation()
@@ -214,6 +214,11 @@ function PrivacyPolicyPl({ logo }: { logo: string }) {
           <p className="text-surface-500 text-sm mt-4">
             Nie korzystamy z plików cookies śledzących, Google Analytics, Facebook Pixel ani żadnych innych narzędzi analitycznych.
             Filmy z YouTube i posty z Instagrama osadzone na stronie mogą zapisać ciasteczka tych serwisów — na ich zasadach.
+          </p>
+          <p className="text-surface-500 text-sm mt-2">
+            Przy logowaniu przez Google zapisujemy w przeglądarce krótkotrwałe ciasteczka techniczne, potrzebne tylko do
+            dokończenia tego logowania. Po założeniu konta przeglądarka przez dobę pamięta, że rejestracja odbyła się
+            na tym urządzeniu, żeby link z maila mógł od razu potwierdzić adres.
           </p>
           <p className="text-surface-500 text-sm mt-2">
             Niezapisany tekst — np. rozpoczętą wiadomość do trenera albo opis treningu — aplikacja przechowuje
@@ -784,6 +789,11 @@ function PrivacyPolicyEn({ logo }: { logo: string }) {
           <p className="text-surface-500 text-sm mt-4">
             We do not use tracking cookies, Google Analytics, Facebook Pixel, or any other analytics tools.
             YouTube videos and Instagram posts embedded on the site may set those services' own cookies, on their terms.
+          </p>
+          <p className="text-surface-500 text-sm mt-2">
+            When you sign in with Google we store short-lived technical cookies in your browser, needed only to finish
+            that sign-in. After you create an account, your browser remembers for a day that the registration happened
+            on this device, so that the link in the email can confirm your address straight away.
           </p>
           <p className="text-surface-500 text-sm mt-2">
             Unsaved text — such as a message to your coach you have started or a training description — is kept

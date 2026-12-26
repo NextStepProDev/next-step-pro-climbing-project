@@ -15,6 +15,19 @@ public interface AuthTokenRepository extends JpaRepository<AuthToken, UUID> {
     Optional<AuthToken> findValidToken(String tokenHash, TokenType tokenType, Instant now);
 
     /**
+     * Spends a one-time token: the ONLY thing that decides who used it. {@link #findValidToken}
+     * followed by a write lets every request that reads in between believe it was first; here the
+     * row lock makes them queue and only one of them changes a row.
+     *
+     * <p>The loaded entity is not refreshed, so do not save it afterwards.
+     *
+     * @return 1 for the request that spent the token, 0 for every other one
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE AuthToken t SET t.usedAt = :now WHERE t.id = :id AND t.usedAt IS NULL")
+    int spend(UUID id, Instant now);
+
+    /**
      * Like {@link #findValidToken} but also accepts a token whose first use was within a grace
      * window (usedAt after :graceThreshold). Used for refresh-token rotation so concurrent
      * refreshes from several open tabs all succeed instead of the losers being logged out.

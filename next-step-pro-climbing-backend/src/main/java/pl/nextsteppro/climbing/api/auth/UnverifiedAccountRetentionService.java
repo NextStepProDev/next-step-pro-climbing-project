@@ -5,8 +5,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import pl.nextsteppro.climbing.api.reservation.UserSeatReleaseService;
-import pl.nextsteppro.climbing.api.trainingcalendar.CommentFileSupport;
 import pl.nextsteppro.climbing.config.EvictCalendarCaches;
 import pl.nextsteppro.climbing.domain.auth.AuthTokenRepository;
 import pl.nextsteppro.climbing.domain.user.User;
@@ -46,21 +44,18 @@ public class UnverifiedAccountRetentionService {
     private final UserRepository userRepository;
     private final AuthTokenRepository authTokenRepository;
     private final AuthMailService authMailService;
-    private final UserSeatReleaseService userSeatReleaseService;
-    private final CommentFileSupport commentFileSupport;
+    private final UnverifiedAccountRemoval unverifiedAccountRemoval;
     private final VerificationLinkIssuer verificationLinkIssuer;
 
     public UnverifiedAccountRetentionService(UserRepository userRepository,
                                              AuthTokenRepository authTokenRepository,
                                              AuthMailService authMailService,
-                                             UserSeatReleaseService userSeatReleaseService,
-                                             CommentFileSupport commentFileSupport,
+                                             UnverifiedAccountRemoval unverifiedAccountRemoval,
                                              VerificationLinkIssuer verificationLinkIssuer) {
         this.userRepository = userRepository;
         this.authTokenRepository = authTokenRepository;
         this.authMailService = authMailService;
-        this.userSeatReleaseService = userSeatReleaseService;
-        this.commentFileSupport = commentFileSupport;
+        this.unverifiedAccountRemoval = unverifiedAccountRemoval;
         this.verificationLinkIssuer = verificationLinkIssuer;
     }
 
@@ -121,15 +116,7 @@ public class UnverifiedAccountRetentionService {
                 continue;
             }
 
-            // Same sequence as UserService#deleteAccount and AdminService#deleteUser, through the
-            // same shared service: cancelling the reservations is only half the job, the freed
-            // seats have to reach the queues. A third hand-rolled copy is how those two drifted
-            // apart the first time. No "your account was deleted" mail — nobody proved they own
-            // this address, which is the whole reason the account is going.
-            userSeatReleaseService.releaseSeatsAndNotifyWaitlists(user.getId());
-            commentFileSupport.purgeForUser(user.getId());
-            authTokenRepository.deleteAllByUserId(user.getId());
-            userRepository.delete(user);
+            unverifiedAccountRemoval.remove(user);
             deleted++;
         }
         return deleted;

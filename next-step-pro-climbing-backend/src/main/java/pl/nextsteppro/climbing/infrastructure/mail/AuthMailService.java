@@ -190,12 +190,14 @@ public class AuthMailService {
         );
     }
 
+    // ⚠️ The token follows '#', never '?token='. A browser does not send the fragment to any server,
+    // so the token stays out of the access logs of nginx and of everything in front of it.
     private String buildVerificationUrl(String token) {
-        return appConfig.getBaseUrl() + "/verify-email?token=" + token;
+        return appConfig.getBaseUrl() + "/verify-email#token=" + token;
     }
 
     private String buildPasswordResetUrl(String token) {
-        return appConfig.getBaseUrl() + "/reset-password?token=" + token;
+        return appConfig.getBaseUrl() + "/reset-password#token=" + token;
     }
 
     private String buildVerificationReminderBody(String lang, String firstName, String verificationUrl) {

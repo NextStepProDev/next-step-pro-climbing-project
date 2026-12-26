@@ -16,9 +16,8 @@ import pl.nextsteppro.climbing.domain.user.User;
  * {@link VerificationLinkIssuer}: a handful of lines that must agree, in one place instead of
  * three.
  *
- * <p>Three paths reach it today: the e-mail confirmation link, an OAuth sign-up the provider
- * vouched for, and an OAuth login linking to an account that had never confirmed its address.
- * Public rather than package-private because the last two live in {@code config}.
+ * <p>Two paths reach it today: the e-mail confirmation link and an OAuth sign-up the provider
+ * vouched for ({@link OAuthAccounts}, which also replaces a registration that never confirmed).
  */
 @Component
 public class AccountConfirmation {

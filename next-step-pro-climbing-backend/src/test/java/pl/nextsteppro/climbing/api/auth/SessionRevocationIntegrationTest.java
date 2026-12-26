@@ -119,20 +119,34 @@ class SessionRevocationIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldSwapAGoogleCodeForTokensExactlyOnce() {
-        String code = exchangeCodes.issue(user);
+        OAuthExchangeCodes.Issued issued = exchangeCodes.issue(user);
 
-        AuthTokensResponse tokens = exchangeCodes.exchange(code);
+        AuthTokensResponse tokens = exchangeCodes.exchange(issued.code(), issued.browserKey());
 
         assertNotNull(tokens.refreshToken());
-        assertThrows(IllegalArgumentException.class, () -> exchangeCodes.exchange(code));
+        assertThrows(IllegalArgumentException.class, () -> exchangeCodes.exchange(issued.code(), issued.browserKey()));
+    }
+
+    @Test
+    void shouldRefuseAGoogleCodeInAnyOtherBrowserThanTheOneThatSignedIn() {
+        // A link can be passed on. Accepting the code alone would sign the reader in to the account
+        // of whoever sent it.
+        OAuthExchangeCodes.Issued issued = exchangeCodes.issue(user);
+        OAuthExchangeCodes.Issued another = exchangeCodes.issue(user);
+
+        assertThrows(IllegalArgumentException.class, () -> exchangeCodes.exchange(issued.code(), null));
+        assertThrows(IllegalArgumentException.class, () -> exchangeCodes.exchange(issued.code(), another.browserKey()));
+
+        assertDoesNotThrow(() -> exchangeCodes.exchange(issued.code(), issued.browserKey()),
+            "A refused attempt elsewhere must not spend the owner's code");
     }
 
     @Test
     void shouldRefuseAnExpiredGoogleCode() {
-        String code = exchangeCodes.issue(user);
+        OAuthExchangeCodes.Issued issued = exchangeCodes.issue(user);
         jdbc.update("UPDATE auth_tokens SET expires_at = now() - interval '1 second' WHERE token_type = 'OAUTH_EXCHANGE'");
 
-        assertThrows(IllegalArgumentException.class, () -> exchangeCodes.exchange(code));
+        assertThrows(IllegalArgumentException.class, () -> exchangeCodes.exchange(issued.code(), issued.browserKey()));
     }
 
     @Test

@@ -1,52 +1,14 @@
-import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { verifyEmail, resendVerificationByToken } from '../api/auth'
 import { getErrorMessage } from '../utils/errors'
+import { forgetRegistration, registeredInThisBrowser, tokenFromLink } from '../utils/mailedLink'
 import { Button } from '../components/ui/Button'
 
-/**
- * The failure state is the point of this page. A confirmation link that no longer works used to
- * offer nothing but "go to sign in", so the one way forward — asking for a new link — was a link at
- * the bottom of another page that nobody found. The dead token is right there in the URL, so it can
- * be traded for a live one without the reader typing or finding anything.
- */
 export function VerifyEmailPage() {
   const { t } = useTranslation('auth')
-  const [searchParams] = useSearchParams()
-  const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading')
-  const [message, setMessage] = useState('')
-  const [renewal, setRenewal] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle')
-  const [renewalMessage, setRenewalMessage] = useState('')
-
-  const token = searchParams.get('token')
-
-  useEffect(() => {
-    if (!token) return
-
-    verifyEmail(token)
-      .then((res) => {
-        setStatus('success')
-        setMessage(res.message)
-      })
-      .catch((err) => {
-        setStatus('error')
-        setMessage(getErrorMessage(err))
-      })
-  }, [token, t])
-
-  const handleRenew = async () => {
-    if (!token) return
-    setRenewal('sending')
-    try {
-      const res = await resendVerificationByToken(token)
-      setRenewalMessage(res.message)
-      setRenewal('sent')
-    } catch (err) {
-      setRenewalMessage(getErrorMessage(err))
-      setRenewal('failed')
-    }
-  }
+  const token = tokenFromLink(useLocation())
 
   if (!token) {
     return (
@@ -67,9 +29,76 @@ export function VerifyEmailPage() {
     )
   }
 
+  // Keyed: a second link opened in the same tab changes only what follows '#', which does not
+  // reload the page, so without the key it would inherit the first link's result.
+  return <EmailConfirmation key={token} token={token} />
+}
+
+/**
+ * Confirms by itself only in the browser that registered; anywhere else it asks. The mail reaches
+ * whoever owns the address, and if somebody else typed it into the form, opening the link must not
+ * finish the registration for them.
+ *
+ * The failure state matters as much. A confirmation link that no longer works used to offer nothing
+ * but "go to sign in", so the one way forward — asking for a new link — was a link at the bottom of
+ * another page that nobody found. The dead token is right there in the URL, so it can be traded for
+ * a live one without the reader typing or finding anything.
+ */
+function EmailConfirmation({ token }: { token: string }) {
+  const { t } = useTranslation('auth')
+  const [startsByItself] = useState(registeredInThisBrowser)
+  const [status, setStatus] = useState<'ask' | 'loading' | 'success' | 'error'>(startsByItself ? 'loading' : 'ask')
+  const [message, setMessage] = useState('')
+  const [renewal, setRenewal] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle')
+  const [renewalMessage, setRenewalMessage] = useState('')
+
+  const confirm = useCallback(() => {
+    verifyEmail(token)
+      .then((res) => {
+        forgetRegistration()
+        setStatus('success')
+        setMessage(res.message)
+      })
+      .catch((err) => {
+        setStatus('error')
+        setMessage(getErrorMessage(err))
+      })
+  }, [token])
+
+  useEffect(() => {
+    if (startsByItself) confirm()
+  }, [startsByItself, confirm])
+
+  const handleConfirm = () => {
+    setStatus('loading')
+    confirm()
+  }
+
+  const handleRenew = async () => {
+    setRenewal('sending')
+    try {
+      const res = await resendVerificationByToken(token)
+      setRenewalMessage(res.message)
+      setRenewal('sent')
+    } catch (err) {
+      setRenewalMessage(getErrorMessage(err))
+      setRenewal('failed')
+    }
+  }
+
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] px-4">
       <div className="bg-surface-900 rounded-xl p-8 max-w-md w-full border border-surface-800 text-center">
+        {status === 'ask' && (
+          <>
+            <h2 className="text-xl font-bold text-surface-100 mb-2">{t('verify.confirmTitle')}</h2>
+            <p className="text-surface-400 mb-6">{t('verify.confirmText')}</p>
+            <Button type="button" variant="primary" className="w-full" onClick={handleConfirm}>
+              {t('verify.confirmButton')}
+            </Button>
+          </>
+        )}
+
         {status === 'loading' && (
           <p className="text-surface-300">{t('verify.loading')}</p>
         )}
