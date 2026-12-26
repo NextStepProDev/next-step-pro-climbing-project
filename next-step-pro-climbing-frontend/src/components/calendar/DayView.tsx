@@ -9,6 +9,7 @@ import { formatAvailability, getEventColorByIndex, seatsFreeForViewer } from "..
 import { useDateLocale } from "../../utils/dateFnsLocale";
 import { useAuth } from "../../context/AuthContext";
 import { parseCalendarDate } from '../../utils/calendarDate'
+import { renderRichText } from '../../utils/renderRichText'
 import type { NoteMarks } from '../admin/useNoteMarks'
 import type { UnassignedMarks } from '../admin/useUnassignedMarks'
 
@@ -333,7 +334,10 @@ export function DayView({
                       {eventNoteMark(event.id)}{event.title}
                     </h3>
                     {event.description && (
-                      <p className="text-sm text-surface-300 mb-3">{event.description}</p>
+                      <div
+                        className="text-sm text-surface-300 whitespace-pre-wrap mb-3"
+                        dangerouslySetInnerHTML={{ __html: renderRichText(event.description) }}
+                      />
                     )}
                     <div className="p-3 rounded-lg bg-slate-500/10 border border-slate-500/20">
                       <p className="text-sm text-slate-300">{unavailableMessage(event)}</p>
@@ -353,7 +357,10 @@ export function DayView({
                       {eventNoteMark(event.id)}{event.title}
                     </h3>
                     {event.description && (
-                      <p className="text-sm text-surface-300 mb-3">{event.description}</p>
+                      <div
+                        className="text-sm text-surface-300 whitespace-pre-wrap mb-3"
+                        dangerouslySetInnerHTML={{ __html: renderRichText(event.description) }}
+                      />
                     )}
                     <div className="p-3 rounded-lg bg-indigo-500/10 border border-indigo-500/20">
                       <p className="text-sm text-indigo-300">{t('contactDay.message')}</p>

@@ -8,7 +8,7 @@ import { PageHead } from '../components/ui/PageHead'
 import { LoadingSpinner } from '../components/ui/LoadingSpinner'
 import { Button } from '../components/ui/Button'
 import { ShareButtons } from '../components/ui/ShareButtons'
-import { renderRichText } from '../utils/renderRichText'
+import { renderRichText, toPlainText, toSummary } from '../utils/renderRichText'
 import { useDateLocale } from '../utils/dateFnsLocale'
 import { formatEventWhen, getEventColorByType } from '../utils/events'
 
@@ -67,7 +67,7 @@ export function EventPage() {
         name: event.location,
       },
     }),
-    ...(event.description && { description: event.description }),
+    ...(event.description && { description: toPlainText(event.description) }),
     organizer: {
       '@type': 'Organization',
       name: 'Next Step Pro Climbing',
@@ -82,7 +82,7 @@ export function EventPage() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <PageHead
         title={event.title}
-        description={event.description ?? tc(`eventTypes.${event.eventType}`)}
+        description={toSummary(event.description) ?? tc(`eventTypes.${event.eventType}`)}
         path={`/events/${eventId}`}
       />
       <Helmet>

@@ -12,6 +12,7 @@ import { QueryError } from '../components/ui/QueryError'
 import { ShareButtons } from '../components/ui/ShareButtons'
 import { CourseContentBlocks, CourseEventsList } from '../components/courses/CourseContentBlocks'
 import { COURSE_CONTENT_LANGUAGES, getDefaultCourseContentLanguage, pickBestTranslation } from '../constants/courseLanguages'
+import { toSummary } from '../utils/renderRichText'
 import clsx from 'clsx'
 
 export function CourseDetailPage() {
@@ -88,9 +89,7 @@ export function CourseDetailPage() {
     )
   }
 
-  const metaDescription = course.blocks
-    .find(b => b.blockType === 'TEXT' && b.content)
-    ?.content?.replace(/<[^>]*>/g, '').slice(0, 160) ?? undefined
+  const metaDescription = toSummary(course.blocks.find(b => b.blockType === 'TEXT' && b.content)?.content)
 
   const currency = course.language === 'pl' ? 'PLN' : 'EUR'
   const courseJsonLd = {

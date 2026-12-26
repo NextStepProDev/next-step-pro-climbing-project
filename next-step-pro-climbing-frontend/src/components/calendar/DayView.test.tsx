@@ -89,6 +89,17 @@ describe('DayView — how much of the day an absence actually takes', () => {
   })
 })
 
+/* Descriptions are written in the formatting editor, so what is stored carries its markers. */
+describe('DayView — description of a day without enrollment', () => {
+  it.each(['UNAVAILABLE', 'CONTACT_DAY'] as const)('should render the formatting of a %s entry', (eventType) => {
+    const { container } = renderDay('2030-06-12', absence({ eventType, description: '## Kontakt\nPisz **śmiało**' }))
+
+    expect(container.querySelector('strong')?.textContent).toBe('śmiało')
+    expect(container.textContent).not.toContain('##')
+    expect(container.textContent).not.toContain('**')
+  })
+})
+
 /* The button opens the "slot or event?" chooser, so it belongs to the admin and to nobody else. */
 describe('DayView — adding an entry', () => {
   const renderWithAdd = (onAddEntry?: () => void) =>

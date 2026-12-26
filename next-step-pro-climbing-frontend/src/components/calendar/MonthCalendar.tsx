@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Ban, Building2, ChevronLeft, ChevronRight, NotebookPen } from 'lucide-react'
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isBefore, startOfDay } from 'date-fns'
+import { addMonths, format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isBefore, startOfDay } from 'date-fns'
 import clsx from 'clsx'
 import type { DaySummary, EventSummary } from '../../types'
 import type { EventColorMap } from '../../utils/events'
@@ -80,18 +80,10 @@ export function MonthCalendar({ currentMonth, onMonthChange, days, events, onDay
     return map
   }, [events])
 
-
-  const goToPreviousMonth = () => {
-    const newDate = new Date(currentMonth)
-    newDate.setMonth(newDate.getMonth() - 1)
-    onMonthChange(newDate)
-  }
-
-  const goToNextMonth = () => {
-    const newDate = new Date(currentMonth)
-    newDate.setMonth(newDate.getMonth() + 1)
-    onMonthChange(newDate)
-  }
+  // `addMonths`, never `Date.setMonth`: the anchor keeps its day of the month, and `setMonth`
+  // overflows where the neighbouring month is shorter. On 31 December "previous" asked for
+  // "31 November", i.e. 1 December, so the arrow did nothing (see MonthNavHeader for the twin).
+  const changeMonth = (delta: number) => onMonthChange(addMonths(currentMonth, delta))
 
   return (
     <div className="bg-surface-900 rounded-xl border border-surface-800 overflow-hidden">
@@ -99,7 +91,7 @@ export function MonthCalendar({ currentMonth, onMonthChange, days, events, onDay
       <div className="flex items-center justify-between p-4 border-b border-surface-800">
         <button
           aria-label={t('month.previousMonth')}
-          onClick={goToPreviousMonth}
+          onClick={() => changeMonth(-1)}
           className="p-2 text-surface-400 hover:text-surface-100 hover:bg-surface-800 rounded-lg transition active:scale-90"
         >
           <ChevronLeft className="w-5 h-5" />
@@ -109,7 +101,7 @@ export function MonthCalendar({ currentMonth, onMonthChange, days, events, onDay
         </h2>
         <button
           aria-label={t('month.nextMonth')}
-          onClick={goToNextMonth}
+          onClick={() => changeMonth(1)}
           className="p-2 text-surface-400 hover:text-surface-100 hover:bg-surface-800 rounded-lg transition active:scale-90"
         >
           <ChevronRight className="w-5 h-5" />
