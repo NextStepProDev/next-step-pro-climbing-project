@@ -41,6 +41,7 @@ class TranslatedRefusalsTest {
     private static final Map<String, String> ALLOWED = Map.of(
         "config/DevProfileGuard.java", "refuses to START the application — read by the developer in the log",
         "infrastructure/security/JwtConfig.java", "startup configuration check",
+        "infrastructure/security/PublishedJwtSecretGuard.java", "startup configuration check",
         "infrastructure/security/PwnedPasswordChecker.java", "the JVM lacking SHA-1 — a broken runtime, not a request",
         "infrastructure/mail/MailDispatcher.java", "a resource missing from the jar, at startup",
         "domain/settlement/PaymentAllocator.java", "invariant of the allocator; callers only ask about charges they passed in",

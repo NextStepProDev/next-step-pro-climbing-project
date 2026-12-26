@@ -9,7 +9,7 @@ import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
-import pl.nextsteppro.climbing.api.auth.AccountConfirmation;
+import pl.nextsteppro.climbing.api.auth.OAuthAccounts;
 import pl.nextsteppro.climbing.domain.user.Emails;
 import pl.nextsteppro.climbing.domain.user.Nicknames;
 import pl.nextsteppro.climbing.domain.user.User;
@@ -30,14 +30,14 @@ public class OAuth2UserService extends DefaultOAuth2UserService {
     private final UserRepository userRepository;
     private final AdminEmailConfig adminEmailConfig;
     private final AuthMailService authMailService;
-    private final AccountConfirmation accountConfirmation;
+    private final OAuthAccounts oAuthAccounts;
 
     public OAuth2UserService(UserRepository userRepository, AdminEmailConfig adminEmailConfig,
-                             AuthMailService authMailService, AccountConfirmation accountConfirmation) {
+                             AuthMailService authMailService, OAuthAccounts oAuthAccounts) {
         this.userRepository = userRepository;
         this.adminEmailConfig = adminEmailConfig;
         this.authMailService = authMailService;
-        this.accountConfirmation = accountConfirmation;
+        this.oAuthAccounts = oAuthAccounts;
     }
 
     @Override
@@ -48,7 +48,8 @@ public class OAuth2UserService extends DefaultOAuth2UserService {
         return processOAuth2User(provider, oAuth2User);
     }
 
-    private OAuth2User processOAuth2User(String provider, OAuth2User oAuth2User) {
+    /** Package-private so tests can drive the mapping without Google's token endpoint. */
+    OAuth2User processOAuth2User(String provider, OAuth2User oAuth2User) {
         Map<String, Object> attributes = oAuth2User.getAttributes();
 
         String oauthId = extractOAuthId(provider, attributes);
@@ -80,27 +81,32 @@ public class OAuth2UserService extends DefaultOAuth2UserService {
                     throw new OAuth2AuthenticationException(
                         "This e-mail is already registered. Verify it with your provider, or sign in with your password.");
                 }
-                user = userByEmail.get();
-                user.setOauthProvider(provider);
-                user.setOauthId(oauthId);
-                if (!user.isEmailVerified()) {
-                    // The account existed but had never been usable; this is the moment it becomes
-                    // one, so it counts as a confirmation exactly like clicking the mailed link.
-                    accountConfirmation.confirm(user, AccountConfirmation.ConfirmationSource.OAUTH);
+                if (userByEmail.get().isEmailVerified()) {
+                    user = userByEmail.get();
+                    user.setOauthProvider(provider);
+                    user.setOauthId(oauthId);
+                    promoteToAdminIfConfigured(user);
+                    userRepository.save(user);
+                } else {
+                    // An unconfirmed registration proves nothing about who made it, so it is
+                    // replaced rather than linked — see OAuthAccounts#replaceUnconfirmed.
+                    log.info("OAUTH-REPLACED-UNCONFIRMED: registration {} discarded, the address signed in with {}",
+                        userByEmail.get().getId(), provider);
+                    user = oAuthAccounts.replaceUnconfirmed(userByEmail.get(),
+                        newAccount(provider, oauthId, email, firstName, lastName));
+                    authMailService.sendWelcomeEmail(user);
                 }
-                promoteToAdminIfConfigured(user);
-                userRepository.save(user);
             } else {
-                // Create new user
-                user = createNewUser(provider, oauthId, email, firstName, lastName, emailVerified);
+                // A fresh account is safe to create either way — nobody else owns this address yet.
+                user = oAuthAccounts.create(newAccount(provider, oauthId, email, firstName, lastName), emailVerified);
+                authMailService.sendWelcomeEmail(user);
             }
         }
 
         return new CustomOAuth2User(oAuth2User, user);
     }
 
-    private User createNewUser(String provider, String oauthId, String email, String firstName, String lastName,
-                               boolean emailVerified) {
+    private User newAccount(String provider, String oauthId, String email, String firstName, String lastName) {
         User user = new User(
             email,
             firstName,
@@ -115,21 +121,7 @@ public class OAuth2UserService extends DefaultOAuth2UserService {
         if (user.isAdmin()) {
             log.info("AUTO-ADMIN-PROMOTION: {} promoted to ADMIN during OAuth2 registration", MailDispatcher.maskAddress(email));
         }
-        User savedUser = userRepository.save(user);
-        // A fresh account is safe to create either way — nobody else owns this address yet. But we
-        // only inherit "verified" when the provider actually vouched for it; otherwise the user
-        // goes through the normal e-mail verification, because our own flag must not claim more
-        // than we know.
-        //
-        // Confirmed AFTER the first save, and saved again: confirming writes an activity entry
-        // pointing at this user, and that row cannot reference an account the database has not
-        // seen yet. The intermediate unconfirmed state is invisible — nobody else holds this id.
-        if (emailVerified) {
-            accountConfirmation.confirm(savedUser, AccountConfirmation.ConfirmationSource.OAUTH);
-            savedUser = userRepository.save(savedUser);
-        }
-        authMailService.sendWelcomeEmail(savedUser);
-        return savedUser;
+        return user;
     }
 
     private void promoteToAdminIfConfigured(User user) {

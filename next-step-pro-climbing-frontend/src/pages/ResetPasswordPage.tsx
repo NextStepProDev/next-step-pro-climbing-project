@@ -1,17 +1,17 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { KeyRound } from 'lucide-react'
 import { resetPassword } from '../api/auth'
 import { validatePassword } from '../utils/validation'
 import { PasswordStrengthMeter } from '../components/ui/PasswordStrengthMeter'
 import { getErrorMessage } from '../utils/errors'
+import { tokenFromLink } from '../utils/mailedLink'
 import { Button } from '../components/ui/Button'
 
 export function ResetPasswordPage() {
   const { t } = useTranslation('auth')
-  const [searchParams] = useSearchParams()
-  const token = searchParams.get('token')
+  const token = tokenFromLink(useLocation())
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState<string | null>(null)

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { registeredInThisBrowser } from '../utils/mailedLink'
 import { RegisterPage } from './RegisterPage'
 
 vi.mock('react-i18next', () => ({
@@ -31,6 +32,8 @@ describe('RegisterPage', () => {
 
     const { registerUser } = await import('../api/auth')
     expect(registerUser).toHaveBeenCalledTimes(1)
+    // The link from the mail confirms by itself only in this browser, for a day.
+    expect(registeredInThisBrowser()).toBe(true)
 
     // The checkmark shows for 1.5 s and hands over to the success screen. It used to hand over to
     // nothing: `showCheckmark` stayed true, so the page kept rendering a checkmark that had already

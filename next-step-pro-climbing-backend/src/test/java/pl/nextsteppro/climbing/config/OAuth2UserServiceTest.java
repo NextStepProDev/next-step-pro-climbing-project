@@ -11,12 +11,13 @@ import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
 import pl.nextsteppro.climbing.api.auth.AccountConfirmation;
+import pl.nextsteppro.climbing.api.auth.OAuthAccounts;
+import pl.nextsteppro.climbing.api.auth.UnverifiedAccountRemoval;
 import pl.nextsteppro.climbing.api.contact.ContactConversationClaim;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.infrastructure.mail.AuthMailService;
 
-import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,11 +25,11 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -53,6 +54,8 @@ class OAuth2UserServiceTest {
     private AuthMailService authMailService;
     @Mock
     private ActivityLogService activityLogService;
+    @Mock
+    private UnverifiedAccountRemoval unverifiedAccountRemoval;
 
     private OAuth2UserService service;
 
@@ -61,7 +64,9 @@ class OAuth2UserServiceTest {
         // Real AccountConfirmation over a mocked log: it is what marks the account confirmed, so
         // stubbing it out would hide the very behaviour these tests assert on.
         service = new OAuth2UserService(userRepository, adminEmailConfig, authMailService,
-            new AccountConfirmation(activityLogService, mock(ContactConversationClaim.class)));
+            new OAuthAccounts(userRepository,
+                new AccountConfirmation(activityLogService, mock(ContactConversationClaim.class)),
+                unverifiedAccountRemoval));
     }
 
     // ---- linking to an existing account ----
@@ -86,6 +91,7 @@ class OAuth2UserServiceTest {
     void shouldLinkToAnExistingAccountWhenProviderEmailIsVerified() {
         // Given — the ordinary case: Google vouches for the address.
         User existing = new User("owner@example.com", "Own", "Er", "+48222222222", "owner");
+        existing.setEmailVerified(true);
         when(userRepository.findByOauthProviderAndOauthId("google", "sub-owner")).thenReturn(Optional.empty());
         when(userRepository.findByEmail("owner@example.com")).thenReturn(Optional.of(existing));
         when(adminEmailConfig.isAdminEmail("owner@example.com")).thenReturn(false);
@@ -94,8 +100,8 @@ class OAuth2UserServiceTest {
 
         assertEquals("google", existing.getOauthProvider());
         assertEquals("sub-owner", existing.getOauthId());
-        assertTrue(existing.isEmailVerified());
         verify(userRepository).save(existing);
+        verify(unverifiedAccountRemoval, never()).remove(any());
     }
 
     // ---- creating a brand-new account ----
@@ -106,7 +112,7 @@ class OAuth2UserServiceTest {
         // claim more than the provider told us.
         when(userRepository.findByOauthProviderAndOauthId("google", "sub-new")).thenReturn(Optional.empty());
         when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
         process(oauthUser("new@example.com", false, "sub-new"));
 
@@ -118,7 +124,7 @@ class OAuth2UserServiceTest {
     void shouldCreateVerifiedAccountWhenProviderEmailIsVerified() {
         when(userRepository.findByOauthProviderAndOauthId("google", "sub-new")).thenReturn(Optional.empty());
         when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
         process(oauthUser("new@example.com", true, "sub-new"));
 
@@ -132,7 +138,7 @@ class OAuth2UserServiceTest {
         // announce an account the timeline cannot show.
         when(userRepository.findByOauthProviderAndOauthId("google", "sub-new")).thenReturn(Optional.empty());
         when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
         process(oauthUser("new@example.com", true, "sub-new"));
 
@@ -144,7 +150,7 @@ class OAuth2UserServiceTest {
         // Nothing was confirmed, so nothing is announced — the account still owes us the link.
         when(userRepository.findByOauthProviderAndOauthId("google", "sub-new")).thenReturn(Optional.empty());
         when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
         process(oauthUser("new@example.com", false, "sub-new"));
 
@@ -152,17 +158,22 @@ class OAuth2UserServiceTest {
     }
 
     @Test
-    void shouldRecordAnActivityEntryWhenLinkingConfirmsAnAccountThatNeverWas() {
-        // An account that registered with a password and never clicked the link becomes usable
-        // here for the first time — that is a confirmation like any other.
-        User existing = new User("owner@example.com", "Own", "Er", "+48222222222", "owner");
+    void shouldReplaceARegistrationThatNeverConfirmedInsteadOfLinkingIt() {
+        // Nothing the unconfirmed registration carries may reach the owner's account, so it is
+        // removed and the new one is confirmed and logged like any other Google sign-up. That the
+        // old password stops working is checked in OAuthUnconfirmedAccountIntegrationTest.
+        User unconfirmed = new User("owner@example.com", "Own", "Er", "+48222222222", "owner");
         when(userRepository.findByOauthProviderAndOauthId("google", "sub-owner")).thenReturn(Optional.empty());
-        when(userRepository.findByEmail("owner@example.com")).thenReturn(Optional.of(existing));
-        when(adminEmailConfig.isAdminEmail("owner@example.com")).thenReturn(false);
+        when(userRepository.findByEmail("owner@example.com")).thenReturn(Optional.of(unconfirmed));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
         process(oauthUser("owner@example.com", true, "sub-owner"));
 
-        verify(activityLogService).logAccountConfirmed(existing, "Google");
+        verify(unverifiedAccountRemoval).remove(unconfirmed);
+        User created = saved();
+        assertNotSame(unconfirmed, created);
+        assertTrue(created.isEmailVerified());
+        verify(activityLogService).logAccountConfirmed(created, "Google");
     }
 
     @Test
@@ -175,7 +186,7 @@ class OAuth2UserServiceTest {
 
         when(userRepository.findByOauthProviderAndOauthId("google", "sub-quiet")).thenReturn(Optional.empty());
         when(userRepository.findByEmail("quiet@example.com")).thenReturn(Optional.empty());
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
         process(new DefaultOAuth2User(List.of(), attributes, "sub"));
 
@@ -197,14 +208,10 @@ class OAuth2UserServiceTest {
 
     // ---- helpers ----
 
-    /**
-     * The account as it was last written. A verified sign-up saves twice on purpose — the row has
-     * to exist before the activity entry can point at it — so this takes the final state rather
-     * than insisting on a single save.
-     */
+    /** The account that was created; the same instance is confirmed afterwards. */
     private User saved() {
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
-        verify(userRepository, atLeastOnce()).save(captor.capture());
+        verify(userRepository).saveAndFlush(captor.capture());
         return captor.getValue();
     }
 
@@ -219,17 +226,7 @@ class OAuth2UserServiceTest {
     }
 
     private OAuth2User process(OAuth2User oAuth2User) {
-        try {
-            Method method = OAuth2UserService.class
-                .getDeclaredMethod("processOAuth2User", String.class, OAuth2User.class);
-            method.setAccessible(true);
-            return (OAuth2User) method.invoke(service, "google", oAuth2User);
-        } catch (Exception e) {
-            if (e.getCause() instanceof RuntimeException runtime) {
-                throw runtime;
-            }
-            throw new IllegalStateException(e);
-        }
+        return service.processOAuth2User("google", oAuth2User);
     }
 
     @Test

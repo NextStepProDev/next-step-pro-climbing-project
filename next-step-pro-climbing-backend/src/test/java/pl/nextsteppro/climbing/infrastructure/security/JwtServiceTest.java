@@ -1,11 +1,16 @@
 package pl.nextsteppro.climbing.infrastructure.security;
 
 import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.UnsupportedJwtException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRole;
 
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -456,6 +461,23 @@ class JwtServiceTest {
         // Then
         assertEquals("test+tag@example.co.uk", extractedEmail);
         assertTrue(jwtService.validateToken(token));
+    }
+
+    @Test
+    void shouldRefuseAnEncryptedTokenWithoutUnpackingIt() {
+        // This application only signs tokens. An encrypted one may carry a compressed payload that
+        // unpacks to hundreds of megabytes, so it has to be turned away for want of a key, before
+        // anything in it is read — even when it was made with our own secret.
+        SecretKey ourSecretAsAnAesKey = new SecretKeySpec("test-secret-key-minimum-32-chara".getBytes(StandardCharsets.UTF_8), "AES");
+        String encrypted = Jwts.builder()
+            .issuer("nextsteppro.pl").subject(testUser.getId().toString()).claim("type", "access")
+            .compressWith(Jwts.ZIP.GZIP)
+            .encryptWith(ourSecretAsAnAesKey, Jwts.KEY.A256GCMKW, Jwts.ENC.A256GCM)
+            .compact();
+
+        assertThrows(UnsupportedJwtException.class, () -> jwtService.extractUserId(encrypted));
+        assertFalse(jwtService.validateToken(encrypted));
+        assertFalse(jwtService.isAccessToken(encrypted));
     }
 
     @Test

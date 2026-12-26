@@ -211,12 +211,16 @@ public class AuthService {
         AuthToken authToken = authTokenRepository.findValidToken(tokenHash, TokenType.EMAIL_VERIFICATION, Instant.now())
             .orElseThrow(() -> new IllegalArgumentException(msg.get("auth.verify.invalid")));
 
+        // Two requests with the same link can both get this far (a double click, or a mail scanner
+        // running alongside the reader). The one that lost waited for the winner to commit, so the
+        // account is confirmed by now and gets the same answer as any other late click.
+        if (authTokenRepository.spend(authToken.getId(), Instant.now()) == 0) {
+            return new MessageResponse(msg.get("auth.verify.success"));
+        }
+
         User user = authToken.getUser();
         accountConfirmation.confirm(user, AccountConfirmation.ConfirmationSource.EMAIL_LINK);
-        authToken.markAsUsed();
-
         userRepository.save(user);
-        authTokenRepository.save(authToken);
 
         authMailService.sendWelcomeEmail(user);
 
@@ -324,14 +328,16 @@ public class AuthService {
 
         User user = authToken.getUser();
         passwordPolicy.validate(request.newPassword(), user.getEmail(), user.getFirstName(), user.getLastName());
+        // Spent only once the new password is acceptable, so a refused one does not cost the link.
+        if (authTokenRepository.spend(authToken.getId(), Instant.now()) == 0) {
+            throw new IllegalArgumentException(msg.get("auth.reset.invalid"));
+        }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
-        authToken.markAsUsed();
 
         // Invalidate all refresh tokens for this user (force re-login on all devices)
         sessionTokens.revokeAll(user.getId());
 
         userRepository.save(user);
-        authTokenRepository.save(authToken);
 
         authMailService.sendPasswordChangedNotification(user);
 

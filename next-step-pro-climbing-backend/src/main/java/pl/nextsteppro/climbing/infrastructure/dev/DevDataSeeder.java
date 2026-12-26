@@ -39,7 +39,7 @@ public class DevDataSeeder implements CommandLineRunner {
     }
 
     private void seedTestAdmin() {
-        String testEmail = "djdefkon@gmail.com";
+        String testEmail = "admin@example.com";
 
         if (userRepository.findByEmail(testEmail).isPresent()) {
             log.info("Test admin already exists: {}", testEmail);
