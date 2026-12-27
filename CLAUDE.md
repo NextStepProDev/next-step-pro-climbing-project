@@ -49,7 +49,7 @@ Aktualna zawartość — `ls`, nie ten plik. Dwa wyjątki warte zapamiętania, b
 
 ## Baza danych — Flyway
 
-**Stan: V114. Następna migracja: V115.** Wszystkie do V113 są na produkcji; V114 wjeżdża z 4.90.21.
+**Stan: V114. Następna migracja: V115.** Wszystkie do V113 są na produkcji; V114 wjeżdża z 4.90.22.
 Lista migracji: `ls backend/src/main/resources/db/migration/` — poniżej tylko to, czego ze schematu nie widać.
 
 ⚠️ **Nigdy nie modyfikuj zastosowanej migracji** — nawet zmiana komentarza łamie checksum na produkcji.

@@ -1144,7 +1144,7 @@ export interface AdminNotifications {
   newReservations: number
   // New waitlist joins since last "read" (same marker as newReservations)
   newWaitlistEntries: number
-  // Unread athlete activity in training calendars (per this admin's read markers)
+  // Athlete activity in training calendars that nobody on the team has seen yet
   athleteActivity: number
   // Accounts confirmed since last "read" — its own marker, cleared by the Users list
   newUsers: number
