@@ -231,10 +231,20 @@ async function doRefresh(): Promise<RefreshOutcome> {
  */
 type FetchOptions = RequestInit & { responseType?: 'blob' }
 
+/**
+ * An id from the address bar becomes part of a path, and the browser resolves `..` in it before
+ * sending: `/news/..%2Fadmin%2Fusers` would ask for a different endpoint than the page meant to.
+ */
+function climbsOutOfItsPath(endpoint: string): boolean {
+  return endpoint.split(/[?#]/)[0].split(/[/\\]/).some(part => /^(\.|%2e){1,2}$/i.test(part))
+}
+
 async function fetchApi<T>(
   endpoint: string,
   options?: FetchOptions
 ): Promise<T> {
+  if (climbsOutOfItsPath(endpoint)) throw new ApiError(i18n.t('notFound', { ns: 'errors' }), 404)
+
   const token = await ensureValidToken()
 
   const headers: Record<string, string> = {

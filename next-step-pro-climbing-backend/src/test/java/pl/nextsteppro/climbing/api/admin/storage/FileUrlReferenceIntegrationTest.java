@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import pl.nextsteppro.climbing.api.admin.assets.AdminAssetsService;
 import pl.nextsteppro.climbing.api.admin.gallery.AdminGalleryService;
 import pl.nextsteppro.climbing.domain.assets.SharedAsset;
@@ -14,6 +15,7 @@ import pl.nextsteppro.climbing.domain.gallery.Photo;
 import pl.nextsteppro.climbing.domain.gallery.PhotoRepository;
 import pl.nextsteppro.climbing.domain.news.News;
 import pl.nextsteppro.climbing.domain.news.NewsRepository;
+import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.integration.BaseIntegrationTest;
 
 import java.nio.file.Files;
@@ -39,6 +41,7 @@ class FileUrlReferenceIntegrationTest extends BaseIntegrationTest {
     @Autowired private PhotoRepository photoRepository;
     @Autowired private SharedAssetRepository assetRepository;
     @Autowired private NewsRepository newsRepository;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     /** Upload is not transactional: whatever this class writes to disk it removes itself. */
     private final java.util.List<Path> written = new java.util.ArrayList<>();
@@ -99,6 +102,37 @@ class FileUrlReferenceIntegrationTest extends BaseIntegrationTest {
         assetsService.delete(asset.getId());
 
         assertTrue(Files.exists(onDisk));
+    }
+
+    /** Profile photos and homepage images were not looked at, so what a deleted account left stayed for good. */
+    @Test
+    void shouldFindAProfilePhotoAndAHomepageImageNobodyUses() throws Exception {
+        String used = UUID.randomUUID() + ".jpg";
+        String left = UUID.randomUUID() + ".jpg";
+        String oldHero = UUID.randomUUID() + ".jpg";
+        file("avatars", used);
+        file("avatars", left);
+        file("site", oldHero);
+        User person = new User("awatar@example.com", "Anna", "Nowak", "+48200000000", "awatar");
+        person.setAvatarFilename(used);
+        userRepository.saveAndFlush(person);
+
+        var orphans = storageService.runAudit().orphanedFiles().stream()
+            .map(o -> o.folder() + "/" + o.filename()).toList();
+
+        assertTrue(orphans.contains("avatars/" + left));
+        assertTrue(orphans.contains("site/" + oldHero));
+        assertFalse(orphans.contains("avatars/" + used));
+    }
+
+    @Test
+    void shouldKeepTheImageTheHomepageShows() throws Exception {
+        String hero = UUID.randomUUID() + ".jpg";
+        file("site", hero);
+        jdbcTemplate.update("INSERT INTO site_settings (key, value) VALUES ('probe_hero_url', ?)",
+            baseUrl + "/api/files/site/" + hero);
+
+        assertFalse(storageService.runAudit().orphanedFiles().stream().anyMatch(o -> o.filename().equals(hero)));
     }
 
     @Test

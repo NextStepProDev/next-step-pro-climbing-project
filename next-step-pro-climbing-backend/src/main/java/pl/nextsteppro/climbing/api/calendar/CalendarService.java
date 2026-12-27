@@ -244,14 +244,7 @@ public class CalendarService {
 
         boolean isReservedForUser = eventData.userInvitedEventIds().contains(event.getId());
 
-        // `active` is the public-visibility switch. The listings honour it; this read did not, so a
-        // hidden event's title, description and location stayed one link away for anybody — a link
-        // shared before the event was hidden kept working. People it concerns still see it: whoever
-        // is invited or holds ANY booking row on it — My Reservations opens cancelled bookings too,
-        // so "confirmed" alone turned those cards into "not found" — and the admin.
-        if (!event.isActive() && !isUserRegistered && !isReservedForUser
-            && !(userId != null && reservationRepository.existsAnyByUserIdAndEventId(userId, eventId))
-            && !isAdmin(userId)) {
+        if (isHiddenFrom(event, userId)) {
             throw new LocalizedMessage.Rejected("error.not.found.event");
         }
 
@@ -290,6 +283,20 @@ public class CalendarService {
         );
     }
 
+    /**
+     * {@code active} is the public-visibility switch. The listings honour it; the reads by id did not,
+     * so a hidden event's title, description and location stayed one link away for anybody, and a link
+     * shared before the event was hidden kept working. People it concerns still see it: whoever is
+     * invited or holds ANY booking row on it (My Reservations opens cancelled bookings too, so
+     * "confirmed" alone turned those cards into "not found"), and the admin.
+     */
+    private boolean isHiddenFrom(Event event, @Nullable UUID userId) {
+        return !event.isActive() && !(userId != null
+            && (reservedSeatRepository.existsPendingByEventIdAndUserId(event.getId(), userId)
+                || reservationRepository.existsAnyByUserIdAndEventId(userId, event.getId())
+                || isAdmin(userId)));
+    }
+
     /** Lightweight projection for OG link previews (no auth/waitlist context). */
     public EventOgView getEventOgView(UUID eventId) {
         EventSummaryDto summary = getEventSummary(eventId, null);
@@ -302,6 +309,9 @@ public class CalendarService {
     public TimeSlotDetailDto getSlotDetails(UUID slotId, @Nullable UUID userId) {
         TimeSlot slot = timeSlotRepository.findById(slotId)
             .orElseThrow(() -> new LocalizedMessage.Rejected("error.not.found.slot"));
+        if (slot.belongsToEvent() && isHiddenFrom(slot.getEvent(), userId)) {
+            throw new LocalizedMessage.Rejected("error.not.found.slot");
+        }
 
         int confirmedCount = occupancy.ofSlot(slotId);
         int reservedSeats = reservedSeatRepository.countPendingBySlotId(slotId);

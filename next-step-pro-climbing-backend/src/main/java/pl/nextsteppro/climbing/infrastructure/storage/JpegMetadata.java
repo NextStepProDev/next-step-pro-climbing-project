@@ -2,15 +2,13 @@ package pl.nextsteppro.climbing.infrastructure.storage;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 
 /**
  * Removes private metadata from a JPEG without touching a pixel: EXIF (the GPS position, the
  * camera), XMP, IPTC, comments, and any second image appended after the picture.
  *
- * <p>The orientation stays. Browsers turn a phone photo by it, and re-encoding through ImageIO, which
- * ignores it, would leave the photo lying on its side.
+ * <p>The orientation stays (see {@link ExifOrientation}).
  *
  * <p>Anything that is not a well-formed JPEG comes back unchanged.
  */
@@ -18,7 +16,6 @@ final class JpegMetadata {
 
     private static final byte[] EXIF = {'E', 'x', 'i', 'f', 0, 0};
     private static final byte[] MPF = "MPF\0".getBytes(StandardCharsets.US_ASCII);
-    private static final int ORIENTATION_TAG = 0x0112;
 
     private JpegMetadata() {
     }
@@ -45,7 +42,7 @@ final class JpegMetadata {
                 return jpeg;
             }
             if (marker == 0xE1 && startsWith(jpeg, pos + 4, end, EXIF)) {
-                int orientation = orientation(jpeg, pos + 4 + EXIF.length, end);
+                int orientation = ExifOrientation.read(jpeg, pos + 4 + EXIF.length, end);
                 if (orientation > 1) {
                     writeOrientation(out, orientation);
                 }
@@ -84,35 +81,11 @@ final class JpegMetadata {
         return jpeg.length;
     }
 
-    /** The EXIF orientation (1..8), or 1 when there is none or the block is damaged. */
-    private static int orientation(byte[] jpeg, int from, int end) {
-        try {
-            ByteBuffer tiff = ByteBuffer.wrap(jpeg, from, end - from).slice();
-            tiff.order(tiff.get(0) == 'I' ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
-            int directory = tiff.getInt(4);
-            int entries = tiff.getShort(directory) & 0xFFFF;
-            for (int i = 0; i < entries; i++) {
-                int entry = directory + 2 + 12 * i;
-                if ((tiff.getShort(entry) & 0xFFFF) == ORIENTATION_TAG) {
-                    int value = tiff.getShort(entry + 8) & 0xFFFF;
-                    return value >= 1 && value <= 8 ? value : 1;
-                }
-            }
-        } catch (IndexOutOfBoundsException e) {
-            return 1;
-        }
-        return 1;
-    }
-
     private static void writeOrientation(ByteArrayOutputStream out, int orientation) {
-        ByteBuffer segment = ByteBuffer.allocate(36); // big-endian throughout
-        segment.putShort((short) 0xFFE1).putShort((short) 34).put(EXIF);
-        segment.put((byte) 'M').put((byte) 'M').putShort((short) 42).putInt(8);
-        segment.putShort((short) 1);
-        segment.putShort((short) ORIENTATION_TAG).putShort((short) 3).putInt(1);
-        segment.putShort((short) orientation).putShort((short) 0);
-        segment.putInt(0);
-        out.write(segment.array(), 0, segment.capacity());
+        byte[] tiff = ExifOrientation.tiff(orientation);
+        byte[] segment = ByteBuffer.allocate(4 + EXIF.length + tiff.length)
+            .putShort((short) 0xFFE1).putShort((short) (2 + EXIF.length + tiff.length)).put(EXIF).put(tiff).array();
+        out.writeBytes(segment);
     }
 
     private static boolean startsWith(byte[] bytes, int from, int end, byte[] prefix) {

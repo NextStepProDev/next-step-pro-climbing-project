@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, Mail, MailWarning, MessageSqua
 import { adminApi, adminContactApi } from '../../api/client'
 import { matchesPersonQuery } from '../../utils/personSearch'
 import { useDateLocale } from '../../utils/dateFnsLocale'
+import { mailtoHref } from '../../utils/mailto'
 import { getErrorMessage } from '../../utils/errors'
 import { Button } from '../../components/ui/Button'
 import { ConfirmModal } from '../../components/ui/ConfirmModal'
@@ -407,7 +408,7 @@ function ConversationDetail({ conversationId, onBack, onDeleted, onDirtyChange }
           </button>
           <h2 className="text-base font-semibold text-surface-100 truncate">{summary.name}</h2>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-surface-400">
-            <a href={`mailto:${summary.email}`} className="inline-flex items-center gap-1 hover:text-primary-400 min-w-0">
+            <a href={mailtoHref(summary.email)} className="inline-flex items-center gap-1 hover:text-primary-400 min-w-0">
               <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{summary.email}</span>
             </a>

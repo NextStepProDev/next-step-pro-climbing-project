@@ -85,19 +85,15 @@ class UserServiceTest {
             userRepository,
             passwordEncoder,
             authMailService,
-            authTokenRepository,
             msg,
             consentLogRepository,
-            userSeatReleaseService,
-            commentFileSupport,
-            attachmentSupport,
             fileStorageService,
             passwordPolicy,
             sessionTokens,
             passwordAttempts,
             new TransactionTemplate(mock(PlatformTransactionManager.class)),
-            contactConversationErasure,
-            jwtAuthenticationFilter
+            new AccountErasure(userSeatReleaseService, commentFileSupport, attachmentSupport,
+                contactConversationErasure, fileStorageService, authTokenRepository, userRepository, jwtAuthenticationFilter)
         );
 
         userId = UUID.randomUUID();

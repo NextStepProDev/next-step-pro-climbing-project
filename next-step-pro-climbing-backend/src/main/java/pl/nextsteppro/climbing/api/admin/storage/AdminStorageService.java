@@ -15,6 +15,7 @@ import pl.nextsteppro.climbing.domain.gallery.PhotoRepository;
 import pl.nextsteppro.climbing.domain.instructor.InstructorRepository;
 import pl.nextsteppro.climbing.domain.news.NewsContentBlockRepository;
 import pl.nextsteppro.climbing.domain.news.NewsRepository;
+import pl.nextsteppro.climbing.domain.user.UserRepository;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -32,13 +33,9 @@ public class AdminStorageService {
 
     private static final Logger logger = LoggerFactory.getLogger(AdminStorageService.class);
 
-    private static final Map<String, String> FOLDER_LABELS = Map.of(
-            "gallery", "Galeria",
-            "news", "Aktualności",
-            "courses", "Kursy",
-            "instructors", "Instruktorzy",
-            "assets", "Media library"
-    );
+    /** The public folders. The private ones (training, thread and chat files) have sweeps of their own. */
+    private static final List<String> FOLDERS =
+        List.of("gallery", "news", "courses", "instructors", "assets", "site", "avatars");
 
     private final Path rootPath;
     private final PhotoRepository photoRepository;
@@ -48,6 +45,7 @@ public class AdminStorageService {
     private final CourseContentBlockRepository courseBlockRepository;
     private final InstructorRepository instructorRepository;
     private final SharedAssetRepository sharedAssetRepository;
+    private final UserRepository userRepository;
     private final FileUrlReferences fileUrlReferences;
 
     public AdminStorageService(
@@ -59,6 +57,7 @@ public class AdminStorageService {
             CourseContentBlockRepository courseBlockRepository,
             InstructorRepository instructorRepository,
             SharedAssetRepository sharedAssetRepository,
+            UserRepository userRepository,
             FileUrlReferences fileUrlReferences) {
         this.fileUrlReferences = fileUrlReferences;
         this.rootPath = Paths.get(rootPath);
@@ -69,6 +68,7 @@ public class AdminStorageService {
         this.courseBlockRepository = courseBlockRepository;
         this.instructorRepository = instructorRepository;
         this.sharedAssetRepository = sharedAssetRepository;
+        this.userRepository = userRepository;
     }
 
     public StorageAuditDto runAudit() throws IOException {
@@ -177,6 +177,8 @@ public class AdminStorageService {
 
         index.put("instructors", new HashSet<>(instructorRepository.findAllPhotoFilenames()));
         index.put("assets", new HashSet<>(sharedAssetRepository.findAllFilenames()));
+        index.put("avatars", new HashSet<>(userRepository.findAllAvatarFilenames()));
+        // "site" has no filename column: the settings hold URLs, which FileUrlReferences reads.
 
         return index;
     }
@@ -184,7 +186,7 @@ public class AdminStorageService {
     private Map<String, Set<String>> scanDisk() throws IOException {
         Map<String, Set<String>> result = new HashMap<>();
 
-        for (String folder : FOLDER_LABELS.keySet()) {
+        for (String folder : FOLDERS) {
             Path folderPath = rootPath.resolve(folder);
             Set<String> files = new HashSet<>();
 

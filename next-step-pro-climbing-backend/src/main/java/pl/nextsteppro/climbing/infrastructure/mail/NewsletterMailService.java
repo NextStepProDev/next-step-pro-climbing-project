@@ -142,7 +142,7 @@ public class NewsletterMailService {
                             <img src="%s" alt="" style="width: 100%%; display: block;" />
                             %s
                         </div>
-                        """.formatted(imgUrl, buildCaptionHtml(block.getCaption())));
+                        """.formatted(esc(imgUrl), buildCaptionHtml(block.getCaption())));
                 }
             } else if (block.getBlockType() == BlockType.GALLERY && block.getAlbumId() != null) {
                 NewsletterGallery gallery = galleries.get(block.getAlbumId());

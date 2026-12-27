@@ -1,7 +1,5 @@
 package pl.nextsteppro.climbing.api.user;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -13,11 +11,6 @@ import pl.nextsteppro.climbing.api.auth.AuthDtos.AuthTokensResponse;
 import pl.nextsteppro.climbing.api.auth.PasswordAttempts;
 import pl.nextsteppro.climbing.api.auth.SessionTokens;
 import pl.nextsteppro.climbing.config.EvictCalendarCaches;
-import pl.nextsteppro.climbing.api.contact.ContactConversationErasure;
-import pl.nextsteppro.climbing.api.reservation.UserSeatReleaseService;
-import pl.nextsteppro.climbing.api.trainingcalendar.CommentFileSupport;
-import pl.nextsteppro.climbing.api.trainingcalendar.AttachmentSupport;
-import pl.nextsteppro.climbing.domain.auth.AuthTokenRepository;
 import pl.nextsteppro.climbing.domain.newsletter.NewsletterConsentLog;
 import pl.nextsteppro.climbing.domain.newsletter.NewsletterConsentLogRepository;
 import pl.nextsteppro.climbing.domain.user.User;
@@ -25,9 +18,9 @@ import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.domain.user.UserRole;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 import pl.nextsteppro.climbing.infrastructure.mail.AuthMailService;
-import pl.nextsteppro.climbing.infrastructure.security.JwtAuthenticationFilter;
 import pl.nextsteppro.climbing.infrastructure.security.PasswordPolicyValidator;
 import pl.nextsteppro.climbing.infrastructure.storage.FileStorageService;
+import pl.nextsteppro.climbing.infrastructure.storage.StoredFiles;
 
 import org.jspecify.annotations.Nullable;
 
@@ -40,56 +33,38 @@ import java.util.UUID;
 @Transactional
 public class UserService {
 
-    private static final Logger logger = LoggerFactory.getLogger(UserService.class);
-    private static final String AVATAR_FOLDER = "avatars";
-
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthMailService authMailService;
-    private final AuthTokenRepository authTokenRepository;
     private final MessageService msg;
     private final NewsletterConsentLogRepository consentLogRepository;
-    private final UserSeatReleaseService userSeatReleaseService;
-    private final CommentFileSupport commentFileSupport;
-    private final AttachmentSupport attachmentSupport;
     private final FileStorageService fileStorageService;
     private final PasswordPolicyValidator passwordPolicy;
     private final SessionTokens sessionTokens;
     private final PasswordAttempts passwordAttempts;
     private final TransactionTemplate transactions;
-    private final ContactConversationErasure contactConversationErasure;
-    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final AccountErasure accountErasure;
 
     public UserService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
                        AuthMailService authMailService,
-                       AuthTokenRepository authTokenRepository,
                        MessageService msg,
                        NewsletterConsentLogRepository consentLogRepository,
-                       UserSeatReleaseService userSeatReleaseService,
-                       CommentFileSupport commentFileSupport,
-                       AttachmentSupport attachmentSupport,
                        FileStorageService fileStorageService,
                        PasswordPolicyValidator passwordPolicy,
                        SessionTokens sessionTokens,
                        PasswordAttempts passwordAttempts,
                        TransactionTemplate transactions,
-                       ContactConversationErasure contactConversationErasure,
-                       JwtAuthenticationFilter jwtAuthenticationFilter) {
-        this.contactConversationErasure = contactConversationErasure;
-        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+                       AccountErasure accountErasure) {
+        this.accountErasure = accountErasure;
         this.sessionTokens = sessionTokens;
         this.passwordAttempts = passwordAttempts;
         this.transactions = transactions;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authMailService = authMailService;
-        this.authTokenRepository = authTokenRepository;
         this.msg = msg;
         this.consentLogRepository = consentLogRepository;
-        this.userSeatReleaseService = userSeatReleaseService;
-        this.commentFileSupport = commentFileSupport;
-        this.attachmentSupport = attachmentSupport;
         this.fileStorageService = fileStorageService;
         this.passwordPolicy = passwordPolicy;
     }
@@ -99,11 +74,11 @@ public class UserService {
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
         String oldFilename = user.getAvatarFilename();
-        String filename = fileStorageService.store(file, AVATAR_FOLDER);
+        String filename = fileStorageService.store(file, AccountErasure.AVATAR_FOLDER);
         user.setAvatarFilename(filename);
         userRepository.save(user);
         if (oldFilename != null) {
-            deleteAvatarFileQuietly(oldFilename);
+            StoredFiles.deleteQuietly(fileStorageService, oldFilename, AccountErasure.AVATAR_FOLDER, "avatar");
         }
         return user;
     }
@@ -116,17 +91,9 @@ public class UserService {
         if (oldFilename != null) {
             user.setAvatarFilename(null);
             userRepository.save(user);
-            deleteAvatarFileQuietly(oldFilename);
+            StoredFiles.deleteQuietly(fileStorageService, oldFilename, AccountErasure.AVATAR_FOLDER, "avatar");
         }
         return user;
-    }
-
-    private void deleteAvatarFileQuietly(String filename) {
-        try {
-            fileStorageService.delete(filename, AVATAR_FOLDER);
-        } catch (IOException e) {
-            logger.warn("Failed to delete avatar file {}: {}", filename, e.getMessage());
-        }
     }
 
     @Transactional(readOnly = true)
@@ -222,41 +189,8 @@ public class UserService {
             throw new IllegalStateException(msg.get("user.delete.last.admin"));
         }
 
-        // 1-4. Free the seats and hand them to the queues. The ordering inside is load-bearing —
-        //       see UserSeatReleaseService. Shared with the admin-side deletion so the two cannot drift.
-        int cancelledReservations = userSeatReleaseService.releaseSeatsAndNotifyWaitlists(userId);
-
-        // 5. Notify the admin about the account deletion (async, does not block the transaction).
+        int cancelledReservations = accountErasure.erase(user);
         authMailService.sendAccountSelfDeletedAdminNotification(user, cancelledReservations);
-
-        // 6. Delete the avatar file from disk (if any) — the entity cascades, the file does not.
-        if (user.getAvatarFilename() != null) {
-            deleteAvatarFileQuietly(user.getAvatarFilename());
-        }
-
-        // 7. Unlink the files attached to their thread messages — on their own trainings and in
-        //    anyone else's. The rows go with the cascade, the files on disk do not. Shared with the
-        //    admin-side deletion; the orphan sweep would catch a miss, but not for hours.
-        commentFileSupport.purgeForUser(userId);
-
-        // 7b. Same for the coach's materials on their plan. Reference-counted, because one file can
-        //     also hang off a template or a copy on somebody else's calendar. These used to wait for
-        //     the six-hourly orphan sweep — "eventually" is the wrong answer to an erasure request.
-        attachmentSupport.purgeForUser(userId);
-
-        // 7c. What they wrote from the contact form while signed out sits in a guest conversation
-        //     under their address, out of reach of the cascade. Shared with the admin-side deletion.
-        contactConversationErasure.eraseChatOf(user);
-
-        // 8. Delete tokens (bulk DELETE) and the user themselves.
-        //    The DB cascades (ON DELETE CASCADE): cancelled reservations, waitlist entries, logs, stars.
-        authTokenRepository.deleteAllByUserId(userId);
-        userRepository.delete(user);
-
-        // 9. Drop the cached principal, as the admin-side deletion does. Without it the deleted
-        //    account stayed signed in for up to the filter's 60 s cache: requests authenticated as
-        //    a user the services could no longer find.
-        jwtAuthenticationFilter.evictUser(userId);
     }
 
     /**
