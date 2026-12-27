@@ -75,6 +75,7 @@ class AuthServiceTest {
     // activity entry), and a stubbed-out AccountConfirmation would let this test keep passing
     // while verifyEmail stopped marking anything confirmed at all.
     private AccountConfirmation accountConfirmation;
+    private final AccountMailLimit mailLimit = new AccountMailLimit(1, 100);
     private AuthService authService;
     private User testUser;
 
@@ -96,7 +97,8 @@ class AuthServiceTest {
             new SessionTokens(jwtService, authTokenRepository),
             // Real as well: what these tests assert about the lockout is its behaviour.
             new PasswordAttempts(userRepository, passwordEncoder, mock(PlatformTransactionManager.class)),
-            new TransactionTemplate(mock(PlatformTransactionManager.class))
+            new TransactionTemplate(mock(PlatformTransactionManager.class)),
+            mailLimit
         );
 
         testUser = new User("test@example.com", "John", "Doe", "+48123456789", "johndoe");
@@ -1071,5 +1073,25 @@ class AuthServiceTest {
         } catch (Exception e) {
             throw new RuntimeException("Failed to set user ID", e);
         }
+    }
+
+    /** The same answer for every address: refused only where an account exists, it would reveal one. */
+    @Test
+    void shouldRefuseAccountMailsForAnyAddressOnceTheLimitIsReached() {
+        when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(testUser));
+        when(jwtService.generateSecureToken()).thenReturn("reset");
+        authService.forgotPassword(new ForgotPasswordRequest("test@example.com"));
+
+        for (String address : new String[]{"test@example.com", "nobody@example.com"}) {
+            assertThrows(LocalizedMessage.Conflict.class,
+                () -> authService.forgotPassword(new ForgotPasswordRequest(address)));
+            assertThrows(LocalizedMessage.Conflict.class,
+                () -> authService.resendVerification(new ResendVerificationRequest(address)));
+            assertThrows(LocalizedMessage.Conflict.class, () -> authService.register(new RegisterRequest(
+                address, "Zielony-Rower-2026", "Jan", "Kowalski", "+48123456789", null, null)));
+        }
+        assertThrows(LocalizedMessage.Conflict.class, () -> authService.resendVerificationByToken("old-link"));
+        verify(authMailService, times(1)).sendPasswordResetEmail(any(), any());
+        verify(userRepository, never()).save(any());
     }
 }

@@ -7,26 +7,29 @@ import pl.nextsteppro.climbing.domain.contact.ContactMessage;
 import pl.nextsteppro.climbing.domain.contact.ContactMessageRepository;
 import pl.nextsteppro.climbing.domain.course.CourseRepository;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
+import pl.nextsteppro.climbing.infrastructure.i18n.LocalizedMessage;
 import pl.nextsteppro.climbing.infrastructure.mail.ContactMailService;
 
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
-/** Past the hourly guest-mail ceiling the message is kept and only the mail is skipped. */
-class ContactServiceMailCeilingTest {
+/** Past the hourly ceiling on guest messages nothing is stored and nothing is mailed. */
+class ContactServiceGuestCeilingTest {
 
     private final ContactConversationRepository conversations = mock(ContactConversationRepository.class);
     private final ContactMessageRepository messages = mock(ContactMessageRepository.class);
     private final ContactMailService mail = mock(ContactMailService.class);
 
-    private ContactService service(int guestMailPerHour) {
+    private ContactService service(int guestMessagesPerHour) {
         when(conversations.findByGuestEmail(anyString())).thenReturn(Optional.empty());
         when(conversations.save(any(ContactConversation.class))).thenAnswer(inv -> inv.getArgument(0));
         return new ContactService(conversations, messages, mock(UserRepository.class), mock(CourseRepository.class),
-            new ContactSendThrottle(guestMailPerHour), mail, mock(ContactFileSupport.class));
+            new ContactSendThrottle(guestMessagesPerHour), mail, mock(ContactFileSupport.class));
     }
 
     private static SendContactMessageRequest guest(int n) {
@@ -35,14 +38,16 @@ class ContactServiceMailCeilingTest {
     }
 
     @Test
-    void shouldKeepEveryGuestMessageButStopMailingPastTheCeiling() {
+    void shouldRefuseGuestMessagesPastTheCeiling() {
         ContactService service = service(2);
+        service.send(null, "198.51.100.1", guest(1));
+        service.send(null, "198.51.100.2", guest(2));
 
-        for (int i = 0; i < 4; i++) {
-            service.send(null, "198.51.100." + i, guest(i)); // a different address every time
-        }
+        var refusal = assertThrows(LocalizedMessage.Conflict.class,
+            () -> service.send(null, "198.51.100.3", guest(3))); // a different address every time
 
-        verify(messages, times(4)).save(any(ContactMessage.class));
+        assertEquals("contact.too.many", refusal.messageKey());
+        verify(messages, times(2)).save(any(ContactMessage.class));
         verify(mail, times(2)).sendInboundToStaff(any(), anyString(), anyString(), anyString(), any(), anyString());
     }
 }

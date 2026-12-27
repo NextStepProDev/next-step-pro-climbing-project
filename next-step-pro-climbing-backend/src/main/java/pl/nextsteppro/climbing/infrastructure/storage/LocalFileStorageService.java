@@ -68,11 +68,14 @@ public class LocalFileStorageService implements FileStorageService {
 
     private final Path rootPath;
     private final ImageOptimizer imageOptimizer;
+    private final long minFreeBytes;
 
     public LocalFileStorageService(@Value("${app.storage.root}") String rootPath,
+                                   @Value("${app.storage.min-free-gb:5}") long minFreeGb,
                                    ImageOptimizer imageOptimizer) {
         this.rootPath = Paths.get(rootPath);
         this.imageOptimizer = imageOptimizer;
+        this.minFreeBytes = minFreeGb * 1024 * 1024 * 1024;
         try {
             Files.createDirectories(this.rootPath);
         } catch (IOException e) {
@@ -205,6 +208,7 @@ public class LocalFileStorageService implements FileStorageService {
      */
     private FileSignatures.Format requireSignature(MultipartFile file, String extension,
                                                    List<String> allowedContentTypes) throws IOException {
+        requireFreeSpace();
         byte[] header;
         try (InputStream in = file.getInputStream()) {
             header = FileSignatures.readHeader(in);
@@ -220,6 +224,18 @@ public class LocalFileStorageService implements FileStorageService {
             throw new LocalizedMessage.Rejected("file.content.mismatch");
         }
         return format;
+    }
+
+    /**
+     * The database and its nightly dump live on the same disk. A disk filled with uploads would stop
+     * them, and with them bookings, long before anyone noticed that a photo no longer goes in.
+     */
+    private void requireFreeSpace() throws IOException {
+        long free = Files.getFileStore(rootPath).getUsableSpace();
+        if (free < minFreeBytes) {
+            logger.error("Upload refused: only {} MB of disk space left", free / (1024 * 1024));
+            throw new LocalizedMessage.Conflict("file.storage.full");
+        }
     }
 
     private static String contentTypeForExtension(String filename) {

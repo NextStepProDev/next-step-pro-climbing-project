@@ -3,6 +3,8 @@ package pl.nextsteppro.climbing.api.ascent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -800,5 +802,34 @@ class AscentIntegrationTest extends BaseIntegrationTest {
             new SaveAscentRequest(null, day, AscentDiscipline.SPORT, ClimbingGrade.FR_6C, AscentStyle.RP,
                 area, crag, routeName, null, null, null,
                 null, null, null, null, null, null, null, null));
+    }
+
+    /** These names hang on the public list, so an address in one is an advert on the front page. */
+    @ParameterizedTest
+    @ValueSource(strings = {"https://spam.example/x", "Zajrzyj na www.spam.example", "TANIE-BUTY.com", "buty.pl/promo"})
+    void shouldRefuseALinkInARouteName(String routeName) {
+        var refusal = assertThrows(IllegalArgumentException.class, () -> ascentService.createMyAscent(
+            athlete.getId(), sportRequest(routeName, ClimbingGrade.FR_7A, AscentStyle.RP)));
+        assertEquals("ascent.link", refusal.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Dr. Jekyll", "V.I.P.", "Rysa nr 2.5", "W.C. Kwadrans", "Komin...i co dalej?", "Paso.de la Vaca", "Komin.co dalej"})
+    void shouldAcceptARouteNameWithDots(String routeName) {
+        assertDoesNotThrow(() -> ascentService.createMyAscent(
+            athlete.getId(), sportRequest(routeName, ClimbingGrade.FR_7A, AscentStyle.RP)));
+    }
+
+    /** The rule refuses a change, not a state: an entry from before it must stay editable. */
+    @Test
+    void shouldStillAllowEditingAnEntryWhoseOldNameLooksLikeALink() {
+        UUID id = ascentService.createMyAscent(
+            athlete.getId(), sportRequest("Stara", ClimbingGrade.FR_7A, AscentStyle.RP)).id();
+        ascentRepository.findById(id).orElseThrow().setRouteName("stara.pl");
+
+        assertDoesNotThrow(() -> ascentService.updateMyAscent(
+            athlete.getId(), id, sportRequest("stara.pl", ClimbingGrade.FR_7B, AscentStyle.RP)));
+        assertThrows(IllegalArgumentException.class, () -> ascentService.updateMyAscent(
+            athlete.getId(), id, sportRequest("nowa.pl", ClimbingGrade.FR_7B, AscentStyle.RP)));
     }
 }

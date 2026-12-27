@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
+import pl.nextsteppro.climbing.infrastructure.i18n.LocalizedMessage;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,7 +25,7 @@ class LocalFileStorageServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new LocalFileStorageService(tempDir.toString(), new ImageOptimizer());
+        service = new LocalFileStorageService(tempDir.toString(), 0, new ImageOptimizer());
     }
 
     @AfterEach
@@ -372,5 +373,15 @@ class LocalFileStorageServiceTest {
         byte[] tooBig = new byte[11 * 1024 * 1024];
         MultipartFile file = new MockMultipartFile("file", "big.pdf", "application/pdf", tooBig);
         assertThrows(IllegalArgumentException.class, () -> service.storeDocument(file, "training"));
+    }
+
+    @Test
+    void shouldRefuseANewFileWhenTheDiskIsNearlyFull(@TempDir Path disk) {
+        LocalFileStorageService full = new LocalFileStorageService(disk.toString(), 1_000_000_000L, new ImageOptimizer());
+        MockMultipartFile pdf = new MockMultipartFile("file", "a.pdf", "application/pdf", "%PDF-1.7 x".getBytes());
+
+        assertThrows(LocalizedMessage.Conflict.class, () -> full.storeDocument(pdf, "training"));
+        assertThrows(LocalizedMessage.Conflict.class, () -> full.storeAttachment(pdf, "contactfiles", 1024));
+        assertDoesNotThrow(() -> service.storeDocument(pdf, "training"));
     }
 }

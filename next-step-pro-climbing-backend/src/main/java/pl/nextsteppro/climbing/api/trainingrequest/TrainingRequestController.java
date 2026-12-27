@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.nextsteppro.climbing.config.CurrentUserId;
+import pl.nextsteppro.climbing.infrastructure.security.AccountLimits;
 
 import java.util.List;
 import java.util.UUID;
@@ -22,8 +23,11 @@ import java.util.UUID;
 public class TrainingRequestController {
 
     private final TrainingRequestService trainingRequestService;
+    private final AccountLimits limits;
 
-    public TrainingRequestController(TrainingRequestService trainingRequestService) {
+    public TrainingRequestController(TrainingRequestService trainingRequestService,
+                                     AccountLimits limits) {
+        this.limits = limits;
         this.trainingRequestService = trainingRequestService;
     }
 
@@ -42,7 +46,7 @@ public class TrainingRequestController {
     public ResponseEntity<TrainingRequestResultDto> create(
             @Parameter(hidden = true) @CurrentUserId UUID userId,
             @Valid @RequestBody CreateTrainingRequestRequest request) {
-        return ResponseEntity.ok(trainingRequestService.create(userId, request));
+        return ResponseEntity.ok(limits.bookingChanges().within(userId, () -> trainingRequestService.create(userId, request)));
     }
 
     @Operation(summary = "My training requests", description = "Returns the logged-in user's requests (newest first).")

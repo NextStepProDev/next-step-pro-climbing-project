@@ -68,6 +68,7 @@ public class AuthService {
     private final SessionTokens sessionTokens;
     private final PasswordAttempts passwordAttempts;
     private final TransactionTemplate transactions;
+    private final AccountMailLimit mailLimit;
 
     public AuthService(
             UserRepository userRepository,
@@ -83,7 +84,9 @@ public class AuthService {
             AccountConfirmation accountConfirmation,
             SessionTokens sessionTokens,
             PasswordAttempts passwordAttempts,
-            TransactionTemplate transactions) {
+            TransactionTemplate transactions,
+            AccountMailLimit mailLimit) {
+        this.mailLimit = mailLimit;
         this.sessionTokens = sessionTokens;
         this.passwordAttempts = passwordAttempts;
         this.transactions = transactions;
@@ -107,6 +110,7 @@ public class AuthService {
      * of the eight database connections waiting with it. Only the writes go in one.
      */
     public MessageResponse register(RegisterRequest request) {
+        mailLimit.requireRoom();
         if (userRepository.existsByEmail(Emails.normalize(request.email()))) {
             throw new IllegalArgumentException(msg.get("auth.email.exists"));
         }
@@ -238,6 +242,7 @@ public class AuthService {
 
     @Transactional
     public MessageResponse resendVerification(ResendVerificationRequest request) {
+        mailLimit.requireRoom();
         User user = userRepository.findByEmail(Emails.normalize(request.email())).orElse(null);
 
         // One answer whatever the address turns out to be: unknown, or confirmed already. Saying
@@ -273,6 +278,7 @@ public class AuthService {
      */
     @Transactional
     public MessageResponse resendVerificationByToken(String token) {
+        mailLimit.requireRoom();
         String tokenHash = jwtService.hashToken(token);
 
         // Deliberately not findValidToken: an expired — indeed an already used — row is exactly the
@@ -301,6 +307,7 @@ public class AuthService {
 
     @Transactional
     public MessageResponse forgotPassword(ForgotPasswordRequest request) {
+        mailLimit.requireRoom();
         User user = userRepository.findByEmail(Emails.normalize(request.email())).orElse(null);
 
         // Return success even if user doesn't exist (security)
@@ -433,10 +440,12 @@ public class AuthService {
     }
 
     private void sendVerificationEmail(User user) {
+        mailLimit.countOne();
         authMailService.sendVerificationEmail(user, verificationLinkIssuer.issue(user));
     }
 
     private void sendPasswordResetEmail(User user) {
+        mailLimit.countOne();
         String token = jwtService.generateSecureToken();
         String tokenHash = jwtService.hashToken(token);
         Instant expiration = Instant.now().plus(PASSWORD_RESET_EXPIRATION);

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import pl.nextsteppro.climbing.api.trainingcalendar.PrivateFileResponses;
 import pl.nextsteppro.climbing.config.CurrentUserId;
+import pl.nextsteppro.climbing.infrastructure.security.AccountLimits;
 
 import java.time.Instant;
 import java.util.List;
@@ -26,8 +27,11 @@ import java.util.UUID;
 public class MyConversationController {
 
     private final ContactService contactService;
+    private final AccountLimits limits;
 
-    public MyConversationController(ContactService contactService) {
+    public MyConversationController(ContactService contactService,
+                                    AccountLimits limits) {
+        this.limits = limits;
         this.contactService = contactService;
     }
 
@@ -46,7 +50,9 @@ public class MyConversationController {
             @RequestParam(required = false) @Nullable String body,
             @RequestParam(required = false) @Nullable String language,
             @RequestParam(value = "files", required = false) @Nullable List<MultipartFile> files) {
-        return ResponseEntity.ok(contactService.sendInChat(userId, body, language, files == null ? List.of() : files));
+        List<MultipartFile> attachments = files == null ? List.of() : files;
+        return ResponseEntity.ok(limits.chatFiles().within(userId, attachments.size(),
+            () -> contactService.sendInChat(userId, body, language, attachments)));
     }
 
     @Operation(summary = "A file of my conversation",

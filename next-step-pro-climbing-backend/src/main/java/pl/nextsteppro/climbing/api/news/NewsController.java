@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.nextsteppro.climbing.api.news.NewsDtos.*;
+import pl.nextsteppro.climbing.config.ContentLanguages;
 import pl.nextsteppro.climbing.config.CurrentUserId;
 
 import java.util.List;
@@ -20,6 +21,7 @@ import java.util.UUID;
 public class NewsController {
 
     static final int MAX_PAGE_SIZE = 50;
+    static final int MAX_PAGE = 1000;
 
     private final NewsService newsService;
 
@@ -41,9 +43,9 @@ public class NewsController {
             @Nullable @CurrentUserId UUID userId) {
         // Clamped here, before the cached service: the parameters are the cache key, and an
         // unbounded size let any visitor ask for every article at once under a fresh key.
-        int safePage = Math.max(0, page);
+        int safePage = Math.clamp(page, 0, MAX_PAGE);
         int safeSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
-        return ResponseEntity.ok(newsService.getAllPublished(safePage, safeSize, language, q, starred, userId));
+        return ResponseEntity.ok(newsService.getAllPublished(safePage, safeSize, ContentLanguages.orPolish(language), q, starred, userId));
     }
 
     @Operation(summary = "Get news article details")

@@ -443,6 +443,7 @@ Te reguły zostają tutaj, bo wiążą kod **poza** działem:
 - ⚠️ **`fetchApi` NIE ponawia POST ani PATCH** (ani po błędzie sieci i timeoucie, ani po 5xx) — nie wiadomo, czy serwer już wykonał zapis, a ponowiony POST rezerwował miejsce albo wpisywał wpłatę drugi raz. Endpoint POST, który da się bezpiecznie powtórzyć, nie dostaje wyjątku — dostaje PUT. Pilnuje `api/retry.test.ts`.
 - ⚠️ **429 ani błąd sieci NIGDY nie kończy sesji** — front kasuje tokeny wyłącznie po czynnym odrzuceniu (`ApiError.isAuthRejection`, 401/403), a przy niepewności strażnicy tras trzymają stronę (`sessionUnknown`).
 - **Rate limit jest deny-by-default:** każda baza kontrolera potrzebuje **własnego** kubełka w `RateLimitFilter` (bramka `RateLimitCoverageTest`), a `/actuator/health` zostaje bez limitu. Dodając kontroler, dopisz regułę.
+- **Limity na KONTO są osobno (`AccountLimits`)** i woła się je w kontrolerze, wokół transakcji; nowy zapis przy rezerwacjach musi przez nie iść (`BookingWritesAreLimitedTest`). ⚠️ Odwołania nigdy nie blokować.
 - ⚠️ **Czasy życia tokenów są wypisane w polityce prywatności** (PL i EN) — zmiana stałej = poprawka polityki.
 - **Konto niepotwierdzone nie może zostać zaproszone, dopisane, adminem ani zawodnikiem** — guard w `sync*Invites` (sprawdza **wyłącznie** nowo dodawanych), `addRegisteredParticipantToSlot/Event`, `makeAdmin`, `setAthlete`. Znika po 7 dniach.
 - **Każda ścieżka usunięcia konta idzie przez `UserSeatReleaseService` + `CommentFileSupport.purgeForUser`**; kolejność kroków w `deleteAccount` jest krytyczna (`docs/AUTH.md`).

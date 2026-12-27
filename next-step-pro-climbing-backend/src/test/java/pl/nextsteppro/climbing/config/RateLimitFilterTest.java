@@ -414,4 +414,11 @@ class RateLimitFilterTest {
         filter.doFilterInternal(neighbour, response, new org.springframework.mock.web.MockFilterChain());
         assertEquals(200, response.getStatus());
     }
+
+    /** A profile photo is a stored file like any other, up to 10 MB of decoding each. */
+    @Test
+    void shouldCountAnAvatarAsAnUpload() {
+        assertEquals("upload", RateLimitFilter.bucketFor("/api/user/me/avatar"));
+        assertEquals("user", RateLimitFilter.bucketFor("/api/user/me"));
+    }
 }
