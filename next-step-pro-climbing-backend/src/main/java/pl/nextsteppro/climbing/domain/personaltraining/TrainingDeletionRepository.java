@@ -17,16 +17,16 @@ public interface TrainingDeletionRepository extends JpaRepository<TrainingDeleti
         """)
     long countAdminDeletionsSince(UUID athleteId, Instant since);
 
-    /** Coach-side per-athlete counter: future trainings athletes removed after this admin's seen marker. */
+    /** Coach-side per-athlete counter: future trainings athletes removed after the team's seen marker. */
     @Query("""
         SELECT new pl.nextsteppro.climbing.domain.personaltraining.AthleteActivityCount(d.athlete.id, COUNT(d))
         FROM TrainingDeletion d
-        LEFT JOIN TrainingCalendarRead r ON r.userId = :adminId AND r.athleteId = d.athlete.id
         WHERE d.athlete.athlete = true
-          AND d.deletedByAdmin = false AND (r.seenAt IS NULL OR d.createdAt > r.seenAt)
+          AND d.deletedByAdmin = false AND (d.athlete.calendarSeenByTeamAt IS NULL
+                                           OR d.createdAt > d.athlete.calendarSeenByTeamAt)
         GROUP BY d.athlete.id
         """)
-    List<AthleteActivityCount> countNewAthleteDeletionsPerAthlete(UUID adminId);
+    List<AthleteActivityCount> countNewAthleteDeletionsPerAthlete();
 
     /** "Deleted trainings" strip: unseen deletions made by the OTHER side, newest first. */
     @Query("""

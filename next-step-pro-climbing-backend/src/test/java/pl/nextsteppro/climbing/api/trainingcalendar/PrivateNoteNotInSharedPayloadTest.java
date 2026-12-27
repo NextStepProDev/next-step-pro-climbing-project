@@ -82,7 +82,7 @@ class PrivateNoteNotInSharedPayloadTest extends BaseIntegrationTest {
 
     private String serialisedRange(boolean asCoach) throws Exception {
         CalendarRangeDto range = asCoach
-            ? calendarService.getRangeForAthlete(coach.getId(), athlete.getId(),
+            ? calendarService.getRangeForAthlete(athlete.getId(),
                 LocalDate.now().minusDays(1), LocalDate.now().plusDays(1))
             : calendarService.getMyRange(athlete.getId(),
                 LocalDate.now().minusDays(1), LocalDate.now().plusDays(1));

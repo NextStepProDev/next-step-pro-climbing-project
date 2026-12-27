@@ -64,13 +64,13 @@ public class AdminTrainingCalendarService {
     }
 
     @Transactional(readOnly = true)
-    public List<AthleteSummaryDto> getAthleteSummaries(UUID adminId) {
-        return core.getAthleteSummaries(adminId);
+    public List<AthleteSummaryDto> getAthleteSummaries() {
+        return core.getAthleteSummaries();
     }
 
     @Transactional(readOnly = true)
-    public CalendarRangeDto getRangeForAthlete(UUID adminId, UUID athleteId, LocalDate from, LocalDate to) {
-        return core.getRangeForAthlete(adminId, athleteId, from, to);
+    public CalendarRangeDto getRangeForAthlete(UUID athleteId, LocalDate from, LocalDate to) {
+        return core.getRangeForAthlete(athleteId, from, to);
     }
 
     @Transactional(readOnly = true)
@@ -135,8 +135,8 @@ public class AdminTrainingCalendarService {
         return comments.addSessionCommentWithFilesAsAdmin(adminId, reservationId, body, files);
     }
 
-    public void markSeen(UUID adminId, UUID athleteId) {
-        core.markCoachSeen(adminId, athleteId);
+    public void markSeen(UUID athleteId) {
+        core.markCoachSeen(athleteId);
     }
 
     public AttachmentUploadResponse uploadAttachment(org.springframework.web.multipart.MultipartFile file) {

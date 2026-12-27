@@ -49,13 +49,13 @@ public interface PersonalTrainingRepository extends JpaRepository<PersonalTraini
         """)
     long countCoachChangesSince(UUID athleteId, Instant since);
 
-    // Coach-side per-athlete counters. LEFT JOIN on the read-marker entity (no association —
-    // arbitrary ON condition); a missing row means "never seen" → count everything.
+    // Coach-side per-athlete counters, measured against the marker the whole team shares
+    // (User.calendarSeenByTeamAt); null means "never seen" → count everything.
     // The `athlete.athlete = true` filter belongs IN the query: these feed a navbar badge polled
     // every 60s, and aggregating every user's history only to drop the un-flagged ones in Java
     // made the badge the heaviest recurring query in the app.
     /**
-     * Entries the athlete created OR last edited after this admin's marker.
+     * Entries the athlete created OR last edited after the team's marker.
      *
      * <p>The edit half is not decoration. The per-block dot ({@code TrainingCalendarService.hasUnread})
      * has always lit on {@code !lastModifiedByAdmin && updatedAt > seen}, so without it an athlete
@@ -73,27 +73,27 @@ public interface PersonalTrainingRepository extends JpaRepository<PersonalTraini
      * {@link #countNewCompletionsPerAthlete} — one action, two badges.
      */
     @Query("""
-        SELECT new pl.nextsteppro.climbing.domain.personaltraining.AthleteActivityCount(t.athlete.id, COUNT(t))
+        SELECT new pl.nextsteppro.climbing.domain.personaltraining.AthleteActivityCount(a.id, COUNT(t))
         FROM PersonalTraining t
-        LEFT JOIN TrainingCalendarRead r ON r.userId = :adminId AND r.athleteId = t.athlete.id
-        WHERE t.athlete.athlete = true
-          AND ((t.createdByAdmin = false AND (r.seenAt IS NULL OR t.createdAt > r.seenAt))
+        JOIN t.athlete a
+        WHERE a.athlete = true
+          AND ((t.createdByAdmin = false AND (a.calendarSeenByTeamAt IS NULL OR t.createdAt > a.calendarSeenByTeamAt))
                OR (t.lastModifiedByAdmin = false
-                   AND (r.seenAt IS NULL OR t.updatedAt > r.seenAt)
-                   AND (t.completedAt IS NULL OR (r.seenAt IS NOT NULL AND t.completedAt <= r.seenAt))))
-        GROUP BY t.athlete.id
+                   AND (a.calendarSeenByTeamAt IS NULL OR t.updatedAt > a.calendarSeenByTeamAt)
+                   AND (t.completedAt IS NULL OR (a.calendarSeenByTeamAt IS NOT NULL AND t.completedAt <= a.calendarSeenByTeamAt))))
+        GROUP BY a.id
         """)
-    List<AthleteActivityCount> countNewAthleteTrainingsPerAthlete(UUID adminId);
+    List<AthleteActivityCount> countNewAthleteTrainingsPerAthlete();
 
     @Query("""
-        SELECT new pl.nextsteppro.climbing.domain.personaltraining.AthleteActivityCount(t.athlete.id, COUNT(t))
+        SELECT new pl.nextsteppro.climbing.domain.personaltraining.AthleteActivityCount(a.id, COUNT(t))
         FROM PersonalTraining t
-        LEFT JOIN TrainingCalendarRead r ON r.userId = :adminId AND r.athleteId = t.athlete.id
-        WHERE t.athlete.athlete = true
-          AND t.completedAt IS NOT NULL AND (r.seenAt IS NULL OR t.completedAt > r.seenAt)
-        GROUP BY t.athlete.id
+        JOIN t.athlete a
+        WHERE a.athlete = true
+          AND t.completedAt IS NOT NULL AND (a.calendarSeenByTeamAt IS NULL OR t.completedAt > a.calendarSeenByTeamAt)
+        GROUP BY a.id
         """)
-    List<AthleteActivityCount> countNewCompletionsPerAthlete(UUID adminId);
+    List<AthleteActivityCount> countNewCompletionsPerAthlete();
 
     /** Coach's athlete list: latest training change per athlete (merged with comment activity in the service). */
     @Query("""

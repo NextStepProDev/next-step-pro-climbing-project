@@ -41,18 +41,17 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
         """)
     List<Reservation> findConfirmedByUserIdInRange(UUID userId, LocalDate from, LocalDate to);
 
-    /** Coach's per-athlete badge: athletes' own confirmed bookings the admin hasn't seen yet.
-     * Manual admin bookings are excluded — no alerts for the coach's own actions. LEFT JOIN on
-     * the read-marker entity like the PersonalTraining counters; no row = never seen = count all. */
+    /** Coach's per-athlete badge: athletes' own confirmed bookings nobody on the team has seen yet.
+     * Manual admin bookings are excluded — no alerts for the coach's own actions. Same shared
+     * marker as the PersonalTraining counters; null = never seen = count all. */
     @Query("""
         SELECT new pl.nextsteppro.climbing.domain.personaltraining.AthleteActivityCount(r.user.id, COUNT(r))
         FROM Reservation r
-        LEFT JOIN TrainingCalendarRead m ON m.userId = :adminId AND m.athleteId = r.user.id
         WHERE r.status = 'CONFIRMED' AND r.createdByAdmin = false AND r.user.athlete = true
-          AND (m.seenAt IS NULL OR r.createdAt > m.seenAt)
+          AND (r.user.calendarSeenByTeamAt IS NULL OR r.createdAt > r.user.calendarSeenByTeamAt)
         GROUP BY r.user.id
         """)
-    List<AthleteActivityCount> countNewReservationsPerAthlete(UUID adminId);
+    List<AthleteActivityCount> countNewReservationsPerAthlete();
 
     @Query("SELECT r FROM Reservation r WHERE r.timeSlot.id = :timeSlotId AND r.status = 'CONFIRMED'")
     List<Reservation> findConfirmedByTimeSlotId(UUID timeSlotId);

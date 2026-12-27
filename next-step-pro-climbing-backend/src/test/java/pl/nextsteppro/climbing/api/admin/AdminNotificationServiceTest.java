@@ -8,7 +8,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import pl.nextsteppro.climbing.domain.reservation.ReservationRepository;
 import pl.nextsteppro.climbing.domain.trainingrequest.TrainingRequestRepository;
 import pl.nextsteppro.climbing.domain.trainingrequest.TrainingRequestStatus;
-import pl.nextsteppro.climbing.domain.user.User;
+import pl.nextsteppro.climbing.domain.teamseen.TeamSeenTopic;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.domain.waitlist.EventWaitlistRepository;
 import pl.nextsteppro.climbing.domain.waitlist.WaitlistRepository;
@@ -16,8 +16,6 @@ import pl.nextsteppro.climbing.domain.waitlist.WaitlistRepository;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.Optional;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -28,7 +26,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * Unit tests for AdminNotificationService.getNotifications — badge counters (pending training requests,
- * new reservations and new waitlist signups since the per-admin "seen" marker).
+ * new reservations and new waitlist signups since the team's "seen" marker).
  */
 @ExtendWith(MockitoExtension.class)
 class AdminNotificationServiceTest {
@@ -43,6 +41,8 @@ class AdminNotificationServiceTest {
     @Mock private pl.nextsteppro.climbing.domain.reschedule.RescheduleRequestRepository rescheduleRequestRepository;
     @Mock private pl.nextsteppro.climbing.domain.contact.ContactConversationRepository contactConversationRepository;
 
+    @Mock private pl.nextsteppro.climbing.domain.teamseen.TeamSeenMarkerRepository teamSeenMarkers;
+
     private AdminNotificationService adminNotificationService;
 
     @BeforeEach
@@ -51,7 +51,7 @@ class AdminNotificationServiceTest {
             userRepository, reservationRepository, waitlistRepository, eventWaitlistRepository,
             trainingRequestRepository, trainingCalendarService, unassignedSessionCounter,
             rescheduleRequestRepository, contactConversationRepository,
-            null); // messages: only a missing admin reaches them, not exercised here
+            teamSeenMarkers);
     }
 
     /**
@@ -62,14 +62,11 @@ class AdminNotificationServiceTest {
     @Test
     void shouldReportSessionsWithNoPayerRegardlessOfAnySeenMarker() {
         // Given
-        UUID adminId = UUID.randomUUID();
-        User admin = mock(User.class);
-        when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
         LocalDate todayInWarsaw = LocalDate.now(ZoneId.of("Europe/Warsaw"));
         when(unassignedSessionCounter.countUnassigned(any())).thenReturn(2);
 
         // When
-        AdminNotificationsDto notifications = adminNotificationService.getNotifications(adminId);
+        AdminNotificationsDto notifications = adminNotificationService.getNotifications();
 
         // Then
         assertEquals(2, notifications.unassignedSessions());
@@ -81,18 +78,15 @@ class AdminNotificationServiceTest {
     @Test
     void shouldSumWaitlistCountsFromBothWaitlistsWhenBuildingNotifications() {
         // Given
-        UUID adminId = UUID.randomUUID();
         Instant seenAt = Instant.parse("2026-07-01T10:00:00Z");
-        User admin = mock(User.class);
-        when(admin.getAdminReservationsSeenAt()).thenReturn(seenAt);
-        when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
+        when(teamSeenMarkers.seenAt(TeamSeenTopic.RESERVATIONS)).thenReturn(seenAt);
         when(trainingRequestRepository.countByStatus(TrainingRequestStatus.PENDING)).thenReturn(2);
         when(reservationRepository.countConfirmedCreatedAfter(seenAt)).thenReturn(3);
         when(waitlistRepository.countActiveCreatedAfter(seenAt)).thenReturn(1);
         when(eventWaitlistRepository.countActiveCreatedAfter(seenAt)).thenReturn(4);
 
         // When
-        AdminNotificationsDto notifications = adminNotificationService.getNotifications(adminId);
+        AdminNotificationsDto notifications = adminNotificationService.getNotifications();
 
         // Then
         assertEquals(2, notifications.pendingRequests());
@@ -103,18 +97,15 @@ class AdminNotificationServiceTest {
     @Test
     void shouldReturnZeroWaitlistEntriesWhenNothingNewSinceSeenMarker() {
         // Given
-        UUID adminId = UUID.randomUUID();
         Instant seenAt = Instant.parse("2026-07-01T10:00:00Z");
-        User admin = mock(User.class);
-        when(admin.getAdminReservationsSeenAt()).thenReturn(seenAt);
-        when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
+        when(teamSeenMarkers.seenAt(TeamSeenTopic.RESERVATIONS)).thenReturn(seenAt);
         when(trainingRequestRepository.countByStatus(TrainingRequestStatus.PENDING)).thenReturn(0);
         when(reservationRepository.countConfirmedCreatedAfter(seenAt)).thenReturn(0);
         when(waitlistRepository.countActiveCreatedAfter(seenAt)).thenReturn(0);
         when(eventWaitlistRepository.countActiveCreatedAfter(seenAt)).thenReturn(0);
 
         // When
-        AdminNotificationsDto notifications = adminNotificationService.getNotifications(adminId);
+        AdminNotificationsDto notifications = adminNotificationService.getNotifications();
 
         // Then
         assertEquals(0, notifications.newWaitlistEntries());

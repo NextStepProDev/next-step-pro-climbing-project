@@ -5,10 +5,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.nextsteppro.climbing.domain.event.Event;
 import pl.nextsteppro.climbing.domain.event.EventRepository;
+import pl.nextsteppro.climbing.domain.teamseen.TeamSeenMarkerRepository;
+import pl.nextsteppro.climbing.domain.teamseen.TeamSeenTopic;
 import pl.nextsteppro.climbing.domain.timeslot.TimeSlot;
 import pl.nextsteppro.climbing.domain.timeslot.TimeSlotRepository;
-import pl.nextsteppro.climbing.domain.user.User;
-import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.domain.waitlist.EventWaitlist;
 import pl.nextsteppro.climbing.domain.waitlist.EventWaitlistRepository;
 import pl.nextsteppro.climbing.domain.waitlist.Waitlist;
@@ -37,20 +37,20 @@ public class AdminWaitlistQueryService {
 
     private final TimeSlotRepository timeSlotRepository;
     private final EventRepository eventRepository;
-    private final UserRepository userRepository;
+    private final TeamSeenMarkerRepository teamSeenMarkers;
     private final WaitlistRepository waitlistRepository;
     private final EventWaitlistRepository eventWaitlistRepository;
     private final MessageService msg;
 
     public AdminWaitlistQueryService(TimeSlotRepository timeSlotRepository,
                                      EventRepository eventRepository,
-                                     UserRepository userRepository,
+                                     TeamSeenMarkerRepository teamSeenMarkers,
                                      WaitlistRepository waitlistRepository,
                                      EventWaitlistRepository eventWaitlistRepository,
                                      MessageService msg) {
         this.timeSlotRepository = timeSlotRepository;
         this.eventRepository = eventRepository;
-        this.userRepository = userRepository;
+        this.teamSeenMarkers = teamSeenMarkers;
         this.waitlistRepository = waitlistRepository;
         this.eventWaitlistRepository = eventWaitlistRepository;
         this.msg = msg;
@@ -129,9 +129,9 @@ public class AdminWaitlistQueryService {
      * backfill, and WAITING entries on past slots can linger in the database).
      */
     @Transactional(readOnly = true)
-    public AdminWaitlistsDto getAdminWaitlists(UUID adminId) {
+    public AdminWaitlistsDto getAdminWaitlists() {
         LocalDate today = LocalDate.now(WARSAW);
-        Instant newSince = requireUser(adminId).getAdminReservationsSeenAt();
+        Instant newSince = teamSeenMarkers.seenAt(TeamSeenTopic.RESERVATIONS);
 
         Map<UUID, SlotWaitlistGroupDto> slotGroups = new LinkedHashMap<>();
         for (Waitlist w : waitlistRepository.findActiveForUpcomingSlots(today)) {
@@ -160,10 +160,5 @@ public class AdminWaitlistQueryService {
     private Event requireEvent(UUID eventId) {
         return eventRepository.findById(eventId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));
-    }
-
-    private User requireUser(UUID userId) {
-        return userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
     }
 }

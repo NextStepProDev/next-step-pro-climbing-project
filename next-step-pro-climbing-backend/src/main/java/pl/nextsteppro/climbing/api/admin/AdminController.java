@@ -229,8 +229,8 @@ public class AdminController {
 
     @Operation(summary = "All active waitlists", description = "Upcoming slots and events with someone on the waitlist, grouped per slot/event.")
     @GetMapping("/waitlists")
-    public ResponseEntity<AdminWaitlistsDto> getAdminWaitlists(@CurrentUserId UUID adminId) {
-        return ResponseEntity.ok(adminWaitlistQueryService.getAdminWaitlists(adminId));
+    public ResponseEntity<AdminWaitlistsDto> getAdminWaitlists() {
+        return ResponseEntity.ok(adminWaitlistQueryService.getAdminWaitlists());
     }
 
     @Operation(summary = "Slot invitees", description = "Returns users with invitation-held seats (prefill for the edit form).")
@@ -466,8 +466,8 @@ public class AdminController {
         @ApiResponse(responseCode = "403", description = "Admin privileges required")
     })
     @GetMapping("/reservations/upcoming")
-    public ResponseEntity<List<ReservationAdminDto>> getAllUpcomingReservations(@CurrentUserId UUID adminId) {
-        List<ReservationAdminDto> reservations = adminService.getAllUpcomingReservations(adminId);
+    public ResponseEntity<List<ReservationAdminDto>> getAllUpcomingReservations() {
+        List<ReservationAdminDto> reservations = adminService.getAllUpcomingReservations();
         return ResponseEntity.ok(reservations);
     }
 
@@ -703,29 +703,29 @@ public class AdminController {
             + "confirmed accounts since last read."
     )
     @GetMapping("/notifications")
-    public ResponseEntity<AdminNotificationsDto> getNotifications(@CurrentUserId UUID adminId) {
-        return ResponseEntity.ok(adminNotificationService.getNotifications(adminId));
+    public ResponseEntity<AdminNotificationsDto> getNotifications() {
+        return ResponseEntity.ok(adminNotificationService.getNotifications());
     }
 
     @Tag(name = "Admin - Notifications")
     @Operation(
         summary = "Mark reservations as read",
-        description = "Sets the read marker for new reservations (called on entering the Reservations tab)."
+        description = "Sets the read marker for new reservations, for every admin (called on entering the Reservations tab)."
     )
     @PostMapping("/notifications/reservations-seen")
-    public ResponseEntity<Void> markReservationsSeen(@CurrentUserId UUID adminId) {
-        adminNotificationService.markReservationsSeen(adminId);
+    public ResponseEntity<Void> markReservationsSeen() {
+        adminNotificationService.markReservationsSeen();
         return ResponseEntity.noContent().build();
     }
 
     @Tag(name = "Admin - Notifications")
     @Operation(
         summary = "Mark newly confirmed accounts as read",
-        description = "Sets the read marker for newly confirmed accounts (called on entering the Users list)."
+        description = "Sets the read marker for newly confirmed accounts, for every admin (called on entering the Users list)."
     )
     @PostMapping("/notifications/users-seen")
-    public ResponseEntity<Void> markUsersSeen(@CurrentUserId UUID adminId) {
-        adminNotificationService.markUsersSeen(adminId);
+    public ResponseEntity<Void> markUsersSeen() {
+        adminNotificationService.markUsersSeen();
         return ResponseEntity.noContent().build();
     }
 }

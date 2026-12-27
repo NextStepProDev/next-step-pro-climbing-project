@@ -10,14 +10,13 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * "Seen" marker for a training calendar, per (viewer, calendar) pair:
- * the athlete holds one row (userId = athleteId = own id), the coach one row per athlete
- * (multiple admins keep independent counters). Unread counters are plain COUNTs of
- * trainings/comments with timestamps after {@code seenAt}; a missing row means
- * "count everything" (new calendars start empty anyway). Upserted on mark-seen.
+ * When an athlete last opened their OWN training calendar: one row, userId = athleteId = own id.
+ * Unread counters are plain COUNTs of trainings/comments with timestamps after {@code seenAt};
+ * a missing row means "count everything" (new calendars start empty anyway). Upserted on mark-seen.
  *
- * <p>Plain UUID columns (no associations) on purpose — the counter queries LEFT JOIN this
- * entity ON arbitrary conditions, which needs directly addressable key fields.
+ * <p>The coach's side is not here: it is shared by all admins and lives on the athlete
+ * ({@code User.calendarSeenByTeamAt}). Rows with userId other than athleteId are leftovers from
+ * when each admin had a marker of their own; nothing reads them.
  */
 @Entity
 @Table(name = "training_calendar_reads")

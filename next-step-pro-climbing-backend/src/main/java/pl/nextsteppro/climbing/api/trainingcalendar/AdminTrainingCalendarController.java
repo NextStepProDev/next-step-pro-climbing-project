@@ -41,19 +41,17 @@ public class AdminTrainingCalendarController {
 
     @Operation(summary = "Athlete roster", description = "Flagged athletes with per-athlete unread badges, unread-first.")
     @GetMapping("/athletes")
-    public ResponseEntity<List<AthleteSummaryDto>> getAthletes(
-            @Parameter(hidden = true) @CurrentUserId UUID adminId) {
-        return ResponseEntity.ok(adminTrainingCalendarService.getAthleteSummaries(adminId));
+    public ResponseEntity<List<AthleteSummaryDto>> getAthletes() {
+        return ResponseEntity.ok(adminTrainingCalendarService.getAthleteSummaries());
     }
 
     @Operation(summary = "Athlete's calendar range", description = "Same shape as the athlete's own range endpoint.")
     @GetMapping("/athletes/{athleteId}")
     public ResponseEntity<CalendarRangeDto> getRange(
-            @Parameter(hidden = true) @CurrentUserId UUID adminId,
             @PathVariable UUID athleteId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return ResponseEntity.ok(adminTrainingCalendarService.getRangeForAthlete(adminId, athleteId, from, to));
+        return ResponseEntity.ok(adminTrainingCalendarService.getRangeForAthlete(athleteId, from, to));
     }
 
     @Operation(summary = "Athlete statistics", description = "Same live-derived stats the athlete sees under their own calendar.")
@@ -158,12 +156,10 @@ public class AdminTrainingCalendarController {
             adminTrainingCalendarService.addSessionCommentWithFiles(adminId, reservationId, body, files));
     }
 
-    @Operation(summary = "Mark athlete seen", description = "Called when the coach opens an athlete's calendar; resets that athlete's badge for this admin.")
+    @Operation(summary = "Mark athlete seen", description = "Called when the coach opens an athlete's calendar; resets that athlete's badge for every admin.")
     @PostMapping("/athletes/{athleteId}/seen")
-    public ResponseEntity<Void> markSeen(
-            @Parameter(hidden = true) @CurrentUserId UUID adminId,
-            @PathVariable UUID athleteId) {
-        adminTrainingCalendarService.markSeen(adminId, athleteId);
+    public ResponseEntity<Void> markSeen(@PathVariable UUID athleteId) {
+        adminTrainingCalendarService.markSeen(athleteId);
         return ResponseEntity.noContent().build();
     }
 

@@ -64,7 +64,7 @@ class AdminServiceReviewIntegrationTest extends BaseIntegrationTest {
         UUID reservationId = reservationRepository.save(new Reservation(client, ended)).getId();
         flushAndClear();
 
-        assertFalse(adminService.getAllUpcomingReservations(admin.getId()).stream()
+        assertFalse(adminService.getAllUpcomingReservations().stream()
             .anyMatch(r -> r.id().equals(reservationId)), "an ended session is not upcoming");
         assertEquals(1, adminService.getAllPastReservations().stream()
             .filter(r -> r.id().equals(reservationId)).count());

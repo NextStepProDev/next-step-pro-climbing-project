@@ -17,6 +17,8 @@ import pl.nextsteppro.climbing.domain.reservation.GuestReservationRepository;
 import pl.nextsteppro.climbing.domain.reservation.Reservation;
 import pl.nextsteppro.climbing.domain.reservation.ReservationRepository;
 import pl.nextsteppro.climbing.domain.reservedseat.ReservedSeatRepository;
+import pl.nextsteppro.climbing.domain.teamseen.TeamSeenMarkerRepository;
+import pl.nextsteppro.climbing.domain.teamseen.TeamSeenTopic;
 import pl.nextsteppro.climbing.domain.timeslot.TimeSlot;
 import pl.nextsteppro.climbing.domain.timeslot.TimeSlotRepository;
 import pl.nextsteppro.climbing.domain.trainingrequest.TrainingRequestRepository;
@@ -74,6 +76,7 @@ public class AdminService {
     private final TrainingRequestRepository trainingRequestRepository;
     private final RescheduleRequestRepository rescheduleRequestRepository;
     private final AdminInviteService adminInviteService;
+    private final TeamSeenMarkerRepository teamSeenMarkers;
 
     public AdminService(TimeSlotRepository timeSlotRepository,
                        EventRepository eventRepository,
@@ -92,7 +95,9 @@ public class AdminService {
                        ReservedSeatRepository reservedSeatRepository,
                        TrainingRequestRepository trainingRequestRepository,
                        RescheduleRequestRepository rescheduleRequestRepository,
-                       AdminInviteService adminInviteService) {
+                       AdminInviteService adminInviteService,
+                       TeamSeenMarkerRepository teamSeenMarkers) {
+        this.teamSeenMarkers = teamSeenMarkers;
         this.adminInviteService = adminInviteService;
         this.rescheduleRequestRepository = rescheduleRequestRepository;
         this.timeSlotRepository = timeSlotRepository;
@@ -784,15 +789,15 @@ public class AdminService {
 
     /**
      * Upcoming reservations for the panel, each row flagged {@code isNew} when created since
-     * this admin's previous read (the reservations the badge was alerting about). The read
-     * marker is NOT advanced here — the client resets it via {@link #markReservationsSeen}
+     * the team's previous read (the reservations the badge was alerting about). The read
+     * marker is NOT advanced here — the client resets it via
+     * {@link AdminNotificationService#markReservationsSeen}
      * once both this list and the waitlists view have loaded, so both can be flagged against
      * the same pre-visit marker without racing over it.
      */
     @Transactional(readOnly = true)
-    public List<ReservationAdminDto> getAllUpcomingReservations(UUID adminId) {
-        User admin = requireUser(adminId);
-        Instant newSince = admin.getAdminReservationsSeenAt();
+    public List<ReservationAdminDto> getAllUpcomingReservations() {
+        Instant newSince = teamSeenMarkers.seenAt(TeamSeenTopic.RESERVATIONS);
         LocalDate today = LocalDate.now(WARSAW);
         LocalTime now = LocalTime.now(WARSAW);
         // The date range alone starts at today's midnight, so a session that ended this morning
