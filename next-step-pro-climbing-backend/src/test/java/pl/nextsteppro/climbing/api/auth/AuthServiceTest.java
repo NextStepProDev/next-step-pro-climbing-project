@@ -536,13 +536,9 @@ class AuthServiceTest {
         // Given — a mail scanner opened the link first, so the token is spent but the account is live
         String token = "scannedToken";
         String hashedToken = "hashedScannedToken";
-        AuthToken spent = new AuthToken(testUser, hashedToken, TokenType.EMAIL_VERIFICATION, Instant.now().plusSeconds(900));
-        spent.markAsUsed();
-        testUser.setEmailVerified(true);
 
         when(jwtService.hashToken(token)).thenReturn(hashedToken);
-        when(authTokenRepository.findFirstByTokenHashAndTokenTypeOrderByCreatedAtDesc(hashedToken, TokenType.EMAIL_VERIFICATION))
-            .thenReturn(Optional.of(spent));
+        when(authTokenRepository.isLinkOfConfirmedAccount(hashedToken)).thenReturn(true);
         when(msg.get("auth.verify.success")).thenReturn("Email verified");
 
         // When
@@ -556,18 +552,29 @@ class AuthServiceTest {
     }
 
     @Test
+    void shouldReportSuccessWhenAnotherRequestSpendsTheLinkBetweenTheTwoReads() {
+        when(jwtService.hashToken("sharedToken")).thenReturn("hashedShared");
+        when(authTokenRepository.isLinkOfConfirmedAccount("hashedShared")).thenReturn(false, true);
+        when(authTokenRepository.findValidToken(eq("hashedShared"), eq(TokenType.EMAIL_VERIFICATION), any(Instant.class)))
+            .thenReturn(Optional.empty());
+        when(msg.get("auth.verify.success")).thenReturn("Email verified");
+
+        assertEquals("Email verified", authService.verifyEmail("sharedToken").message());
+
+        verify(authMailService, never()).sendWelcomeEmail(any());
+    }
+
+    @Test
     void shouldStillRejectDeadLinkWhenAccountIsNotConfirmed() {
         // Given
         String token = "expiredToken";
         String hashedToken = "hashedExpiredToken";
-        AuthToken expired = new AuthToken(testUser, hashedToken, TokenType.EMAIL_VERIFICATION, Instant.now().minusSeconds(60));
         testUser.setEmailVerified(false);
 
         when(jwtService.hashToken(token)).thenReturn(hashedToken);
         when(authTokenRepository.findValidToken(eq(hashedToken), eq(TokenType.EMAIL_VERIFICATION), any(Instant.class)))
             .thenReturn(Optional.empty());
-        when(authTokenRepository.findFirstByTokenHashAndTokenTypeOrderByCreatedAtDesc(hashedToken, TokenType.EMAIL_VERIFICATION))
-            .thenReturn(Optional.of(expired));
+        when(authTokenRepository.isLinkOfConfirmedAccount(hashedToken)).thenReturn(false);
         when(msg.get("auth.verify.invalid")).thenReturn("Invalid verification token");
 
         // When & Then

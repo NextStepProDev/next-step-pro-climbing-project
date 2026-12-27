@@ -46,6 +46,16 @@ public interface AuthTokenRepository extends JpaRepository<AuthToken, UUID> {
     Optional<AuthToken> findFirstByTokenHashAndTokenTypeOrderByCreatedAtDesc(String tokenHash, TokenType tokenType);
 
     /**
+     * Whether this confirmation link, dead or alive, belongs to an account that is confirmed by now.
+     * A question to the database, not to a loaded {@code User}: that one keeps saying "no" for the
+     * rest of the transaction after another request has confirmed the account.
+     */
+    @Query("SELECT COUNT(t) > 0 FROM AuthToken t WHERE t.tokenHash = :tokenHash " +
+           "AND t.tokenType = pl.nextsteppro.climbing.domain.auth.TokenType.EMAIL_VERIFICATION " +
+           "AND t.user.emailVerified = true")
+    boolean isLinkOfConfirmedAccount(String tokenHash);
+
+    /**
      * Sweeps expired tokens hourly — except confirmation ones, which are swept by age instead (see
      * {@link #deleteStaleVerificationTokens}). Deleting those on expiry threw away the only record
      * tying a clicked-but-expired link to an account, so the person holding it could no longer be

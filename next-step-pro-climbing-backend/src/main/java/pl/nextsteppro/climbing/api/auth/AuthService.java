@@ -206,20 +206,22 @@ public class AuthService {
         // browser that runs our confirmation page, so the scanner spent the token and the person
         // clicking a minute later was told "invalid link" about an active account. A second live link
         // (after a resend) confirmed all over again: another welcome mail, log entry and badge.
-        boolean alreadyConfirmed = authTokenRepository
-            .findFirstByTokenHashAndTokenTypeOrderByCreatedAtDesc(tokenHash, TokenType.EMAIL_VERIFICATION)
-            .map(row -> row.getUser().isEmailVerified())
-            .orElse(false);
-        if (alreadyConfirmed) {
+        if (authTokenRepository.isLinkOfConfirmedAccount(tokenHash)) {
             return new MessageResponse(msg.get("auth.verify.success"));
         }
 
-        AuthToken authToken = authTokenRepository.findValidToken(tokenHash, TokenType.EMAIL_VERIFICATION, Instant.now())
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("auth.verify.invalid")));
-
         // Two requests with the same link can both get this far (a double click, or a mail scanner
-        // running alongside the reader). The one that lost waited for the winner to commit, so the
-        // account is confirmed by now and gets the same answer as any other late click.
+        // running alongside the reader), and the slower one gets the same answer as any other late
+        // click. It finds the link spent in one of two places: here, when the faster one committed
+        // since the question above, or in spend() below, having waited there for it to commit.
+        AuthToken authToken = authTokenRepository
+            .findValidToken(tokenHash, TokenType.EMAIL_VERIFICATION, Instant.now()).orElse(null);
+        if (authToken == null) {
+            if (authTokenRepository.isLinkOfConfirmedAccount(tokenHash)) {
+                return new MessageResponse(msg.get("auth.verify.success"));
+            }
+            throw new IllegalArgumentException(msg.get("auth.verify.invalid"));
+        }
         if (authTokenRepository.spend(authToken.getId(), Instant.now()) == 0) {
             return new MessageResponse(msg.get("auth.verify.success"));
         }
