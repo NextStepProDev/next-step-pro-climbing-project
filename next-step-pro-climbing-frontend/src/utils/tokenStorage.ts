@@ -36,6 +36,15 @@ export function clearTokens(): void {
   localStorage.removeItem(EXPIRES_AT_KEY)
 }
 
+/**
+ * Another tab signed out: this `storage` event is about the session, and there is none left. A
+ * refresh rewrites the same keys, so what counts is what is stored now, not that something changed.
+ * (`key` is null when the whole storage was cleared.)
+ */
+export function isSignOutElsewhere(event: StorageEvent): boolean {
+  return (event.key === null || event.key === REFRESH_TOKEN_KEY) && !hasTokens()
+}
+
 export function hasTokens(): boolean {
   return getAccessToken() !== null && getRefreshToken() !== null
 }

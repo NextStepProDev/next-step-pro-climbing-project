@@ -5,9 +5,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import pl.nextsteppro.climbing.api.auth.AuthDtos.AuthTokensResponse;
+import pl.nextsteppro.climbing.api.auth.PasswordAttempts;
 import pl.nextsteppro.climbing.api.auth.SessionTokens;
 import pl.nextsteppro.climbing.config.EvictCalendarCaches;
 import pl.nextsteppro.climbing.api.contact.ContactConversationErasure;
@@ -30,6 +33,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -52,6 +56,7 @@ public class UserService {
     private final PasswordPolicyValidator passwordPolicy;
     private final SessionTokens sessionTokens;
     private final PasswordAttempts passwordAttempts;
+    private final TransactionTemplate transactions;
     private final ContactConversationErasure contactConversationErasure;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
@@ -68,12 +73,14 @@ public class UserService {
                        PasswordPolicyValidator passwordPolicy,
                        SessionTokens sessionTokens,
                        PasswordAttempts passwordAttempts,
+                       TransactionTemplate transactions,
                        ContactConversationErasure contactConversationErasure,
                        JwtAuthenticationFilter jwtAuthenticationFilter) {
         this.contactConversationErasure = contactConversationErasure;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.sessionTokens = sessionTokens;
         this.passwordAttempts = passwordAttempts;
+        this.transactions = transactions;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authMailService = authMailService;
@@ -150,8 +157,13 @@ public class UserService {
      *
      * <p>A wrong current password counts against the same lockout as login (5 → 15 minutes).
      * Without it this endpoint was an unlimited password oracle for anyone holding a stolen access
-     * token. The count is written by {@link PasswordAttempts} in its own transaction — see there.
+     * token.
+     *
+     * <p>⚠️ {@code SUPPORTS} instead of the class's default, here and on {@link #deleteAccount}: the
+     * password is compared with no transaction open (see {@link PasswordAttempts} for why), and only
+     * the writes go in one.
      */
+    @Transactional(propagation = Propagation.SUPPORTS)
     public AuthTokensResponse changePassword(UUID userId, String currentPassword, String newPassword) {
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
@@ -159,33 +171,32 @@ public class UserService {
         if (!user.hasPassword()) {
             throw new IllegalStateException(msg.get("user.no.password"));
         }
+        String checkedHash = user.getPasswordHash();
         requireCurrentPassword(user, currentPassword, "user.wrong.current.password");
 
         passwordPolicy.validate(newPassword, user.getEmail(), user.getFirstName(), user.getLastName());
+        String newHash = passwordEncoder.encode(newPassword);
 
-        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        return transactions.execute(status -> storeNewPassword(userId, checkedHash, newHash));
+    }
+
+    private AuthTokensResponse storeNewPassword(UUID userId, @Nullable String checkedHash, String newHash) {
+        User user = getProfile(userId);
+        // Replaced by someone else while this request was being checked (a reset from the mailbox, say):
+        // the password it was let in with is no longer the right one.
+        if (!Objects.equals(checkedHash, user.getPasswordHash())) {
+            throw new IllegalStateException(msg.get("user.wrong.current.password"));
+        }
+        user.setPasswordHash(newHash);
         userRepository.save(user);
-        sessionTokens.revokeAll(userId);
+        sessionTokens.revokeAllAfterNewPassword(userId);
 
         authMailService.sendPasswordChangedNotification(user);
         return sessionTokens.issue(user);
     }
 
-    /** Same lockout as login: refused outright while locked, counted when wrong, reset when right. */
     private void requireCurrentPassword(User user, @Nullable String password, String wrongKey) {
-        if (user.isAccountLocked()) {
-            throw new IllegalStateException(msg.get("auth.login.locked", user.getRemainingLockoutMinutes()));
-        }
-        if (password == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
-            User counted = passwordAttempts.recordFailure(user.getId());
-            if (counted.isAccountLocked()) {
-                throw new IllegalStateException(msg.get("auth.login.locked", counted.getRemainingLockoutMinutes()));
-            }
-            throw new IllegalStateException(msg.get(wrongKey));
-        }
-        if (user.getFailedLoginAttempts() > 0) {
-            user.resetFailedLoginAttempts();
-        }
+        passwordAttempts.require(user.getId(), password, () -> new IllegalStateException(msg.get(wrongKey)));
     }
 
     @EvictCalendarCaches
@@ -194,13 +205,17 @@ public class UserService {
     // being served. Same reasoning as the opt-out switch: "you disappear within five minutes"
     // is not an answer to a request for removal.
     @CacheEvict(value = "publicAscents", allEntries = true)
+    @Transactional(propagation = Propagation.SUPPORTS)
     public void deleteAccount(UUID userId, @Nullable String password) {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
-
+        User user = getProfile(userId);
         if (user.hasPassword()) {
             requireCurrentPassword(user, password, "user.wrong.password");
         }
+        transactions.executeWithoutResult(status -> eraseAccount(userId));
+    }
+
+    private void eraseAccount(UUID userId) {
+        User user = getProfile(userId);
         // Same lock-out as demoting the last admin (AdminService.removeAdmin): with the only admin
         // gone nobody can promote anyone, and ADMIN_EMAIL works only at registration.
         if (user.isAdmin() && userRepository.countByRole(UserRole.ADMIN) <= 1) {

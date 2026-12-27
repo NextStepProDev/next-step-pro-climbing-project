@@ -5,13 +5,15 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface AuthTokenRepository extends JpaRepository<AuthToken, UUID> {
 
-    @Query("SELECT t FROM AuthToken t WHERE t.tokenHash = :tokenHash AND t.tokenType = :tokenType " +
-           "AND t.expiresAt > :now AND t.usedAt IS NULL")
+    /** The user comes loaded: resetting a password reads it after this query's transaction is over. */
+    @Query("SELECT t FROM AuthToken t JOIN FETCH t.user WHERE t.tokenHash = :tokenHash " +
+           "AND t.tokenType = :tokenType AND t.expiresAt > :now AND t.usedAt IS NULL")
     Optional<AuthToken> findValidToken(String tokenHash, TokenType tokenType, Instant now);
 
     /**
@@ -65,6 +67,10 @@ public interface AuthTokenRepository extends JpaRepository<AuthToken, UUID> {
     @Modifying
     @Query("DELETE FROM AuthToken t WHERE t.user.id = :userId AND t.tokenType = :tokenType")
     void deleteByUserIdAndTokenType(UUID userId, TokenType tokenType);
+
+    @Modifying
+    @Query("DELETE FROM AuthToken t WHERE t.user.id = :userId AND t.tokenType IN :tokenTypes")
+    void deleteByUserIdAndTokenTypeIn(UUID userId, Collection<TokenType> tokenTypes);
 
     @Query("SELECT COUNT(t) > 0 FROM AuthToken t WHERE t.user.id = :userId AND t.tokenType = :tokenType " +
            "AND t.createdAt > :since AND t.usedAt IS NULL")

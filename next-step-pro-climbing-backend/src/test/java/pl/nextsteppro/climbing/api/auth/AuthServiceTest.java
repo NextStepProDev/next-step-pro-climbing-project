@@ -7,6 +7,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import pl.nextsteppro.climbing.api.auth.AuthDtos.*;
 import pl.nextsteppro.climbing.api.contact.ContactConversationClaim;
 import pl.nextsteppro.climbing.config.AdminEmailConfig;
@@ -17,12 +19,14 @@ import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.domain.user.UserRole;
 import pl.nextsteppro.climbing.domain.newsletter.NewsletterConsentLogRepository;
+import pl.nextsteppro.climbing.infrastructure.i18n.LocalizedMessage;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 import pl.nextsteppro.climbing.infrastructure.mail.AuthMailService;
 import pl.nextsteppro.climbing.infrastructure.security.JwtService;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -89,7 +93,10 @@ class AuthServiceTest {
             passwordPolicy,
             verificationLinkIssuer,
             accountConfirmation,
-            new SessionTokens(jwtService, authTokenRepository)
+            new SessionTokens(jwtService, authTokenRepository),
+            // Real as well: what these tests assert about the lockout is its behaviour.
+            new PasswordAttempts(userRepository, passwordEncoder, mock(PlatformTransactionManager.class)),
+            new TransactionTemplate(mock(PlatformTransactionManager.class))
         );
 
         testUser = new User("test@example.com", "John", "Doe", "+48123456789", "johndoe");
@@ -97,6 +104,8 @@ class AuthServiceTest {
         testUser.setPasswordHash("hashedPassword");
         testUser.setEmailVerified(true);
         testUser.setRole(UserRole.USER);
+        lenient().when(userRepository.findById(testUser.getId())).thenReturn(Optional.of(testUser));
+        lenient().when(userRepository.findByIdForUpdate(testUser.getId())).thenReturn(Optional.of(testUser));
     }
 
     // ========== REGISTRATION TESTS ==========
@@ -315,7 +324,6 @@ class AuthServiceTest {
         );
         assertEquals("Invalid credentials", exception.getMessage());
 
-        verify(userRepository).save(testUser);
         assertEquals(1, testUser.getFailedLoginAttempts());
     }
 
@@ -330,16 +338,14 @@ class AuthServiceTest {
         LoginRequest request = new LoginRequest("test@example.com", "wrongPassword");
         when(userRepository.findByEmail(request.email())).thenReturn(Optional.of(testUser));
         when(passwordEncoder.matches(request.password(), testUser.getPasswordHash())).thenReturn(false);
-        when(msg.get(eq("auth.login.locked"), anyLong())).thenReturn("Account locked for 15 min");
 
         // When & Then
         IllegalStateException exception = assertThrows(
             IllegalStateException.class,
             () -> authService.login(request)
         );
-        assertEquals("Account locked for 15 min", exception.getMessage());
+        assertEquals("auth.login.locked", exception.getMessage());
 
-        verify(userRepository).save(testUser);
         assertTrue(testUser.isAccountLocked());
         assertEquals(5, testUser.getFailedLoginAttempts());
         assertTrue(testUser.getRemainingLockoutMinutes() > 0);
@@ -356,14 +362,43 @@ class AuthServiceTest {
 
         LoginRequest request = new LoginRequest("test@example.com", "password123");
         when(userRepository.findByEmail(request.email())).thenReturn(Optional.of(testUser));
-        when(msg.get(eq("auth.login.locked"), anyLong())).thenReturn("Account locked for 15 min");
 
         // When & Then
         IllegalStateException exception = assertThrows(
             IllegalStateException.class,
             () -> authService.login(request)
         );
-        assertEquals("Account locked for 15 min", exception.getMessage());
+        assertEquals("auth.login.locked", exception.getMessage());
+    }
+
+    @Test
+    void shouldNotOpenASessionWithAPasswordThatWasReplacedWhileItWasBeingChecked() {
+        LoginRequest request = new LoginRequest("test@example.com", "password123");
+        when(userRepository.findByEmail(request.email())).thenReturn(Optional.of(testUser));
+        when(passwordEncoder.matches(request.password(), "hashedPassword")).thenAnswer(call -> {
+            testUser.setPasswordHash("setByTheOwnerMeanwhile");
+            return true;
+        });
+        when(msg.get("auth.login.invalid")).thenReturn("Invalid credentials");
+
+        assertThrows(IllegalArgumentException.class, () -> authService.login(request));
+
+        verify(authTokenRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldNotCostAnAttemptWhenTheServerIsTooBusyToCompare() {
+        for (int i = 0; i < 4; i++) testUser.incrementFailedLoginAttempts();
+        LoginRequest request = new LoginRequest("test@example.com", "password123");
+        when(userRepository.findByEmail(request.email())).thenReturn(Optional.of(testUser));
+        when(passwordEncoder.matches(request.password(), testUser.getPasswordHash()))
+            .thenThrow(new LocalizedMessage.Conflict("auth.server.busy"));
+
+        var refusal = assertThrows(LocalizedMessage.Conflict.class, () -> authService.login(request));
+
+        assertEquals("auth.server.busy", refusal.messageKey());
+        assertEquals(4, testUser.getFailedLoginAttempts());
+        assertFalse(testUser.isAccountLocked());
     }
 
     @Test
@@ -405,7 +440,6 @@ class AuthServiceTest {
         // Then
         assertEquals(0, testUser.getFailedLoginAttempts());
         assertNull(testUser.getLockedUntil());
-        verify(userRepository).save(testUser); // Once for reset attempts
     }
 
     @Test
@@ -564,17 +598,17 @@ class AuthServiceTest {
     }
 
     @Test
-    void shouldReturnSuccessWhenEmailAlreadyVerified() {
+    void shouldNotRevealThatTheAddressBelongsToAConfirmedAccount() {
         // Given
         ResendVerificationRequest request = new ResendVerificationRequest("test@example.com");
         when(userRepository.findByEmail(request.email())).thenReturn(Optional.of(testUser));
-        when(msg.get("auth.resend.already.verified")).thenReturn("Email already verified");
+        when(msg.get("auth.resend.success")).thenReturn("If the account exists");
 
         // When
         MessageResponse response = authService.resendVerification(request);
 
         // Then
-        assertEquals("Email already verified", response.message());
+        assertEquals("If the account exists", response.message());
         verify(verificationLinkIssuer, never()).issue(any());
         verify(authMailService, never()).sendVerificationEmail(any(), any());
     }
@@ -811,7 +845,8 @@ class AuthServiceTest {
 
         verify(userRepository).save(testUser);
         verify(authTokenRepository).spend(any(), any(Instant.class));
-        verify(authTokenRepository).deleteByUserIdAndTokenType(testUser.getId(), TokenType.REFRESH_TOKEN);
+        verify(authTokenRepository).deleteByUserIdAndTokenTypeIn(testUser.getId(),
+            Set.of(TokenType.REFRESH_TOKEN, TokenType.PASSWORD_RESET, TokenType.OAUTH_EXCHANGE));
         verify(authMailService).sendPasswordChangedNotification(testUser);
     }
 
@@ -854,7 +889,8 @@ class AuthServiceTest {
         authService.resetPassword(request);
 
         // Then
-        verify(authTokenRepository).deleteByUserIdAndTokenType(testUser.getId(), TokenType.REFRESH_TOKEN);
+        verify(authTokenRepository).deleteByUserIdAndTokenTypeIn(testUser.getId(),
+            Set.of(TokenType.REFRESH_TOKEN, TokenType.PASSWORD_RESET, TokenType.OAUTH_EXCHANGE));
     }
 
     // ========== REFRESH TOKEN TESTS ==========

@@ -21,5 +21,9 @@ export function validatePassword(password: string, confirmPassword: string): str
   if (password.length < 10) {
     return i18n.t('validation.passwordTooShort', { ns: 'errors' })
   }
+  // The server's limit is in bytes (BCrypt reads 72), so an accented letter counts twice.
+  if (new TextEncoder().encode(password).length > 72) {
+    return i18n.t('validation.passwordTooLong', { ns: 'errors' })
+  }
   return null
 }

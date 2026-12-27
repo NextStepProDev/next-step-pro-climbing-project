@@ -40,6 +40,20 @@ class PasswordPolicyValidatorTest {
     }
 
     @Test
+    void shouldRejectAPasswordBcryptCannotHoldEvenWhenItsLetterCountLooksFine() {
+        // BCrypt reads 72 BYTES. Forty two-byte letters are 80 of them, and the encoder refuses those
+        // with an English sentence of its own.
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> validate("ż".repeat(40)));
+        assertEquals("validation.password.too.long", ex.getMessage());
+        verifyNoInteractions(pwnedChecker);
+    }
+
+    @Test
+    void shouldAcceptTheLongestPasswordBcryptCanHold() {
+        assertDoesNotThrow(() -> validate("ab-9xK".repeat(12)));
+    }
+
+    @Test
     void shouldRejectPasswordContainingEmailLocalPart() {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> validate("kowalski-haslo-9"));
         assertEquals("validation.password.personal", ex.getMessage());

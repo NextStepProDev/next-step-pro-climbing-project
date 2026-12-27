@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 vi.mock('react-i18next', () => ({
@@ -17,7 +17,7 @@ vi.mock('../api/client', () => ({
 
 import { AuthProvider, useAuth } from './AuthContext'
 import { ApiError } from '../utils/errors'
-import { hasTokens, saveTokens } from '../utils/tokenStorage'
+import { clearTokens, hasTokens, saveTokens } from '../utils/tokenStorage'
 import { readDraft, writeDraft } from '../utils/draftStorage'
 
 function Probe() {
@@ -205,5 +205,48 @@ describe('AuthProvider and editor drafts', () => {
     fireEvent.click(await screen.findByText('logout'))
 
     await waitFor(() => expect(readDraft('u1', 'mail')).toBeNull())
+  })
+})
+
+/**
+ * Tokens live in localStorage, which every tab shares, but the signed-in user lives in each tab's
+ * memory. Signing out in one left the others showing the account — name, plan, chat — to whoever
+ * sat down at that computer next.
+ */
+describe('AuthProvider and the other tabs', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    saveTokens({ accessToken: 'access-token', refreshToken: 'refresh-token', expiresIn: 900 })
+    getCurrentUser.mockReset()
+    getCurrentUser.mockResolvedValue({ id: 'u1', email: 'coach@nextsteppro.pl', preferredLanguage: 'pl' })
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+  })
+
+  const otherTabWrote = (key: string | null, newValue: string | null) =>
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key, newValue })) })
+
+  it('shouldSignOutHereWhenAnotherTabSignsOut', async () => {
+    renderProvider()
+    await waitFor(() => expect(screen.getByText('user:coach@nextsteppro.pl')).toBeInTheDocument())
+
+    clearTokens()
+    otherTabWrote('nsp_refresh_token', null)
+
+    expect(screen.getByText('anonymous')).toBeInTheDocument()
+    expect(screen.getByText('session:known')).toBeInTheDocument()
+  })
+
+  it('shouldStaySignedInWhenAnotherTabOnlyRefreshesTheTokens', async () => {
+    renderProvider()
+    await waitFor(() => expect(screen.getByText('user:coach@nextsteppro.pl')).toBeInTheDocument())
+
+    saveTokens({ accessToken: 'newer', refreshToken: 'newer', expiresIn: 900 })
+    otherTabWrote('nsp_refresh_token', 'newer')
+    otherTabWrote('some-draft', null)
+
+    expect(screen.getByText('user:coach@nextsteppro.pl')).toBeInTheDocument()
   })
 })

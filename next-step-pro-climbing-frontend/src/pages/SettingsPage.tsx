@@ -8,7 +8,7 @@ import { useToast } from '../context/ToastContext'
 import { authApi } from '../api/client'
 import { getErrorMessage } from '../utils/errors'
 import { AVATAR_ACCEPT, avatarSource } from '../utils/avatarSource'
-import { validatePhone, validateName } from '../utils/validation'
+import { validatePassword, validatePhone, validateName } from '../utils/validation'
 import { Camera, Moon, Sun, Monitor, Trash2, LogOut } from 'lucide-react'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
@@ -232,6 +232,7 @@ function ProfileSection({
             <input
               id="settings-first-name"
               type="text"
+              autoComplete="given-name"
               value={firstName}
               onChange={(e) => { setFirstName(e.target.value); setFirstNameError(null) }}
               placeholder={t('profile.firstNamePlaceholder')}
@@ -244,6 +245,7 @@ function ProfileSection({
             <input
               id="settings-last-name"
               type="text"
+              autoComplete="family-name"
               value={lastName}
               onChange={(e) => { setLastName(e.target.value); setLastNameError(null) }}
               placeholder={t('profile.lastNamePlaceholder')}
@@ -257,6 +259,7 @@ function ProfileSection({
           <input
             id="settings-phone"
             type="tel"
+            autoComplete="tel"
             value={phone}
             onChange={(e) => { setPhone(e.target.value); setPhoneError(null) }}
             placeholder={t('profile.phonePlaceholder')}
@@ -269,6 +272,7 @@ function ProfileSection({
           <input
             id="settings-nickname"
             type="text"
+            autoComplete="nickname"
             value={nickname}
             onChange={(e) => setNickname(e.target.value)}
             placeholder={t('profile.nicknamePlaceholder')}
@@ -380,12 +384,9 @@ function ChangePasswordSection() {
     e.preventDefault()
     setValidationError(null)
 
-    if (newPassword.length < 10) {
-      setValidationError(t('changePassword.tooShort'))
-      return
-    }
-    if (newPassword !== confirmPassword) {
-      setValidationError(t('changePassword.mismatch'))
+    const invalid = validatePassword(newPassword, confirmPassword)
+    if (invalid) {
+      setValidationError(invalid)
       return
     }
 
@@ -424,6 +425,7 @@ function ChangePasswordSection() {
             <input
               id="settings-current-password"
               type="password"
+              autoComplete="current-password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               required
@@ -435,6 +437,7 @@ function ChangePasswordSection() {
             <input
               id="settings-new-password"
               type="password"
+              autoComplete="new-password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               required
@@ -448,10 +451,10 @@ function ChangePasswordSection() {
             <input
               id="settings-confirm-password"
               type="password"
+              autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
-              minLength={8}
               className="w-full bg-surface-800 border border-surface-700 rounded-lg px-4 py-2 text-surface-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
             />
           </div>
@@ -697,6 +700,7 @@ function DeleteAccountSection({ onDeleted, hasPassword }: { onDeleted: () => voi
           {hasPassword && (
             <input
               type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={t('deleteAccount.passwordPlaceholder')}

@@ -5,15 +5,24 @@ import org.jspecify.annotations.Nullable;
 
 public final class AuthDtos {
 
+    /**
+     * For a password typed to prove who you are. Above the 72 allowed for a new one on purpose: an
+     * account from before that limit may have a longer password, and it still has to log in.
+     */
+    public static final int MAX_TYPED_PASSWORD = 200;
+
+    private static final int MAX_MAILED_TOKEN = 256;
+
     private AuthDtos() {}
 
     public record RegisterRequest(
         @NotBlank(message = "{validation.email.required}")
         @Email(message = "{validation.email.invalid}")
+        @Size(max = 255, message = "{validation.email.invalid}")
         String email,
 
         @NotBlank(message = "{validation.password.required}")
-        @Size(min = 10, max = 100, message = "{validation.password.size}")
+        @Size(min = 10, max = 72, message = "{validation.password.size}")
         String password,
 
         @NotBlank(message = "{validation.firstname.required}")
@@ -38,9 +47,11 @@ public final class AuthDtos {
     public record LoginRequest(
         @NotBlank(message = "{validation.email.required}")
         @Email(message = "{validation.email.invalid}")
+        @Size(max = 255, message = "{validation.email.invalid}")
         String email,
 
         @NotBlank(message = "{validation.password.required}")
+        @Size(max = MAX_TYPED_PASSWORD, message = "{auth.login.invalid}")
         String password
     ) {}
 
@@ -56,12 +67,14 @@ public final class AuthDtos {
 
     public record RefreshTokenRequest(
         @NotBlank(message = "{validation.refresh.token.required}")
+        @Size(max = 2048, message = "{auth.refresh.invalid}")
         String refreshToken
     ) {}
 
     public record ForgotPasswordRequest(
         @NotBlank(message = "{validation.email.required}")
         @Email(message = "{validation.email.invalid}")
+        @Size(max = 255, message = "{validation.email.invalid}")
         String email
     ) {}
 
@@ -71,21 +84,24 @@ public final class AuthDtos {
      */
     public record TokenRequest(
         @NotBlank(message = "{validation.token.required}")
+        @Size(max = MAX_MAILED_TOKEN, message = "{auth.verify.invalid}")
         String token
     ) {}
 
     public record ResetPasswordRequest(
         @NotBlank(message = "{validation.token.required}")
+        @Size(max = MAX_MAILED_TOKEN, message = "{auth.reset.invalid}")
         String token,
 
         @NotBlank(message = "{validation.password.required}")
-        @Size(min = 10, max = 100, message = "{validation.password.size}")
+        @Size(min = 10, max = 72, message = "{validation.password.size}")
         String newPassword
     ) {}
 
     public record ResendVerificationRequest(
         @NotBlank(message = "{validation.email.required}")
         @Email(message = "{validation.email.invalid}")
+        @Size(max = 255, message = "{validation.email.invalid}")
         String email
     ) {}
 

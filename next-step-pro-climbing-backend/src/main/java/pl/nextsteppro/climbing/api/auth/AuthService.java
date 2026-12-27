@@ -5,6 +5,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.api.auth.AuthDtos.*;
 import pl.nextsteppro.climbing.domain.auth.AuthToken;
 import pl.nextsteppro.climbing.domain.auth.AuthTokenRepository;
@@ -64,6 +66,8 @@ public class AuthService {
      */
     private final String dummyHash;
     private final SessionTokens sessionTokens;
+    private final PasswordAttempts passwordAttempts;
+    private final TransactionTemplate transactions;
 
     public AuthService(
             UserRepository userRepository,
@@ -77,8 +81,12 @@ public class AuthService {
             PasswordPolicyValidator passwordPolicy,
             VerificationLinkIssuer verificationLinkIssuer,
             AccountConfirmation accountConfirmation,
-            SessionTokens sessionTokens) {
+            SessionTokens sessionTokens,
+            PasswordAttempts passwordAttempts,
+            TransactionTemplate transactions) {
         this.sessionTokens = sessionTokens;
+        this.passwordAttempts = passwordAttempts;
+        this.transactions = transactions;
         this.userRepository = userRepository;
         this.authTokenRepository = authTokenRepository;
         this.passwordEncoder = passwordEncoder;
@@ -93,7 +101,11 @@ public class AuthService {
         this.dummyHash = passwordEncoder.encode("timing-attack-mitigation-dummy");
     }
 
-    @Transactional
+    /**
+     * ⚠️ Not {@code @Transactional}, and neither are {@link #login} and {@link #resetPassword}: hashing
+     * is slow, may queue ({@code ThrottledPasswordEncoder}), and a transaction around it would keep one
+     * of the eight database connections waiting with it. Only the writes go in one.
+     */
     public MessageResponse register(RegisterRequest request) {
         if (userRepository.existsByEmail(Emails.normalize(request.email()))) {
             throw new IllegalArgumentException(msg.get("auth.email.exists"));
@@ -116,6 +128,12 @@ public class AuthService {
             user.setNewsletterSubscribedAt(Instant.now());
         }
 
+        transactions.executeWithoutResult(status -> createAccount(user));
+
+        return new MessageResponse(msg.get("auth.register.success"));
+    }
+
+    private void createAccount(User user) {
         if (adminEmailConfig.isAdminEmail(user.getEmail())) {
             user.setRole(UserRole.ADMIN);
             log.info("AUTO-ADMIN-PROMOTION: {} promoted to ADMIN during registration", user.getId());
@@ -124,16 +142,13 @@ public class AuthService {
         userRepository.save(user);
         log.info("User registered: {}", user.getId());
 
-        if (Boolean.TRUE.equals(request.newsletterSubscribed())) {
+        if (user.isNewsletterSubscribed()) {
             consentLogRepository.save(new NewsletterConsentLog(user, "SUBSCRIBED", "REGISTRATION"));
         }
 
         sendVerificationEmail(user);
-
-        return new MessageResponse(msg.get("auth.register.success"));
     }
 
-    @Transactional(noRollbackFor = {IllegalArgumentException.class, IllegalStateException.class})
     public AuthTokensResponse login(LoginRequest request) {
         User user = userRepository.findByEmail(Emails.normalize(request.email())).orElse(null);
 
@@ -147,37 +162,28 @@ public class AuthService {
             throw new IllegalArgumentException(msg.get("auth.login.invalid"));
         }
 
-        if (user.getPasswordHash() == null) {
+        String checkedHash = user.getPasswordHash();
+        if (checkedHash == null) {
             passwordEncoder.matches(request.password(), dummyHash);
             throw new IllegalArgumentException(msg.get("auth.login.oauth"));
         }
 
-        // Check if account is locked due to too many failed attempts
-        if (user.isAccountLocked()) {
-            log.warn("Login attempt for locked account: {}", user.getId());
-            throw new IllegalStateException(msg.get("auth.login.locked", user.getRemainingLockoutMinutes()));
-        }
-
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            log.debug("Invalid password attempt for: {}", user.getId());
-            // Increment failed attempts and potentially lock the account
-            user.incrementFailedLoginAttempts();
-            userRepository.save(user);
-            if (user.isAccountLocked()) {
-                log.warn("Account locked due to failed attempts: {}", user.getId());
-                throw new IllegalStateException(msg.get("auth.login.locked", user.getRemainingLockoutMinutes()));
-            }
-            throw new IllegalArgumentException(msg.get("auth.login.invalid"));
-        }
+        passwordAttempts.require(user.getId(), request.password(),
+            () -> new IllegalArgumentException(msg.get("auth.login.invalid")));
 
         if (!user.isEmailVerified()) {
             throw new EmailNotVerifiedException(msg.get("auth.email.not.verified"));
         }
 
-        // Successful login - reset failed attempts
-        if (user.getFailedLoginAttempts() > 0) {
-            user.resetFailedLoginAttempts();
-            userRepository.save(user);
+        return transactions.execute(status -> openSession(user.getId(), checkedHash));
+    }
+
+    private AuthTokensResponse openSession(UUID userId, String checkedHash) {
+        User user = userRepository.findById(userId).orElseThrow(NotFound.user());
+        // The check may have waited in a queue. A password replaced meanwhile ended every session, and
+        // the old one must not open another after that.
+        if (!checkedHash.equals(user.getPasswordHash())) {
+            throw new IllegalArgumentException(msg.get("auth.login.invalid"));
         }
 
         if (!user.isAdmin() && adminEmailConfig.isAdminEmail(user.getEmail())) {
@@ -232,13 +238,10 @@ public class AuthService {
     public MessageResponse resendVerification(ResendVerificationRequest request) {
         User user = userRepository.findByEmail(Emails.normalize(request.email())).orElse(null);
 
-        // Return success even if user doesn't exist (security - don't reveal if email exists)
-        if (user == null) {
+        // One answer whatever the address turns out to be: unknown, or confirmed already. Saying
+        // "already confirmed" told anyone who typed an address that it has an account here.
+        if (user == null || user.isEmailVerified()) {
             return new MessageResponse(msg.get("auth.resend.success"));
-        }
-
-        if (user.isEmailVerified()) {
-            return new MessageResponse(msg.get("auth.resend.already.verified"));
         }
 
         // Cooldown: silently skip the resend and return the generic success message. Throwing a
@@ -319,30 +322,36 @@ public class AuthService {
         return new MessageResponse(msg.get("auth.forgot.success"));
     }
 
-    @Transactional
     public MessageResponse resetPassword(ResetPasswordRequest request) {
         String tokenHash = jwtService.hashToken(request.token());
 
         AuthToken authToken = authTokenRepository.findValidToken(tokenHash, TokenType.PASSWORD_RESET, Instant.now())
             .orElseThrow(() -> new IllegalArgumentException(msg.get("auth.reset.invalid")));
 
-        User user = authToken.getUser();
-        passwordPolicy.validate(request.newPassword(), user.getEmail(), user.getFirstName(), user.getLastName());
+        User owner = authToken.getUser();
+        passwordPolicy.validate(request.newPassword(), owner.getEmail(), owner.getFirstName(), owner.getLastName());
+        String newHash = passwordEncoder.encode(request.newPassword());
+
+        transactions.executeWithoutResult(status -> storeResetPassword(authToken.getId(), owner.getId(), newHash));
+        return new MessageResponse(msg.get("auth.reset.success"));
+    }
+
+    private void storeResetPassword(UUID tokenId, UUID userId, String newHash) {
         // Spent only once the new password is acceptable, so a refused one does not cost the link.
-        if (authTokenRepository.spend(authToken.getId(), Instant.now()) == 0) {
+        if (authTokenRepository.spend(tokenId, Instant.now()) == 0) {
             throw new IllegalArgumentException(msg.get("auth.reset.invalid"));
         }
-        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
 
-        // Invalidate all refresh tokens for this user (force re-login on all devices)
-        sessionTokens.revokeAll(user.getId());
-
+        User user = userRepository.findById(userId).orElseThrow(NotFound.user());
+        user.setPasswordHash(newHash);
+        // Whoever opened the mailed link owns the mailbox. Leaving the lock on kept them out for the
+        // rest of the 15 minutes with the right, brand new password in hand.
+        user.resetFailedLoginAttempts();
         userRepository.save(user);
+        sessionTokens.revokeAllAfterNewPassword(userId);
 
         authMailService.sendPasswordChangedNotification(user);
-
-        log.info("Password reset for: {}", user.getId());
-        return new MessageResponse(msg.get("auth.reset.success"));
+        log.info("Password reset for: {}", userId);
     }
 
     /**

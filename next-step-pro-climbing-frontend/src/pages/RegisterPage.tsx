@@ -129,6 +129,7 @@ export function RegisterPage() {
               <input
                 id="firstName"
                 type="text"
+                autoComplete="given-name"
                 required
                 minLength={3}
                 value={form.firstName}
@@ -144,6 +145,7 @@ export function RegisterPage() {
               <input
                 id="lastName"
                 type="text"
+                autoComplete="family-name"
                 required
                 minLength={3}
                 value={form.lastName}
@@ -161,6 +163,7 @@ export function RegisterPage() {
             <input
               id="email"
               type="email"
+              autoComplete="email"
               required
               value={form.email}
               onChange={(e) => updateField('email', e.target.value)}
@@ -176,6 +179,7 @@ export function RegisterPage() {
             <input
               id="phone"
               type="tel"
+              autoComplete="tel"
               required
               value={form.phone}
               onChange={(e) => { updateField('phone', e.target.value); setPhoneError(null) }}
@@ -192,6 +196,7 @@ export function RegisterPage() {
             <input
               id="password"
               type="password"
+              autoComplete="new-password"
               required
               minLength={10}
               value={form.password}
@@ -211,6 +216,7 @@ export function RegisterPage() {
             <input
               id="confirmPassword"
               type="password"
+              autoComplete="new-password"
               required
               value={form.confirmPassword}
               onChange={(e) => updateField('confirmPassword', e.target.value)}

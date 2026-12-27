@@ -134,3 +134,16 @@ describe('Navbar chat', () => {
     expect(screen.queryByRole('link', { name: /nav\.chat/ })).not.toBeInTheDocument()
   })
 })
+
+describe('Navbar sign-out', () => {
+  // The checkmark plays for 1.5 s. Signing out after it meant that closing the tab straight away —
+  // what people do on a shared computer — left them signed in.
+  it('should sign out on the click, not after the animation', () => {
+    renderNavbar()
+
+    fireEvent.click(screen.getByRole('button', { name: 'nav.openMenu' }))
+    fireEvent.click(screen.getByRole('button', { name: 'nav.logout' }))
+
+    expect(authState.logout).toHaveBeenCalledOnce()
+  })
+})

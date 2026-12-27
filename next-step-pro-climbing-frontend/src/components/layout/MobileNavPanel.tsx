@@ -34,7 +34,7 @@ interface MobileNavPanelProps {
   onClose: () => void;
   sections: MobileNavSection[];
   isActive: (path: string) => boolean;
-  /** Logout runs through the navbar's success animation, so the panel only reports the intent. */
+  /** The navbar signs out and plays the checkmark, so the panel only reports the intent. */
   onLogout: () => void;
 }
 
