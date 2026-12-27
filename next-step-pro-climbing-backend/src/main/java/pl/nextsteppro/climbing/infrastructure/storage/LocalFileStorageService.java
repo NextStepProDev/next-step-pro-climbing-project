@@ -73,7 +73,7 @@ public class LocalFileStorageService implements FileStorageService {
     public LocalFileStorageService(@Value("${app.storage.root}") String rootPath,
                                    @Value("${app.storage.min-free-gb:5}") long minFreeGb,
                                    ImageOptimizer imageOptimizer) {
-        this.rootPath = Paths.get(rootPath);
+        this.rootPath = Paths.get(rootPath).toAbsolutePath().normalize();
         this.imageOptimizer = imageOptimizer;
         this.minFreeBytes = minFreeGb * 1024 * 1024 * 1024;
         try {
@@ -89,12 +89,11 @@ public class LocalFileStorageService implements FileStorageService {
         validateFolderName(folder);
         String extension = getFileExtension(file.getOriginalFilename());
 
-        requireSignature(file, extension, ALLOWED_CONTENT_TYPES);
+        FileSignatures.Format format = requireSignature(file, extension, ALLOWED_CONTENT_TYPES);
 
         // Optimize image (resize/compress if needed)
-        var optimized = imageOptimizer.optimize(file.getInputStream(), extension);
-        String finalExtension = optimized.extension();
-        String filename = UUID.randomUUID() + finalExtension;
+        var optimized = imageOptimizer.optimize(file.getInputStream(), format.extension());
+        String filename = UUID.randomUUID() + optimized.extension();
 
         Path targetPath = resolve(filename, folder);
         Files.createDirectories(targetPath.getParent());
@@ -166,7 +165,7 @@ public class LocalFileStorageService implements FileStorageService {
             filename = UUID.randomUUID() + ".pdf";
             toWrite = file.getInputStream();
         } else {
-            var optimized = imageOptimizer.optimize(file.getInputStream(), extension);
+            var optimized = imageOptimizer.optimize(file.getInputStream(), format.extension());
             filename = UUID.randomUUID() + optimized.extension();
             toWrite = optimized.inputStream();
         }
@@ -389,6 +388,11 @@ public class LocalFileStorageService implements FileStorageService {
     }
 
     private Path resolve(String filename, @Nullable String folder) {
-        return (folder != null ? rootPath.resolve(folder) : rootPath).resolve(filename);
+        // The names are validated before they get here; this holds even if a new caller forgets.
+        Path path = (folder != null ? rootPath.resolve(folder) : rootPath).resolve(filename).normalize();
+        if (!path.startsWith(rootPath)) {
+            throw new LocalizedMessage.Rejected("error.bad.request");
+        }
+        return path;
     }
 }
