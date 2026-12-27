@@ -359,7 +359,9 @@ export function Navbar() {
           // `whitespace-nowrap` is safe only because the bar exists from `xl` up (see BAR_BREAKPOINT
           // note at the row): below that the full bar does not fit, and nowrap there turned
           // wrapping into tabs sliding under the right cluster.
-          "px-3 whitespace-nowrap py-1.5 rounded-lg text-base font-semibold tracking-wide transition-all duration-150 active:scale-95",
+          // Tighter tabs below 1400px: measured, a Polish admin's bar at 1280px with px-3 is 72px
+          // wider than the row and scrolls the page sideways. Same pair in NavDropdown.
+          "px-2 min-[1400px]:px-3 whitespace-nowrap py-1.5 rounded-lg text-base font-semibold tracking-wide transition-all duration-150 active:scale-95",
           link.premium
             ? "hover:bg-surface-800/60"
             : active
@@ -407,7 +409,10 @@ export function Navbar() {
             // Blur on ::before for the same reason as on <nav> above; `relative isolate` anchors
             // the layer and keeps its -z-10 inside the pill.
             ? "relative isolate h-14 mx-6 sm:mx-0 rounded-full px-5 sm:px-6 border border-white/12 bg-surface-950/40 xl:bg-surface-950/45 before:absolute before:inset-0 before:-z-10 before:rounded-full before:backdrop-blur-[2px]"
-            : "h-18",
+            // ⚠️ The same inset as the pill's (its sm:px-6 plus the 1px border), so the logo and
+            // the right cluster stay put between the home page and every other one, and while
+            // the home page scrolls. Change the two together.
+            : "h-18 sm:px-6 sm:border-x sm:border-transparent",
         )}>
           {/* Logo */}
           <Link
