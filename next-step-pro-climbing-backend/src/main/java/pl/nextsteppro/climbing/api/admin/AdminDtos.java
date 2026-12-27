@@ -310,8 +310,8 @@ record AdminNotificationsDto(
     // New waitlist joins (slots + events) since last "read" —
     // same marker as newReservations; entering the Reservations tab resets both
     int newWaitlistEntries,
-    // Athlete training-calendar activity (new trainings/completions/comments)
-    // across all athletes nobody on the team has looked at (users.calendar_seen_by_team_at)
+    // Training-calendar activity of all athletes (new trainings/completions/comments) since
+    // anybody on the team last opened each calendar (users.calendar_seen_by_team_at)
     long athleteActivity,
     // Accounts confirmed since last "read" — its own marker, cleared by
     // opening the Users list, not the Reservations tab

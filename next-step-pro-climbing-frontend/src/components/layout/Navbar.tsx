@@ -96,8 +96,8 @@ export function Navbar() {
     enabled: isAdmin,
     refetchInterval: 60_000,
     refetchIntervalInBackground: false,
-    // Server-side per-admin read markers: clearing on one device must reflect on
-    // another, so this still refetches on focus — but not on EVERY focus. With
+    // Read markers are server-side and shared by all admins: clearing on one device
+    // must reflect on another, so this still refetches on focus — but not on EVERY focus. With
     // staleTime 0 each alt-tab fired all three badge queries at once, which is how an
     // ordinary session walked into the rate limiter; a badge 30 s behind is invisible.
     staleTime: 30_000,

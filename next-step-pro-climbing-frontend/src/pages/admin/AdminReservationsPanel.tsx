@@ -87,8 +87,8 @@ export function AdminReservationsPanel() {
   const queryClient = useQueryClient()
 
   // Both the reservation list and the waitlists view flag their "new since last read" rows
-  // against the same per-admin marker. Refetch once per visit and never on window focus, so
-  // the highlights stay put while the admin is looking.
+  // against the same marker, shared by all admins. Refetch once per visit and never on window
+  // focus, so the highlights stay put while the admin is looking.
   const upcoming = useQuery({
     queryKey: ['admin', 'reservations', 'upcoming'],
     queryFn: () => adminApi.getUpcomingReservations(),
