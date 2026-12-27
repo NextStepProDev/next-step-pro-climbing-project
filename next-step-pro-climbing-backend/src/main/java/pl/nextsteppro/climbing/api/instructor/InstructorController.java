@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.nextsteppro.climbing.api.instructor.InstructorDtos.InstructorPublicDto;
+import pl.nextsteppro.climbing.config.ContentLanguages;
 
 import java.util.List;
 
@@ -36,7 +37,7 @@ public class InstructorController {
     public ResponseEntity<List<InstructorPublicDto>> getAllInstructors(
             @Parameter(description = "Content language (pl, en, es)")
             @RequestParam(defaultValue = "pl") String language) {
-        List<InstructorPublicDto> instructors = instructorService.getAllActiveInstructors(language);
+        List<InstructorPublicDto> instructors = instructorService.getAllActiveInstructors(ContentLanguages.orPolish(language));
         return ResponseEntity.ok(instructors);
     }
 }

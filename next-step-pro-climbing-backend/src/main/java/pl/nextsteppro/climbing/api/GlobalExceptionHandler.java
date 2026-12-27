@@ -2,6 +2,7 @@ package pl.nextsteppro.climbing.api;
 
 import io.jsonwebtoken.JwtException;
 import jakarta.validation.ConstraintViolation;
+import org.jspecify.annotations.Nullable;
 import org.springframework.validation.FieldError;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,7 +46,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException ex) {
-        log.warn("Bad request: {}", ex.getMessage());
+        log.warn("Bad request: {}", oneLine(ex.getMessage()));
         return ResponseEntity.badRequest()
             .body(new ErrorResponse("BAD_REQUEST", replyText(ex), Instant.now()));
     }
@@ -66,14 +67,14 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(EmailNotVerifiedException.class)
     public ResponseEntity<ErrorResponse> handleEmailNotVerified(EmailNotVerifiedException ex) {
-        log.warn("Login refused, address not confirmed: {}", ex.getMessage());
+        log.warn("Login refused, address not confirmed: {}", oneLine(ex.getMessage()));
         return ResponseEntity.status(HttpStatus.CONFLICT)
             .body(new ErrorResponse("EMAIL_NOT_VERIFIED", ex.getMessage(), Instant.now()));
     }
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ErrorResponse> handleIllegalState(IllegalStateException ex) {
-        log.warn("Conflict: {}", ex.getMessage());
+        log.warn("Conflict: {}", oneLine(ex.getMessage()));
         return ResponseEntity.status(HttpStatus.CONFLICT)
             .body(new ErrorResponse("CONFLICT", replyText(ex), Instant.now()));
     }
@@ -89,14 +90,14 @@ public class GlobalExceptionHandler {
         // ERROR on purpose (a broken FK must be loud) — but not the raw exception: Postgres puts
         // the offending VALUES in it ("Key (email)=(ola@…) already exists"), and the register race
         // reaches this handler with somebody's address.
-        log.error("Data integrity violation: {}", redactKeyValues(rootMessage(ex)));
+        log.error("Data integrity violation: {}", oneLine(redactKeyValues(rootMessage(ex))));
         return ResponseEntity.status(HttpStatus.CONFLICT)
             .body(new ErrorResponse("CONFLICT", messageService.get("error.conflict"), Instant.now()));
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public ResponseEntity<ErrorResponse> handleOptimisticLock(ObjectOptimisticLockingFailureException ex) {
-        log.warn("Concurrent modification: {}", ex.getMessage());
+        log.warn("Concurrent modification: {}", oneLine(ex.getMessage()));
         return ResponseEntity.status(HttpStatus.CONFLICT)
             .body(new ErrorResponse("CONFLICT", messageService.get("training.calendar.conflict"), Instant.now()));
     }
@@ -111,7 +112,7 @@ public class GlobalExceptionHandler {
             .collect(Collectors.joining(". "));
 
         log.warn("Validation failed: {}", ex.getBindingResult().getFieldErrors().stream()
-            .map(e -> e.getField() + ": " + e.getDefaultMessage())
+            .map(e -> oneLine(e.getField() + ": " + e.getDefaultMessage()))
             .collect(Collectors.joining(", ")));
         return ResponseEntity.badRequest()
             .body(new ErrorResponse("VALIDATION_ERROR", message, Instant.now()));
@@ -155,21 +156,21 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(JwtException.class)
     public ResponseEntity<ErrorResponse> handleJwtException(JwtException ex) {
-        log.warn("JWT error: {}", ex.getMessage());
+        log.warn("JWT error: {}", oneLine(ex.getMessage()));
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
             .body(new ErrorResponse("UNAUTHORIZED", messageService.get("error.invalid.token"), Instant.now()));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
-        log.warn("Access denied: {}", ex.getMessage());
+        log.warn("Access denied: {}", oneLine(ex.getMessage()));
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
             .body(new ErrorResponse("FORBIDDEN", messageService.get("error.forbidden"), Instant.now()));
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ErrorResponse> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
-        log.warn("Upload size exceeded: {}", ex.getMessage());
+        log.warn("Upload size exceeded: {}", oneLine(ex.getMessage()));
         return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
             .body(new ErrorResponse("PAYLOAD_TOO_LARGE", messageService.get("file.too.large"), Instant.now()));
     }
@@ -188,7 +189,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
-        log.warn("Unconvertible parameter '{}': {}", ex.getName(), ex.getMessage());
+        log.warn("Unconvertible parameter '{}': {}", ex.getName(), oneLine(ex.getMessage()));
         return ResponseEntity.badRequest()
             .body(new ErrorResponse("BAD_REQUEST", messageService.get("error.bad.request"), Instant.now()));
     }
@@ -200,7 +201,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
-        log.warn("Unreadable request body: {}", ex.getMessage());
+        log.warn("Unreadable request body: {}", oneLine(ex.getMessage()));
         return ResponseEntity.badRequest()
             .body(new ErrorResponse("BAD_REQUEST", messageService.get("error.bad.request"), Instant.now()));
     }
@@ -227,7 +228,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler({MissingServletRequestPartException.class, MissingServletRequestParameterException.class})
     public ResponseEntity<ErrorResponse> handleMissingInput(Exception ex) {
-        log.warn("Incomplete request: {}", ex.getMessage());
+        log.warn("Incomplete request: {}", oneLine(ex.getMessage()));
         return ResponseEntity.badRequest()
             .body(new ErrorResponse("BAD_REQUEST", messageService.get("error.bad.request"), Instant.now()));
     }
@@ -240,14 +241,14 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(MultipartException.class)
     public ResponseEntity<ErrorResponse> handleNotMultipart(MultipartException ex) {
-        log.warn("Not a usable multipart request: {}", ex.getMessage());
+        log.warn("Not a usable multipart request: {}", oneLine(ex.getMessage()));
         return ResponseEntity.badRequest()
             .body(new ErrorResponse("BAD_REQUEST", messageService.get("error.bad.request"), Instant.now()));
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex) {
-        log.warn("Unsupported media type: {}", ex.getMessage());
+        log.warn("Unsupported media type: {}", oneLine(ex.getMessage()));
         return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
             .body(new ErrorResponse("UNSUPPORTED_MEDIA_TYPE", messageService.get("error.bad.request"), Instant.now()));
     }
@@ -258,7 +259,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
-        log.warn("Method not supported: {}", ex.getMessage());
+        log.warn("Method not supported: {}", oneLine(ex.getMessage()));
         ResponseEntity.BodyBuilder reply = ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED);
         Set<HttpMethod> allowed = ex.getSupportedHttpMethods();
         if (allowed != null && !allowed.isEmpty()) {
@@ -269,7 +270,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ErrorResponse> handleNoResourceFound(NoResourceFoundException ex) {
-        log.debug("No resource for request: {}", ex.getMessage());
+        log.debug("No resource for request: {}", oneLine(ex.getMessage()));
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
             .body(new ErrorResponse("NOT_FOUND", messageService.get("error.not.found"), Instant.now()));
     }
@@ -282,6 +283,11 @@ public class GlobalExceptionHandler {
     }
 
     record ErrorResponse(String code, String message, Instant timestamp) {}
+
+    /** These texts quote what the caller sent, and a line break in it would forge a log line. */
+    static String oneLine(@Nullable String message) {
+        return message == null ? "" : message.replaceAll("[\\p{Cntrl}\\u0085\\u2028\\u2029]", " ");
+    }
 
     static String rootMessage(Throwable ex) {
         Throwable root = ex;

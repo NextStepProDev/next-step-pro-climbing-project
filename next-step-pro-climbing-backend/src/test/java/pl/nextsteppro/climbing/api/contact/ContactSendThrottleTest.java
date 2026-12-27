@@ -42,17 +42,23 @@ class ContactSendThrottleTest {
         assertFalse(throttle.tryGuest("not-an-ip.example.com"));
     }
 
-    /**
-     * Rotating addresses defeats any per-address cap, and every guest message is a mail in the
-     * team's inbox. Past the hourly ceiling the message is still kept (the panel shows it); only
-     * the mail stops.
-     */
+    /** Rotating addresses defeats any per-address cap, so there is one for all guests together. */
     @Test
-    void shouldStopForwardingGuestMailPastTheHourlyCeiling() {
+    void shouldRefuseGuestsFromEveryAddressPastTheHourlyCeiling() {
         ContactSendThrottle throttle = new ContactSendThrottle(3);
-        assertTrue(throttle.tryForwardGuestMail());
-        assertTrue(throttle.tryForwardGuestMail());
-        assertTrue(throttle.tryForwardGuestMail());
-        assertFalse(throttle.tryForwardGuestMail());
+        for (int i = 0; i < 3; i++) {
+            assertTrue(throttle.tryGuest("203.0.113." + i));
+        }
+        assertFalse(throttle.tryGuest("203.0.113.200"));
+        assertTrue(throttle.tryAccount("somebody-signed-in"), "a flood of guests must not silence clients");
+    }
+
+    @Test
+    void shouldNotLetOneAddressOverItsOwnCapUseUpTheCeilingOfAll() {
+        ContactSendThrottle throttle = new ContactSendThrottle(ContactSendThrottle.GUEST_PER_HOUR + 1);
+        for (int i = 0; i < 50; i++) {
+            throttle.tryGuest("203.0.113.7");
+        }
+        assertTrue(throttle.tryGuest("203.0.113.8"));
     }
 }

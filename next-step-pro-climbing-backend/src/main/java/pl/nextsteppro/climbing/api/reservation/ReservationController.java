@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.nextsteppro.climbing.config.CurrentUserId;
+import pl.nextsteppro.climbing.infrastructure.security.AccountLimits;
 
 import java.util.List;
 import java.util.UUID;
@@ -24,10 +25,13 @@ public class ReservationController {
     private final ReservationService reservationService;
     private final WaitlistService waitlistService;
     private final EventWaitlistService eventWaitlistService;
+    private final AccountLimits limits;
 
     public ReservationController(ReservationService reservationService,
                                  WaitlistService waitlistService,
-                                 EventWaitlistService eventWaitlistService) {
+                                 EventWaitlistService eventWaitlistService,
+                                 AccountLimits limits) {
+        this.limits = limits;
         this.reservationService = reservationService;
         this.waitlistService = waitlistService;
         this.eventWaitlistService = eventWaitlistService;
@@ -52,7 +56,8 @@ public class ReservationController {
 
         String comment = body != null ? body.comment() : null;
         int participants = (body != null && body.participants() != null) ? body.participants() : 1;
-        ReservationResultDto result = reservationService.createReservation(slotId, userId, comment, participants);
+        ReservationResultDto result = limits.bookingChanges().within(userId,
+            () -> reservationService.createReservation(slotId, userId, comment, participants));
         return ResponseEntity.ok(result);
     }
 
@@ -144,7 +149,8 @@ public class ReservationController {
 
         String comment = body != null ? body.comment() : null;
         int participants = (body != null && body.participants() != null) ? body.participants() : 1;
-        return ResponseEntity.ok(reservationService.createEventReservation(eventId, userId, comment, participants));
+        return ResponseEntity.ok(limits.bookingChanges().within(userId,
+            () -> reservationService.createEventReservation(eventId, userId, comment, participants)));
     }
 
     @Operation(
@@ -181,7 +187,8 @@ public class ReservationController {
             @Parameter(hidden = true) @CurrentUserId UUID userId,
             @Valid @RequestBody UpdateParticipantsRequest body) {
 
-        return ResponseEntity.ok(reservationService.updateSlotParticipants(reservationId, userId, body.participants()));
+        return ResponseEntity.ok(limits.bookingChanges().within(userId,
+            () -> reservationService.updateSlotParticipants(reservationId, userId, body.participants())));
     }
 
     @Operation(
@@ -200,7 +207,8 @@ public class ReservationController {
             @Parameter(hidden = true) @CurrentUserId UUID userId,
             @Valid @RequestBody UpdateParticipantsRequest body) {
 
-        return ResponseEntity.ok(reservationService.updateEventParticipants(eventId, userId, body.participants()));
+        return ResponseEntity.ok(limits.bookingChanges().within(userId,
+            () -> reservationService.updateEventParticipants(eventId, userId, body.participants())));
     }
 
     // -------------------------------------------------------------------------
@@ -213,7 +221,8 @@ public class ReservationController {
             @PathVariable UUID slotId,
             @Parameter(hidden = true) @CurrentUserId UUID userId) {
 
-        return ResponseEntity.ok(waitlistService.joinWaitlist(slotId, userId));
+        return ResponseEntity.ok(limits.bookingChanges().within(userId,
+            () -> waitlistService.joinWaitlist(slotId, userId)));
     }
 
     @Operation(summary = "Leave waitlist", description = "Removes the user from the queue.")
@@ -253,7 +262,8 @@ public class ReservationController {
             @PathVariable UUID eventId,
             @Parameter(hidden = true) @CurrentUserId UUID userId) {
 
-        return ResponseEntity.ok(eventWaitlistService.joinEventWaitlist(eventId, userId));
+        return ResponseEntity.ok(limits.bookingChanges().within(userId,
+            () -> eventWaitlistService.joinEventWaitlist(eventId, userId)));
     }
 
     @Operation(summary = "Leave event waitlist", description = "Removes the user from the event queue.")

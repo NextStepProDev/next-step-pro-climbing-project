@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.nextsteppro.climbing.api.course.CourseDtos.*;
+import pl.nextsteppro.climbing.config.ContentLanguages;
 
 import java.util.List;
 import java.util.UUID;
@@ -31,7 +32,7 @@ public class CourseController {
     public ResponseEntity<List<CourseSummaryDto>> getAll(
             @Parameter(description = "Course content language (pl, en, es)")
             @RequestParam(defaultValue = "pl") String language) {
-        return ResponseEntity.ok(courseService.getAllPublished(language));
+        return ResponseEntity.ok(courseService.getAllPublished(ContentLanguages.orPolish(language)));
     }
 
     @Operation(summary = "Get course details with content blocks")

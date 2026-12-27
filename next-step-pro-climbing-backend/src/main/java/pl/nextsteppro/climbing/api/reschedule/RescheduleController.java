@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.nextsteppro.climbing.config.CurrentUserId;
+import pl.nextsteppro.climbing.infrastructure.security.AccountLimits;
 
 import java.util.List;
 import java.util.UUID;
@@ -23,8 +24,11 @@ import java.util.UUID;
 public class RescheduleController {
 
     private final RescheduleService rescheduleService;
+    private final AccountLimits limits;
 
-    public RescheduleController(RescheduleService rescheduleService) {
+    public RescheduleController(RescheduleService rescheduleService,
+                                AccountLimits limits) {
+        this.limits = limits;
         this.rescheduleService = rescheduleService;
     }
 
@@ -39,7 +43,7 @@ public class RescheduleController {
     public ResponseEntity<RescheduleResultDto> create(
             @Parameter(hidden = true) @CurrentUserId UUID userId,
             @Valid @RequestBody CreateRescheduleRequest request) {
-        return ResponseEntity.ok(rescheduleService.create(userId, request));
+        return ResponseEntity.ok(limits.bookingChanges().within(userId, () -> rescheduleService.create(userId, request)));
     }
 
     @Operation(summary = "My pending reschedule requests")

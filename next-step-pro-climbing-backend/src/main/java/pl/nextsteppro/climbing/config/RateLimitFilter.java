@@ -104,6 +104,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final String CHAT_UPLOAD_SUFFIX = "/attachments";
     private static final String CHAT_UPLOAD_PREFIX = "/api/conversation/";
     private static final String CHAT_ADMIN_UPLOAD_PREFIX = "/api/admin/contact/";
+    private static final String AVATAR_PATH = "/api/user/me/avatar";
     // Authenticated file streams (comment attachments and coach materials alike).
     private static final String COMMENT_FILE_PATH = "/api/training-calendar/comment-files/";
     private static final String MATERIAL_FILE_PATH = "/api/training-calendar/files/";
@@ -122,7 +123,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
     /** First match wins, so narrower rules (upload suffixes, private files) come first. */
     private static final List<Rule> RULES = List.of(
         new Rule("upload", UPLOAD_LIMIT,
-            path -> path.contains(UPLOAD_PATH_SUFFIX) || path.contains(COMMENT_UPLOAD_SUFFIX) || isChatUpload(path)),
+            path -> path.contains(UPLOAD_PATH_SUFFIX) || path.contains(COMMENT_UPLOAD_SUFFIX)
+                || isChatUpload(path) || path.equals(AVATAR_PATH)),
         new Rule("privatefile", FILE_READ_LIMIT, RateLimitFilter::isPrivateFileRead),
         // Google sign-in is a sign-in attempt like any other, and lives outside /api entirely.
         new Rule("auth", AUTH_LIMIT, path -> under(path, "/api/auth")
@@ -201,15 +203,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (count > rule.limit()) {
             Locale locale = resolveLocale(request);
             String message = messageSource.getMessage("rate.limit.exceeded", null, locale);
-            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-            response.setContentType("application/json");
-            response.setCharacterEncoding("UTF-8");
             // The window is fixed and one minute long, so 60 is an upper bound: it can send a
             // well-behaved client back a moment late, never too early.
             response.setHeader("Retry-After", "60");
-            response.getWriter().write(
-                "{\"code\":\"TOO_MANY_REQUESTS\",\"message\":\"" + escapeJson(message) + "\",\"timestamp\":\"" + Instant.now() + "\"}"
-            );
+            writeRefusal(response, HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", message);
             return;
         }
 
@@ -261,7 +258,17 @@ public class RateLimitFilter extends OncePerRequestFilter {
             && (path.startsWith(CHAT_UPLOAD_PREFIX) || path.startsWith(CHAT_ADMIN_UPLOAD_PREFIX));
     }
 
-    private Locale resolveLocale(HttpServletRequest request) {
+    /** The error shape of {@code GlobalExceptionHandler}, for a refusal made before Spring MVC. */
+    static void writeRefusal(HttpServletResponse response, HttpStatus status, String code, String message)
+            throws IOException {
+        response.setStatus(status.value());
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write("{\"code\":\"" + code + "\",\"message\":\"" + escapeJson(message)
+            + "\",\"timestamp\":\"" + Instant.now() + "\"}");
+    }
+
+    static Locale resolveLocale(HttpServletRequest request) {
         String header = request.getHeader("Accept-Language");
         if (header != null && !header.isEmpty()) {
             String lang = header.split("[,;_-]")[0].trim().toLowerCase(Locale.ROOT);

@@ -25,7 +25,7 @@ class StorageIntegrationTest {
     @Test
     void shouldHandleCompleteFileLifecycle() throws IOException {
         // Given
-        LocalFileStorageService service = new LocalFileStorageService(tempDir.toString(), new ImageOptimizer());
+        LocalFileStorageService service = new LocalFileStorageService(tempDir.toString(), 0, new ImageOptimizer());
         byte[] originalContent = TestImages.jpeg();
         MultipartFile file = new MockMultipartFile(
                 "photo",
@@ -68,7 +68,7 @@ class StorageIntegrationTest {
     @Test
     void shouldHandleMultipleFilesInDifferentFolders() throws IOException {
         // Given
-        LocalFileStorageService service = new LocalFileStorageService(tempDir.toString(), new ImageOptimizer());
+        LocalFileStorageService service = new LocalFileStorageService(tempDir.toString(), 0, new ImageOptimizer());
 
         byte[] instructorPhoto = TestImages.jpeg();
         byte[] galleryPhoto1 = TestImages.png();
@@ -116,7 +116,7 @@ class StorageIntegrationTest {
     @Test
     void shouldStreamLargeFileWithoutLoadingIntoMemory() throws IOException {
         // Given: Simulate large file (5MB)
-        LocalFileStorageService service = new LocalFileStorageService(tempDir.toString(), new ImageOptimizer());
+        LocalFileStorageService service = new LocalFileStorageService(tempDir.toString(), 0, new ImageOptimizer());
         // A real 3000x2000 JPEG: it has to be a decodable image now that the signature is checked,
         // and it is large enough to exercise the resize path on the way in.
         byte[] largeContent = TestImages.jpeg(3000, 2000);

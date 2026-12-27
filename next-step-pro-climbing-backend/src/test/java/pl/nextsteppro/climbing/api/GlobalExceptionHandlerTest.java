@@ -1,6 +1,10 @@
 package pl.nextsteppro.climbing.api;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpInputMessage;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -270,5 +274,21 @@ class GlobalExceptionHandlerTest {
         org.junit.jupiter.api.Assertions.assertTrue(redacted.contains("Key (email)=(…)"));
         org.junit.jupiter.api.Assertions.assertEquals("Key (user_id, period_month)=(…)",
             GlobalExceptionHandler.redactKeyValues("Key (user_id, period_month)=(4f2c…, 2026-10-01)"));
+    }
+
+    /** The refused value is the caller's, and a line break in it would write a log line of their own. */
+    @Test
+    void shouldKeepARefusalOnOneLogLine() {
+        Logger logger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+        ListAppender<ILoggingEvent> lines = new ListAppender<>();
+        lines.start();
+        logger.addAppender(lines);
+        try {
+            handler.handleIllegalArgument(new IllegalArgumentException("bad\r\n2026-12-27 INFO forged\u2028x"));
+        } finally {
+            logger.detachAppender(lines);
+        }
+
+        assertEquals("Bad request: bad  2026-12-27 INFO forged x", lines.list.getFirst().getFormattedMessage());
     }
 }

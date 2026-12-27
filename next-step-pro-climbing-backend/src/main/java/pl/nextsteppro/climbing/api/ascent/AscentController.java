@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.nextsteppro.climbing.config.CurrentUserId;
 import pl.nextsteppro.climbing.domain.climbingascent.AscentTerrain;
+import pl.nextsteppro.climbing.infrastructure.security.AccountLimits;
 
 import java.util.List;
 import java.util.UUID;
@@ -35,10 +36,13 @@ public class AscentController {
     private final AscentService ascentService;
     private final AscentStatsService ascentStatsService;
     private final PublicAscentService publicAscentService;
+    private final AccountLimits limits;
 
     public AscentController(AscentService ascentService,
                             AscentStatsService ascentStatsService,
-                            PublicAscentService publicAscentService) {
+                            PublicAscentService publicAscentService,
+                            AccountLimits limits) {
+        this.limits = limits;
         this.ascentService = ascentService;
         this.ascentStatsService = ascentStatsService;
         this.publicAscentService = publicAscentService;
@@ -112,7 +116,7 @@ public class AscentController {
     public ResponseEntity<AscentDto> create(
             @Parameter(hidden = true) @CurrentUserId UUID userId,
             @Valid @RequestBody SaveAscentRequest request) {
-        return ResponseEntity.ok(ascentService.createMyAscent(userId, request));
+        return ResponseEntity.ok(limits.ascents().within(userId, () -> ascentService.createMyAscent(userId, request)));
     }
 
     @Operation(summary = "Correct one of my ascents")

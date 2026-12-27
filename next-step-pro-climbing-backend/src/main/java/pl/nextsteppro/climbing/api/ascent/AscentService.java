@@ -14,6 +14,7 @@ import pl.nextsteppro.climbing.domain.climbingascent.ClimbingAscent;
 import pl.nextsteppro.climbing.domain.climbingascent.ClimbingAscentRepository;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
+import pl.nextsteppro.climbing.infrastructure.i18n.LocalizedMessage;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 
 import java.time.Instant;
@@ -24,6 +25,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * A climber's own logbook, and a read-only window into it for the coach.
@@ -59,6 +62,13 @@ import java.util.function.Function;
 @Transactional
 public class AscentService {
 
+    /**
+     * Only endings that are not words in the site's languages, so "V.I.P." and a space missed after a
+     * full stop ("Paso.de la Vaca") stay names.
+     */
+    private static final Pattern WEB_ADDRESS = Pattern.compile(
+        "://|\\bwww\\.|[a-z0-9-]{2,}\\.(com|net|org|info|biz|xyz|shop|store|site|online|ru|cn|pl|eu|uk)\\b",
+        Pattern.CASE_INSENSITIVE);
 
     /** The one non-year value the year filter accepts. A closed set, like {@code WeightRange}. */
     static final String ALL_YEARS = "all";
@@ -120,6 +130,7 @@ public class AscentService {
         User owner = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
         validate(request, request.terrainOrRock());
+        Stream.of(request.area(), request.crag(), request.routeName()).forEach(AscentService::requireNoLink);
 
         ClimbingAscent ascent = request.terrainOrRock() == AscentTerrain.MOUNTAIN
                 ? ClimbingAscent.mountain(owner, request.climbedOn(), Boolean.TRUE.equals(request.winter()),
@@ -147,6 +158,10 @@ public class AscentService {
         // be told "choose a discipline" — an error about a field its terrain does not even have.
         // The row is the authority here anyway: the terrain cannot change, so nothing else can be.
         validate(request, ascent.getTerrain());
+        // Only what changes: an entry from before this rule has to stay editable.
+        if (!request.area().equals(ascent.getArea())) requireNoLink(request.area());
+        if (!request.crag().equals(ascent.getCrag())) requireNoLink(request.crag());
+        if (!request.routeName().equals(ascent.getRouteName())) requireNoLink(request.routeName());
         ascent.setClimbedOn(request.climbedOn());
         ascent.setStyle(request.style());
         if (ascent.getTerrain() == AscentTerrain.MOUNTAIN) {
@@ -208,6 +223,13 @@ public class AscentService {
     @Transactional(readOnly = true)
     public AscentOptionsDto getOptions() {
         return AscentOptionsDto.current();
+    }
+
+    /** These three names are published on the front page, where a web address is an advert. */
+    private static void requireNoLink(String name) {
+        if (WEB_ADDRESS.matcher(name).find()) {
+            throw new LocalizedMessage.Rejected("ascent.link");
+        }
     }
 
     private void validate(SaveAscentRequest request, AscentTerrain terrain) {

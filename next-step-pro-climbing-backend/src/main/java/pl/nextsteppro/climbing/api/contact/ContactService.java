@@ -130,9 +130,7 @@ public class ContactService {
 
         // An account holder's conversation is an in-app chat: its content never leaves the app.
         // The team gets one content-free notice per unread stretch (see noticeTeamOfChat).
-        // Past the hourly guest-mail ceiling a guest's message is kept and the badge still
-        // lights; only the mail is skipped (see ContactSendThrottle).
-        if (guestName != null && guestEmail != null && throttle.tryForwardGuestMail()) {
+        if (guestName != null && guestEmail != null) {
             mailService.sendInboundToStaff(conversation.getId(), guestName, guestEmail,
                 body, mailContext(message), language);
         }
