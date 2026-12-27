@@ -11,6 +11,7 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -107,11 +108,7 @@ public class ImageOptimizer {
                 .outputFormat("jpg")
                 .toOutputStream(baos);
 
-        byte[] bytes = baos.toByteArray();
-        BufferedImage written = ImageIO.read(new ByteArrayInputStream(bytes));
-        return new OptimizedImage(new ByteArrayInputStream(bytes), ".jpg",
-                written != null ? written.getWidth() : null,
-                written != null ? written.getHeight() : null);
+        return measured(baos.toByteArray(), ".jpg");
     }
 
     public OptimizedImage optimize(InputStream inputStream, String extension) throws IOException {
@@ -129,7 +126,7 @@ public class ImageOptimizer {
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(originalBytes));
 
         if (image == null) {
-            return new OptimizedImage(new ByteArrayInputStream(originalBytes), extension, null, null);
+            return new OptimizedImage(new ByteArrayInputStream(ImageMetadata.strip(originalBytes)), extension, null, null);
         }
 
         boolean needsResize = image.getWidth() > MAX_DIMENSION || image.getHeight() > MAX_DIMENSION;
@@ -137,7 +134,7 @@ public class ImageOptimizer {
 
         if (!needsResize && !needsCompression) {
             log.debug("Image already optimized ({}×{}, {} KB) — skipping", image.getWidth(), image.getHeight(), originalBytes.length / 1024);
-            return new OptimizedImage(new ByteArrayInputStream(JpegMetadata.strip(originalBytes)), extension,
+            return new OptimizedImage(new ByteArrayInputStream(ImageMetadata.strip(originalBytes)), extension,
                     image.getWidth(), image.getHeight());
         }
 
@@ -158,15 +155,7 @@ public class ImageOptimizer {
                 originalBytes.length / 1024, baos.size() / 1024,
                 image.getWidth(), image.getHeight(), MAX_DIMENSION, outputFormat);
 
-        byte[] optimizedBytes = baos.toByteArray();
-        // Read back rather than computing the expected size: Thumbnails' own rounding decides the
-        // final pixels, and these numbers end up in the DB reserving layout space for the image.
-        BufferedImage written = ImageIO.read(new ByteArrayInputStream(optimizedBytes));
-        Integer width = written != null ? written.getWidth() : null;
-        Integer height = written != null ? written.getHeight() : null;
-
-        String newExtension = "." + outputFormat;
-        return new OptimizedImage(new ByteArrayInputStream(optimizedBytes), newExtension, width, height);
+        return measured(baos.toByteArray(), "." + outputFormat);
     }
 
     private static void acquireDecodeSlot() {
@@ -180,26 +169,38 @@ public class ImageOptimizer {
         }
     }
 
-    /** Reads only the header — {@code getWidth}/{@code getHeight} never decode the raster. */
     private static void guardPixelCount(byte[] bytes) throws IOException {
+        Dimension size = sizeOf(bytes);
+        if (size != null && (long) size.width * size.height > MAX_PIXELS) {
+            throw new LocalizedMessage.Rejected("image.resolution.too.large");
+        }
+    }
+
+    /**
+     * Measured rather than computed: Thumbnails' own rounding decides the final pixels, and these
+     * numbers end up in the DB reserving layout space for the image.
+     */
+    private static OptimizedImage measured(byte[] bytes, String extension) throws IOException {
+        Dimension size = sizeOf(bytes);
+        return new OptimizedImage(new ByteArrayInputStream(bytes), extension,
+                size != null ? size.width : null, size != null ? size.height : null);
+    }
+
+    /** Reads only the header, never the picture. {@code null} when nothing here can read it. */
+    private static @Nullable Dimension sizeOf(byte[] bytes) throws IOException {
         try (ImageInputStream iis = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
-            if (iis == null) {
-                return;
-            }
             Iterator<ImageReader> readers = ImageIO.getImageReaders(iis);
             if (!readers.hasNext()) {
-                return; // no reader for this format — decoding will fail on its own, harmlessly
+                return null; // no reader for this format: decoding will fail on its own, harmlessly
             }
             ImageReader reader = readers.next();
             try {
                 reader.setInput(iis);
-                long pixels = (long) reader.getWidth(0) * reader.getHeight(0);
-                if (pixels > MAX_PIXELS) {
-                    throw new LocalizedMessage.Rejected("image.resolution.too.large");
-                }
+                return new Dimension(reader.getWidth(0), reader.getHeight(0));
             } catch (IOException e) {
                 // Unreadable header: let the normal decode path produce the error instead.
-                log.debug("Could not read image header for the pixel guard: {}", e.getMessage());
+                log.debug("Could not read image header: {}", e.getMessage());
+                return null;
             } finally {
                 reader.dispose();
             }

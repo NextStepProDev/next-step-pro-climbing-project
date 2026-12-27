@@ -2,6 +2,7 @@ package pl.nextsteppro.climbing.api.contact;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 import pl.nextsteppro.climbing.domain.contact.ContactContextType;
@@ -21,7 +22,10 @@ import java.util.UUID;
  * @param website honeypot: a field hidden from people and filled in by form-filling bots
  */
 record SendContactMessageRequest(
-    @Nullable @Size(max = ContactConversation.MAX_GUEST_NAME_LENGTH) String name,
+    // Laxer than an account's name ("Jan (tata Zosi)" is fine), but never an address: it goes into
+    // the team's mail, where a mail program would turn one into a link.
+    @Nullable @Size(max = ContactConversation.MAX_GUEST_NAME_LENGTH)
+    @Pattern(regexp = "(?s)(?!.*\\.\\p{L}{2})[^/@:]*", message = "{contact.name.link}") String name,
     @Nullable @Email @Size(max = ContactConversation.MAX_GUEST_EMAIL_LENGTH) String email,
     @NotBlank @Size(max = ContactMessage.MAX_BODY_LENGTH) String body,
     boolean consent,

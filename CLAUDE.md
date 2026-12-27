@@ -446,7 +446,7 @@ Te reguły zostają tutaj, bo wiążą kod **poza** działem:
 - **Limity na KONTO są osobno (`AccountLimits`)** i woła się je w kontrolerze, wokół transakcji; nowy zapis przy rezerwacjach musi przez nie iść (`BookingWritesAreLimitedTest`). ⚠️ Odwołania nigdy nie blokować.
 - ⚠️ **Czasy życia tokenów są wypisane w polityce prywatności** (PL i EN) — zmiana stałej = poprawka polityki.
 - **Konto niepotwierdzone nie może zostać zaproszone, dopisane, adminem ani zawodnikiem** — guard w `sync*Invites` (sprawdza **wyłącznie** nowo dodawanych), `addRegisteredParticipantToSlot/Event`, `makeAdmin`, `setAthlete`. Znika po 7 dniach.
-- **Każda ścieżka usunięcia konta idzie przez `UserSeatReleaseService` + `CommentFileSupport.purgeForUser`**; kolejność kroków w `deleteAccount` jest krytyczna (`docs/AUTH.md`).
+- **Usunięcie potwierdzonego konta to jedna metoda, `AccountErasure.erase`** (właściciel i admin; dwie kopie kosztowały zdjęcie profilowe zostające pod publicznym adresem). Nowe pliki albo dane poza kaskadą = dopisać tam. Kolejność kroków jest krytyczna (`docs/AUTH.md`), a `UnverifiedAccountRemoval` zostaje osobno: nie wolno mu ruszyć rozmowy gościa spod adresu, którego nikt nie potwierdził.
 
 
 ---
@@ -456,7 +456,7 @@ Te reguły zostają tutaj, bo wiążą kod **poza** działem:
 `FileStorageService` → `LocalFileStorageService`, root `/app/uploads`, wolumen `uploads_data_prod`.
 Podfoldery: `gallery/`, `instructors/`, `news/`, `courses/`, `assets/`, `avatars/`, `site/`, `training/`, `commentfiles/`. Nazwy plików = `UUID` + rozszerzenie.
 
-- `store()` — obrazy (JPEG/PNG/WebP), zawsze optymalizowane, max 10 MB.
+- `store()` — obrazy (JPEG/PNG/WebP), zawsze optymalizowane, max 10 MB. Metadane (GPS, aparat, opisy) zdejmuje `ImageMetadata`, zostaje sama orientacja; dla PNG i WebP to lista bloków **zachowywanych**, nie usuwanych. Nowy folder publiczny = dopisać w `AdminStorageService.FOLDERS`, inaczej jego sierot nikt nie znajdzie.
 - `storeDocument()` — dodatkowo PDF (bez optymalizacji); `store()` pozostaje image-only.
 - `storeAttachment()` — załączniki komentarzy: **zawsze przekodowuje obraz do JPEG** (to usuwa EXIF razem z GPS), własny limit rozmiaru, zwraca wymiary odczytane z zapisanych bajtów.
 - ⚠️ **HEIC nigdy nie dociera do serwera** (JVM nie ma dekodera) — uploady CMS przyjmują go w pickerze (`CMS_IMAGE_ACCEPT`), a `compressImage` przekodowuje go **zawsze**, bez progu rozmiaru i bez powrotu do oryginału, gdy wynik wyjdzie większy. Zwykły próg „mały plik zostaje bez zmian” przepuściłby mały HEIC, którego serwer nie odczyta. Dekoduje się tylko w Safari; w Chrome/Firefoksie na komputerze leci `imageUnreadableHeic`.

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { AlertTriangle, ArrowRight, CalendarClock, Check, Mail, MessageSquare, Phone, Users, X } from 'lucide-react'
 import { adminApi } from '../../api/client'
+import { mailtoHref } from '../../utils/mailto'
 import { getErrorMessage } from '../../utils/errors'
 import { useDateLocale } from '../../utils/dateFnsLocale'
 import { describeTerm } from '../../utils/rescheduleTerm'
@@ -227,7 +228,7 @@ function RescheduleCard({ request: req, onAccept, onReject }: {
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-surface-300">
-        <a href={`mailto:${req.userEmail}`} className="flex items-center gap-1 hover:text-surface-100 transition-colors">
+        <a href={mailtoHref(req.userEmail)} className="flex items-center gap-1 hover:text-surface-100 transition-colors">
           <Mail className="w-3.5 h-3.5" aria-hidden="true" />
           {req.userEmail}
         </a>

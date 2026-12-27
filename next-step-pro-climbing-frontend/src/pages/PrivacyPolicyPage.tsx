@@ -4,8 +4,8 @@ import { useLocation } from 'react-router-dom'
 import { useThemeLogo } from '../hooks/useThemeLogo'
 import { CONTACT } from '../constants/contact'
 
-const LAST_UPDATED_PL = '26 grudnia 2026'
-const LAST_UPDATED_EN = '26 December 2026'
+const LAST_UPDATED_PL = '27 grudnia 2026'
+const LAST_UPDATED_EN = '27 December 2026'
 
 export function PrivacyPolicyPage() {
   const { i18n } = useTranslation()
@@ -455,19 +455,15 @@ function PrivacyPolicyPl({ logo }: { logo: string }) {
               przechowywania dokumentacji rozliczeniowej (art. 17 ust. 3 lit. b RODO).
             </p>
             <p>
-              <span className="text-surface-200 font-medium">Rozliczenia</span> — przechowywane przez czas istnienia
-              konta; trwale usuwane razem z nim.
-            </p>
-            <p>
               <span className="text-surface-200 font-medium">Logi techniczne serwera</span> — nadpisywane automatycznie
               w miarę przyrostu nowych wpisów. Nie zawierają Twojego imienia, nazwiska ani pełnego adresu e-mail.
             </p>
             <p>
-              <span className="text-surface-200 font-medium">Kopie zapasowe</span> — dobowe kopie bazy są przechowywane
-              przez 7 dni na serwerze i do 40 dni w zaszyfrowanym archiwum na Google Drive. Dodatkowo przed dużymi
+              <span className="text-surface-200 font-medium">Kopie zapasowe</span> — dobowe kopie bazy i przesłanych plików (np. zdjęć,
+              materiałów i załączników) są przechowywane przez 7 dni na serwerze i do 40 dni w zaszyfrowanym archiwum na Google Drive. Dodatkowo przed dużymi
               zmianami technicznymi (np. aktualizacją bazy danych) wykonujemy jednorazową kopię, przechowywaną do
               90 dni. Po tych terminach kopie są usuwane automatycznie i trwale (nie trafiają do kosza). Oznacza to,
-              że dane usunięte z bazy mogą pozostawać w kopiach najdłużej przez 40 dni, a jeśli w tym okresie
+              że usunięte dane i pliki mogą pozostawać w kopiach najdłużej przez 40 dni, a jeśli w tym okresie
               wykonano kopię przed zmianą techniczną — najdłużej przez 90 dni. Dłuższy okres jest konieczny, aby
               serwis dało się odtworzyć także po awarii wykrytej z opóźnieniem (np. błędzie, który uszkodził dane
               kilka tygodni wcześniej). Kopie służą wyłącznie odtworzeniu serwisu po awarii, nie są przeszukiwane
@@ -535,7 +531,7 @@ function PrivacyPolicyPl({ logo }: { logo: string }) {
             />
             <InfoItem
               title="Google LLC (logowanie przez Google oraz kopie zapasowe)"
-              description="Jeśli wybierzesz logowanie przez Google, Twoje podstawowe dane profilowe są przekazywane zgodnie z warunkami Google OAuth 2.0. Ponadto zaszyfrowane kopie zapasowe bazy danych przechowywane są na prywatnym, niepublicznym dysku Google Drive."
+              description="Jeśli wybierzesz logowanie przez Google, Twoje podstawowe dane profilowe są przekazywane zgodnie z warunkami Google OAuth 2.0. Ponadto zaszyfrowane kopie zapasowe bazy danych i przesłanych plików przechowywane są na prywatnym, niepublicznym dysku Google Drive."
             />
             <InfoItem
               title="Cloudflare, Inc. (sieć dostarczania treści i ochrona przed atakami)"
@@ -555,7 +551,7 @@ function PrivacyPolicyPl({ logo }: { logo: string }) {
               Serwer i baza danych pozostają w EOG. W zakresie usług Google (logowanie przez Google oraz kopie
               zapasowe na Google Drive) i Cloudflare — dostawców z siedzibą w USA — niektóre dane mogą być
               przetwarzane poza EOG.
-              Kopia zapasowa obejmuje całą bazę, a więc również dane kalendarza treningowego; jest zaszyfrowana
+              Kopia zapasowa obejmuje całą bazę i przesłane pliki, a więc również dane kalendarza treningowego; jest zaszyfrowana
               przed wysłaniem i trafia na prywatny, niepubliczny dysk.
               Transfer odbywa się na podstawie programu EU‑US Data Privacy Framework (Google i Cloudflare są certyfikowane)
               oraz standardowych klauzul umownych zatwierdzonych przez Komisję Europejską (SCC), które zapewniają
@@ -1030,19 +1026,15 @@ function PrivacyPolicyEn({ logo }: { logo: string }) {
               law require settlement records to be retained (Art. 17(3)(b) GDPR).
             </p>
             <p>
-              <span className="text-surface-200 font-medium">Settlements</span> — stored for the duration of the
-              account; permanently deleted together with it.
-            </p>
-            <p>
               <span className="text-surface-200 font-medium">Server technical logs</span> — overwritten automatically
               as new entries accumulate. They do not contain your name or your full e-mail address.
             </p>
             <p>
-              <span className="text-surface-200 font-medium">Backups</span> — daily database backups are kept for 7 days
-              on the server and for up to 40 days in an encrypted archive on Google Drive. In addition, before major
+              <span className="text-surface-200 font-medium">Backups</span> — daily backups of the database and of uploaded files
+              (such as photos, materials and attachments) are kept for 7 days on the server and for up to 40 days in an encrypted archive on Google Drive. In addition, before major
               technical changes (such as a database upgrade) we take a one-off backup, kept for up to 90 days. After
               these periods backups are deleted automatically and permanently (they do not go to a trash folder).
-              This means data deleted from the database may persist in backups for up to 40 days, or — if a backup
+              This means deleted data and files may persist in backups for up to 40 days, or — if a backup
               before a technical change was taken in that period — for up to 90 days. The longer period is necessary
               so the service can also be restored after a failure discovered late (for example a fault that corrupted
               data several weeks earlier). Backups exist solely to restore the service after a failure, are not
@@ -1110,7 +1102,7 @@ function PrivacyPolicyEn({ logo }: { logo: string }) {
             />
             <InfoItem
               title="Google LLC (Google sign-in and backups)"
-              description="If you choose to sign in with Google, your basic profile data is transmitted in accordance with the Google OAuth 2.0 terms. In addition, encrypted database backups are stored on a private, non-public Google Drive."
+              description="If you choose to sign in with Google, your basic profile data is transmitted in accordance with the Google OAuth 2.0 terms. In addition, encrypted backups of the database and of uploaded files are stored on a private, non-public Google Drive."
             />
             <InfoItem
               title="Cloudflare, Inc. (content delivery network and attack protection)"
@@ -1129,7 +1121,7 @@ function PrivacyPolicyEn({ logo }: { logo: string }) {
             <p className="text-surface-500 text-sm leading-relaxed">
               The server and database remain within the EEA. For Google services (Google sign-in and backups on
               Google Drive) and Cloudflare — providers based in the USA — some data may be processed outside the EEA. The backup
-              covers the whole database, and therefore training-calendar data as well; it is encrypted before
+              covers the whole database and the uploaded files, and therefore training-calendar data as well; it is encrypted before
               upload and kept on a private, non-public drive. Such
               transfers rely on the EU‑US Data Privacy Framework (Google and Cloudflare are certified) and the Standard
               Contractual Clauses approved by the European Commission (SCC), which ensure an adequate level of

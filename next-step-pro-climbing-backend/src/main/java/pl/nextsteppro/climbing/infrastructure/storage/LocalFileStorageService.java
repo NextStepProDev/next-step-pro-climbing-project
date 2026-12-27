@@ -73,7 +73,7 @@ public class LocalFileStorageService implements FileStorageService {
     public LocalFileStorageService(@Value("${app.storage.root}") String rootPath,
                                    @Value("${app.storage.min-free-gb:5}") long minFreeGb,
                                    ImageOptimizer imageOptimizer) {
-        this.rootPath = Paths.get(rootPath);
+        this.rootPath = Paths.get(rootPath).toAbsolutePath().normalize();
         this.imageOptimizer = imageOptimizer;
         this.minFreeBytes = minFreeGb * 1024 * 1024 * 1024;
         try {
@@ -85,36 +85,18 @@ public class LocalFileStorageService implements FileStorageService {
 
     @Override
     public String store(MultipartFile file, @Nullable String folder) throws IOException {
-        // Validate file
         validateFile(file);
+        validateFolderName(folder);
+        String extension = getFileExtension(file.getOriginalFilename());
 
-        // Generate unique filename
-        String originalFilename = file.getOriginalFilename();
-        String extension = getFileExtension(originalFilename);
-
-        requireSignature(file, extension, ALLOWED_CONTENT_TYPES);
+        FileSignatures.Format format = requireSignature(file, extension, ALLOWED_CONTENT_TYPES);
 
         // Optimize image (resize/compress if needed)
-        var optimized = imageOptimizer.optimize(file.getInputStream(), extension);
-        String finalExtension = optimized.extension();
-        String filename = UUID.randomUUID() + finalExtension;
+        var optimized = imageOptimizer.optimize(file.getInputStream(), format.extension());
+        String filename = UUID.randomUUID() + optimized.extension();
 
-        // Validate folder name (strict: only lowercase letters)
-        if (folder != null) {
-            if (folder.isBlank() || !VALID_FOLDER_PATTERN.matcher(folder).matches()) {
-                throw new LocalizedMessage.Rejected("error.bad.request");
-            }
-        }
-
-        // Determine target path
-        Path targetPath = folder != null
-                ? rootPath.resolve(folder).resolve(filename)
-                : rootPath.resolve(filename);
-
-        // Create folder if needed
+        Path targetPath = resolve(filename, folder);
         Files.createDirectories(targetPath.getParent());
-
-        // Copy file
         Files.copy(optimized.inputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
 
         logger.info("Stored file: {} in folder: {}", filename, folder);
@@ -163,7 +145,7 @@ public class LocalFileStorageService implements FileStorageService {
             height = optimized.height();
         }
 
-        Path targetPath = rootPath.resolve(folder).resolve(filename);
+        Path targetPath = resolve(filename, folder);
         Files.createDirectories(targetPath.getParent());
         long written = Files.copy(toWrite, targetPath, StandardCopyOption.REPLACE_EXISTING);
 
@@ -183,14 +165,12 @@ public class LocalFileStorageService implements FileStorageService {
             filename = UUID.randomUUID() + ".pdf";
             toWrite = file.getInputStream();
         } else {
-            var optimized = imageOptimizer.optimize(file.getInputStream(), extension);
+            var optimized = imageOptimizer.optimize(file.getInputStream(), format.extension());
             filename = UUID.randomUUID() + optimized.extension();
             toWrite = optimized.inputStream();
         }
 
-        Path targetPath = folder != null
-                ? rootPath.resolve(folder).resolve(filename)
-                : rootPath.resolve(filename);
+        Path targetPath = resolve(filename, folder);
         Files.createDirectories(targetPath.getParent());
         long written = Files.copy(toWrite, targetPath, StandardCopyOption.REPLACE_EXISTING);
 
@@ -248,12 +228,7 @@ public class LocalFileStorageService implements FileStorageService {
 
     @Override
     public void delete(String filename, @Nullable String folder) throws IOException {
-        // Prevent directory traversal
-        validateFilename(filename);
-
-        Path filePath = folder != null
-                ? rootPath.resolve(folder).resolve(filename)
-                : rootPath.resolve(filename);
+        Path filePath = getFilePath(filename, folder);
 
         // ⚠️ Inside a transaction the unlink waits for the COMMIT. Every caller deletes as part of
         // a row change (a replaced thumbnail, a removed photo, a deleted account), and deleting at
@@ -301,15 +276,8 @@ public class LocalFileStorageService implements FileStorageService {
 
     @Override
     public boolean exists(String filename, @Nullable String folder) {
-        validateFilename(filename);
-
-        Path filePath = folder != null
-                ? rootPath.resolve(folder).resolve(filename)
-                : rootPath.resolve(filename);
-
-        return Files.exists(filePath);
+        return Files.exists(getFilePath(filename, folder));
     }
-
 
     @Override
     public InputStream getInputStream(String filename, @Nullable String folder) throws IOException {
@@ -415,16 +383,16 @@ public class LocalFileStorageService implements FileStorageService {
 
     private Path getFilePath(String filename, @Nullable String folder) {
         validateFilename(filename);
+        validateFolderName(folder);
+        return resolve(filename, folder);
+    }
 
-        // Strict folder validation: only lowercase letters
-        if (folder != null) {
-            if (folder.isBlank() || !VALID_FOLDER_PATTERN.matcher(folder).matches()) {
-                throw new LocalizedMessage.Rejected("error.bad.request");
-            }
+    private Path resolve(String filename, @Nullable String folder) {
+        // The names are validated before they get here; this holds even if a new caller forgets.
+        Path path = (folder != null ? rootPath.resolve(folder) : rootPath).resolve(filename).normalize();
+        if (!path.startsWith(rootPath)) {
+            throw new LocalizedMessage.Rejected("error.bad.request");
         }
-
-        return folder != null
-                ? rootPath.resolve(folder).resolve(filename)
-                : rootPath.resolve(filename);
+        return path;
     }
 }

@@ -10,6 +10,7 @@ import pl.nextsteppro.climbing.api.contact.ContactConversationErasure;
 import pl.nextsteppro.climbing.api.reservation.UserSeatReleaseService;
 import pl.nextsteppro.climbing.api.trainingcalendar.AttachmentSupport;
 import pl.nextsteppro.climbing.api.trainingcalendar.CommentFileSupport;
+import pl.nextsteppro.climbing.api.user.AccountErasure;
 import pl.nextsteppro.climbing.domain.auth.AuthTokenRepository;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
@@ -18,6 +19,7 @@ import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 import pl.nextsteppro.climbing.infrastructure.mail.AuthMailService;
 import pl.nextsteppro.climbing.infrastructure.mail.MailService;
 import pl.nextsteppro.climbing.infrastructure.security.JwtAuthenticationFilter;
+import pl.nextsteppro.climbing.infrastructure.storage.FileStorageService;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -48,6 +50,7 @@ class AdminUserServiceTest {
     @Mock private CommentFileSupport commentFileSupport;
     @Mock private AttachmentSupport attachmentSupport;
     @Mock private ContactConversationErasure contactConversationErasure;
+    @Mock private FileStorageService fileStorageService;
 
     private AdminUserService adminUserService;
 
@@ -58,8 +61,9 @@ class AdminUserServiceTest {
     @BeforeEach
     void setUp() {
         adminUserService = new AdminUserService(userRepository, authTokenRepository, mailService, authMailService,
-            activityLogService, jwtAuthenticationFilter, msg, userSeatReleaseService, commentFileSupport,
-            attachmentSupport, contactConversationErasure);
+            activityLogService, jwtAuthenticationFilter, msg,
+            new AccountErasure(userSeatReleaseService, commentFileSupport, attachmentSupport,
+                contactConversationErasure, fileStorageService, authTokenRepository, userRepository, jwtAuthenticationFilter));
 
         adminId = UUID.randomUUID();
         admin = new User("admin@example.com", "Admin", "User", "+48111111111", "admin");

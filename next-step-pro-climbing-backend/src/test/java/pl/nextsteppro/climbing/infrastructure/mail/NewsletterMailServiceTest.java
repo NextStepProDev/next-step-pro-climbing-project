@@ -79,6 +79,18 @@ class NewsletterMailServiceTest {
     }
 
     @Test
+    void shouldEscapeTheAddressOfAPickedImage() {
+        News news = new News("Nowy sezon");
+        NewsContentBlock image = new NewsContentBlock(news, BlockType.IMAGE);
+        image.setImageUrl("https://cdn.example/a.jpg?w=1&h=\"><b>x</b>");
+
+        String body = bodyOf(news, List.of(image));
+
+        assertTrue(body.contains("https://cdn.example/a.jpg?w=1&amp;h="));
+        assertFalse(body.contains("<b>x</b>"));
+    }
+
+    @Test
     void shouldRenderTheArticleFormattingLikeTheSiteDoes() {
         // The site renders these through renderRichText; the mail used to paste them raw, so
         // subscribers read "## Co zabieramy" and "**zimowy cykl**".

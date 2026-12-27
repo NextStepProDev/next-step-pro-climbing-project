@@ -29,14 +29,15 @@ import java.util.concurrent.TimeUnit;
  * training and health, and are streamed with an ownership check by
  * {@code TrainingCalendarController} instead. Until V80 {@code training/} was mapped here and its
  * only protection was an unguessable filename — a link that ever escaped worked for anyone, for
- * good. {@code PublicFileFolderArchitectureTest} fails the build if the mapping comes back.
+ * good. {@code PrivateFileFoldersTest} fails the build if the mapping comes back.
  */
 @RestController
 @RequestMapping("/api/files")
 @Tag(name = "Files", description = "Public file serving endpoints")
 public class FileController {
 
-    private static final int FILE_CACHE_DAYS = 7;
+    /** Everything reachable here is public media, safe to sit in shared caches/CDN for a week. */
+    private static final CacheControl PUBLIC_MEDIA = CacheControl.maxAge(7, TimeUnit.DAYS).cachePublic();
 
     private final FileStorageService fileStorageService;
 
@@ -132,14 +133,9 @@ public class FileController {
         return ResponseEntity.ok()
                 .contentType(getMediaType(filename))
                 .contentLength(fileSize)
-                .cacheControl(cacheControlFor(folder))
+                .cacheControl(PUBLIC_MEDIA)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"")
                 .body(new InputStreamResource(inputStream));
-    }
-
-    /** Everything reachable here is public media, safe to sit in shared caches/CDN for a week. */
-    private CacheControl cacheControlFor(String folder) {
-        return CacheControl.maxAge(FILE_CACHE_DAYS, TimeUnit.DAYS).cachePublic();
     }
 
     private MediaType getMediaType(String filename) {

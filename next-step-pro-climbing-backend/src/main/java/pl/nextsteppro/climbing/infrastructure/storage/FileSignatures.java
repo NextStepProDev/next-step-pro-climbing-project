@@ -41,6 +41,11 @@ public final class FileSignatures {
             return contentType;
         }
 
+        /** The extension to store a file of this format under. */
+        public String extension() {
+            return extensions[0];
+        }
+
         public boolean matchesExtension(@Nullable String extension) {
             if (extension == null) return false;
             String normalised = extension.toLowerCase(Locale.ROOT);

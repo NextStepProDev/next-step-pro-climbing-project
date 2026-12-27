@@ -7,6 +7,8 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 
 /**
  * Real image bytes for storage tests.
@@ -37,17 +39,15 @@ public final class TestImages {
     }
 
     /**
-     * Minimal RIFF/WEBP header. The JVM has no WebP reader, so a real one could not be produced
-     * here anyway — and the code paths that accept WebP never decode it, they only check the
-     * signature and pass the bytes through.
+     * A WebP container with one picture chunk of zeros. The JVM has no WebP reader or writer, so a
+     * real picture could not be produced here, and nothing under test decodes one.
      */
     public static byte[] webp() {
-        byte[] header = new byte[64];
-        byte[] riff = "RIFF".getBytes();
-        byte[] webp = "WEBP".getBytes();
-        System.arraycopy(riff, 0, header, 0, 4);
-        System.arraycopy(webp, 0, header, 8, 4);
-        return header;
+        int picture = 64;
+        return ByteBuffer.allocate(20 + picture).order(ByteOrder.LITTLE_ENDIAN)
+            .put("RIFF".getBytes()).putInt(12 + picture).put("WEBP".getBytes())
+            .put("VP8 ".getBytes()).putInt(picture)
+            .array();
     }
 
     public static byte[] pdf() {

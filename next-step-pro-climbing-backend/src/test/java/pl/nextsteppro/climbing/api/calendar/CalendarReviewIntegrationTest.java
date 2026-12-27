@@ -57,6 +57,16 @@ class CalendarReviewIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void shouldNotShowADayOfAHiddenEventToAnyoneItDoesNotConcern() {
+        UUID slotId = reservationRepository.findAll().getFirst().getTimeSlot().getId();
+
+        assertThrows(IllegalArgumentException.class, () -> calendarService.getSlotDetails(slotId, null));
+        assertThrows(IllegalArgumentException.class, () -> calendarService.getSlotDetails(slotId, stranger.getId()));
+        assertDoesNotThrow(() -> calendarService.getSlotDetails(slotId, participant.getId()));
+        assertDoesNotThrow(() -> calendarService.getSlotDetails(slotId, admin.getId()));
+    }
+
+    @Test
     void shouldStillShowAHiddenEventToItsParticipantsAndTheAdmin() {
         assertDoesNotThrow(() -> calendarService.getEventSummary(hidden.getId(), participant.getId()));
         assertDoesNotThrow(() -> calendarService.getEventSummary(hidden.getId(), admin.getId()));

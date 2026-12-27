@@ -9,6 +9,7 @@ import {
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
 import { adminApi } from '../../api/client'
+import { mailtoHref } from '../../utils/mailto'
 import { getErrorMessage } from '../../utils/errors'
 import { useDateLocale } from '../../utils/dateFnsLocale'
 import { Button } from '../../components/ui/Button'
@@ -351,7 +352,7 @@ function RequestCard({
       {/* Dane klienta */}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-surface-300">
         <span className="font-medium text-surface-200">{req.userFullName}</span>
-        <a href={`mailto:${req.userEmail}`} className="flex items-center gap-1 hover:text-surface-100 transition-colors">
+        <a href={mailtoHref(req.userEmail)} className="flex items-center gap-1 hover:text-surface-100 transition-colors">
           <Mail className="w-3.5 h-3.5" />
           {req.userEmail}
         </a>

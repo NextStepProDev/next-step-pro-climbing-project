@@ -308,6 +308,17 @@ class LocalFileStorageServiceTest {
         assertEquals(content.length, size);
     }
 
+    /** The stored name used to repeat the sent one, so this photo was saved and could never be opened. */
+    @Test
+    void shouldNameTheFileAfterItsContentWhenItCameWithoutAnExtension() throws IOException {
+        MultipartFile file = new MockMultipartFile("file", "photo", "image/jpeg", TestImages.jpeg());
+
+        for (String filename : new String[]{service.store(file, "gallery"), service.storeDocument(file, "gallery")}) {
+            assertTrue(filename.endsWith(".jpg"), filename);
+            assertTrue(service.exists(filename, "gallery"));
+        }
+    }
+
     @Test
     void shouldSupportAllAllowedImageFormats() throws IOException {
         // Given & When & Then

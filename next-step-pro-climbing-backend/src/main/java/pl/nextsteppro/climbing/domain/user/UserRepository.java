@@ -77,4 +77,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
         ORDER BY u.createdAt
         """)
     List<UserAccountRow> findAccountRows();
+
+    @Query("SELECT u.avatarFilename FROM User u WHERE u.avatarFilename IS NOT NULL")
+    List<String> findAllAvatarFilenames();
 }

@@ -4,10 +4,8 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
-import pl.nextsteppro.climbing.api.contact.ContactConversationErasure;
 import pl.nextsteppro.climbing.api.reservation.UserSeatReleaseService;
-import pl.nextsteppro.climbing.api.trainingcalendar.AttachmentSupport;
-import pl.nextsteppro.climbing.api.trainingcalendar.CommentFileSupport;
+import pl.nextsteppro.climbing.api.user.AccountErasure;
 import pl.nextsteppro.climbing.config.EvictCalendarCaches;
 import pl.nextsteppro.climbing.domain.auth.AuthTokenRepository;
 import pl.nextsteppro.climbing.domain.auth.TokenType;
@@ -38,10 +36,7 @@ public class AdminUserService {
     private final ActivityLogService activityLogService;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final MessageService msg;
-    private final UserSeatReleaseService userSeatReleaseService;
-    private final CommentFileSupport commentFileSupport;
-    private final AttachmentSupport attachmentSupport;
-    private final ContactConversationErasure contactConversationErasure;
+    private final AccountErasure accountErasure;
 
     public AdminUserService(UserRepository userRepository,
                             AuthTokenRepository authTokenRepository,
@@ -50,10 +45,8 @@ public class AdminUserService {
                             ActivityLogService activityLogService,
                             JwtAuthenticationFilter jwtAuthenticationFilter,
                             MessageService msg,
-                            UserSeatReleaseService userSeatReleaseService,
-                            CommentFileSupport commentFileSupport,
-                            AttachmentSupport attachmentSupport,
-                            ContactConversationErasure contactConversationErasure) {
+                            AccountErasure accountErasure) {
+        this.accountErasure = accountErasure;
         this.userRepository = userRepository;
         this.authTokenRepository = authTokenRepository;
         this.mailService = mailService;
@@ -61,10 +54,6 @@ public class AdminUserService {
         this.activityLogService = activityLogService;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.msg = msg;
-        this.userSeatReleaseService = userSeatReleaseService;
-        this.commentFileSupport = commentFileSupport;
-        this.attachmentSupport = attachmentSupport;
-        this.contactConversationErasure = contactConversationErasure;
     }
 
     @Transactional(readOnly = true)
@@ -186,22 +175,7 @@ public class AdminUserService {
         }
 
         authMailService.sendAccountDeletedByAdminNotification(user);
-        // Shared with UserService.deleteAccount: cancelling the reservations is only half the job —
-        // the freed seats have to be offered to whoever is queued for them, and the user has to come
-        // off the queues they were waiting on. This path used to do neither.
-        userSeatReleaseService.releaseSeatsAndNotifyWaitlists(userId);
-        // Same reason, same method as the self-deletion path: the comment attachment rows go with
-        // the cascade, the files on disk need unlinking by hand.
-        commentFileSupport.purgeForUser(userId);
-        // Same again for the materials on their plan — reference-counted, because one file can also
-        // belong to a template or to a copy on somebody else's calendar. Mirrors the self-deletion
-        // path; these used to be left to the six-hourly orphan sweep.
-        attachmentSupport.purgeForUser(userId);
-        // And what they wrote from the contact form while signed out — shared with self-deletion.
-        contactConversationErasure.eraseChatOf(user);
-        authTokenRepository.deleteAllByUserId(userId);
-        userRepository.delete(user);
-        jwtAuthenticationFilter.evictUser(userId);
+        accountErasure.erase(user);
 
         User admin = requireUser(adminId);
         // Who it was is deliberately not recorded — see ActivityLogService.logAdminUserDeleted.

@@ -9,7 +9,9 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.zip.CRC32;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -48,6 +50,74 @@ class ImageMetadataTest {
     }
 
     @Test
+    void shouldStoreAPngWithoutItsMetadataButWithItsOrientation() throws IOException {
+        byte[] plain = TestImages.png();
+        byte[] tiff = tiff(6);
+        int afterHeader = 8 + 25;
+        var photo = new ByteArrayOutputStream();
+        photo.write(plain, 0, afterHeader);
+        photo.write(pngChunk("eXIf", tiff));
+        photo.write(pngChunk("tEXt", ascii("Comment\0TEXTMARK")));
+        photo.write(pngChunk("iTXt", ascii("XML:com.adobe.xmp\0\0\0\0\0XMPMARK")));
+        photo.write(pngChunk("caBX", ascii("PRIVATEMARK")));
+        photo.write(pngChunk("gAMA", new byte[]{0, 0, (byte) 0xB1, (byte) 0x8F}));
+        photo.write(plain, afterHeader, plain.length - afterHeader);
+        photo.write(ascii("TRAILINGMARK"));
+
+        byte[] stored = optimizer.optimize(new ByteArrayInputStream(photo.toByteArray()), ".png")
+            .inputStream().readAllBytes();
+
+        for (String mark : new String[]{"GPSMARK", "TEXTMARK", "XMPMARK", "PRIVATEMARK", "TRAILINGMARK"}) {
+            assertFalse(contains(stored, mark), mark + " was stored");
+        }
+        assertTrue(contains(stored, "gAMA"), "the colours would shift");
+        int exif = new String(stored, StandardCharsets.ISO_8859_1).indexOf("eXIf");
+        assertEquals(6, ByteBuffer.wrap(stored).getShort(exif + 4 + 18), "the photo would lie on its side");
+        assertSamePixels(plain, stored);
+    }
+
+    @Test
+    void shouldStoreAWebpWithoutItsMetadataButWithItsOrientation() throws IOException {
+        byte[] flags = new byte[10];
+        flags[0] = 0x08 | 0x04 | 0x20; // EXIF, XMP and a colour profile
+        byte[] stored = optimizer.optimize(new ByteArrayInputStream(webp(
+            riffChunk("VP8X", flags), riffChunk("ICCP", ascii("PROFILE")), riffChunk("VP8 ", ascii("PIXELS")),
+            riffChunk("EXIF", tiff(6)), riffChunk("XMP ", ascii("XMPMARK")), riffChunk("priv", ascii("PRIVATEMARK")))),
+            ".webp").inputStream().readAllBytes();
+
+        assertFalse(contains(stored, "GPSMARK"), "the GPS block was stored");
+        assertFalse(contains(stored, "XMPMARK") || contains(stored, "PRIVATEMARK"));
+        assertTrue(contains(stored, "PROFILE") && contains(stored, "PIXELS"));
+        assertEquals(stored.length - 8, ByteBuffer.wrap(stored).order(ByteOrder.LITTLE_ENDIAN).getInt(4),
+            "the container has to state its new length");
+        assertEquals(0x08 | 0x20, stored[20], "the header announces only what is still inside");
+        int exif = new String(stored, StandardCharsets.ISO_8859_1).indexOf("EXIF");
+        assertEquals(6, ByteBuffer.wrap(stored).getShort(exif + 8 + 18), "the photo would lie on its side");
+    }
+
+    @Test
+    void shouldAnnounceNoMetadataInAWebpThatKeepsNone() throws IOException {
+        byte[] flags = new byte[10];
+        flags[0] = 0x08 | 0x04;
+        byte[] stored = optimizer.optimize(new ByteArrayInputStream(webp(
+            riffChunk("VP8X", flags), riffChunk("VP8 ", ascii("PIXELS")), riffChunk("EXIF", tiff(1)))),
+            ".webp").inputStream().readAllBytes();
+
+        assertFalse(contains(stored, "EXIF"));
+        assertEquals(0, stored[20]);
+    }
+
+    @Test
+    void shouldStripAWebpThatWasCutShort() throws IOException {
+        byte[] whole = webp(riffChunk("VP8 ", ascii("PIXELS")), riffChunk("EXIF", tiff(1)));
+        byte[] cut = java.util.Arrays.copyOf(whole, whole.length - 2);
+        byte[] stored = optimizer.optimize(new ByteArrayInputStream(cut), ".webp").inputStream().readAllBytes();
+
+        assertFalse(contains(stored, "GPSMAR"));
+        assertTrue(contains(stored, "PIXELS"));
+    }
+
+    @Test
     void shouldLeaveAnythingElseUntouched() {
         byte[] garbage = "not an image".getBytes(StandardCharsets.UTF_8);
         assertArrayEquals(garbage, JpegMetadata.strip(garbage));
@@ -77,10 +147,39 @@ class ImageMetadataTest {
     }
 
     private static byte[] exif(int orientation) {
-        byte[] gps = "GPSMARK".getBytes(StandardCharsets.US_ASCII);
-        ByteBuffer b = ByteBuffer.allocate(4 + 6 + 26 + gps.length);
-        b.putShort((short) 0xFFE1).putShort((short) (b.capacity() - 2));
-        b.put("Exif\0\0".getBytes(StandardCharsets.US_ASCII));
+        byte[] tiff = tiff(orientation);
+        return ByteBuffer.allocate(4 + 6 + tiff.length)
+            .putShort((short) 0xFFE1).putShort((short) (2 + 6 + tiff.length)).put(ascii("Exif\0\0")).put(tiff).array();
+    }
+
+    private static byte[] ascii(String text) {
+        return text.getBytes(StandardCharsets.US_ASCII);
+    }
+
+    private static byte[] pngChunk(String type, byte[] body) {
+        byte[] typed = ByteBuffer.allocate(4 + body.length).put(ascii(type)).put(body).array();
+        var crc = new CRC32();
+        crc.update(typed);
+        return ByteBuffer.allocate(8 + typed.length).putInt(body.length).put(typed).putInt((int) crc.getValue()).array();
+    }
+
+    private static byte[] riffChunk(String type, byte[] body) {
+        return ByteBuffer.allocate(8 + body.length + body.length % 2).order(ByteOrder.LITTLE_ENDIAN)
+            .put(ascii(type)).putInt(body.length).put(body).array();
+    }
+
+    private static byte[] webp(byte[]... chunks) throws IOException {
+        var body = new ByteArrayOutputStream();
+        body.write(ascii("WEBP"));
+        for (byte[] chunk : chunks) {
+            body.write(chunk);
+        }
+        return riffChunk("RIFF", body.toByteArray());
+    }
+
+    private static byte[] tiff(int orientation) {
+        byte[] gps = ascii("GPSMARK");
+        ByteBuffer b = ByteBuffer.allocate(26 + gps.length);
         b.put((byte) 'M').put((byte) 'M').putShort((short) 42).putInt(8).putShort((short) 1);
         b.putShort((short) 0x0112).putShort((short) 3).putInt(1).putShort((short) orientation).putShort((short) 0);
         b.putInt(0).put(gps);
