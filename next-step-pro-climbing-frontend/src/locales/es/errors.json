@@ -19,6 +19,7 @@
   "validation": {
     "passwordsMismatch": "Las contraseñas no coinciden",
     "passwordTooShort": "La contraseña debe tener al menos 10 caracteres",
+    "passwordTooLong": "La contraseña es demasiado larga. Quita algunos caracteres (las letras con tilde y los emojis ocupan más espacio).",
     "phoneInvalid": "Formato inválido. Requerido: +[código de país][9 dígitos], p. ej. +48123456789",
     "nameTooShort": "El nombre debe tener al menos 3 caracteres"
   },

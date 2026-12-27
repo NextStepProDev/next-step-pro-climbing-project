@@ -9,6 +9,7 @@ import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.infrastructure.security.JwtService;
 
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -48,5 +49,16 @@ public class SessionTokens {
      */
     public void revokeAll(UUID userId) {
         authTokenRepository.deleteByUserIdAndTokenType(userId, TokenType.REFRESH_TOKEN);
+    }
+
+    /**
+     * After a new password: ends every session and kills everything else that could still open the
+     * account — a second reset link waiting in the mailbox, a Google sign-in half way through.
+     * Confirmation links stay: they open nothing, and an old one has to keep answering "confirmed"
+     * ({@code AuthService.verifyEmail}).
+     */
+    public void revokeAllAfterNewPassword(UUID userId) {
+        authTokenRepository.deleteByUserIdAndTokenTypeIn(userId,
+            Set.of(TokenType.REFRESH_TOKEN, TokenType.PASSWORD_RESET, TokenType.OAUTH_EXCHANGE));
     }
 }

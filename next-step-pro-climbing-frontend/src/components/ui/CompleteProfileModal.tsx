@@ -60,6 +60,7 @@ export function CompleteProfileModal({ onCompleted, onClose }: Props) {
             <input
               id="complete-profile-first-name"
               type="text"
+              autoComplete="given-name"
               value={firstName}
               onChange={(e) => { setFirstName(e.target.value); setFirstNameError(null) }}
               placeholder={t('profile.firstNamePlaceholder')}
@@ -72,6 +73,7 @@ export function CompleteProfileModal({ onCompleted, onClose }: Props) {
             <input
               id="complete-profile-last-name"
               type="text"
+              autoComplete="family-name"
               value={lastName}
               onChange={(e) => { setLastName(e.target.value); setLastNameError(null) }}
               placeholder={t('profile.lastNamePlaceholder')}
@@ -84,6 +86,7 @@ export function CompleteProfileModal({ onCompleted, onClose }: Props) {
             <input
               id="complete-profile-phone"
               type="tel"
+              autoComplete="tel"
               value={phone}
               onChange={(e) => { setPhone(e.target.value); setPhoneError(null) }}
               placeholder={t('profile.phonePlaceholder')}

@@ -19,6 +19,7 @@
   "validation": {
     "passwordsMismatch": "Hasła nie są identyczne",
     "passwordTooShort": "Hasło musi mieć co najmniej 10 znaków",
+    "passwordTooLong": "Hasło jest za długie. Skróć je o kilka znaków (polskie litery i emoji zajmują więcej miejsca).",
     "phoneInvalid": "Nieprawidłowy format. Wymagany: +[kierunkowy][9 cyfr], np. +48123456789",
     "nameTooShort": "Imię/nazwisko musi mieć co najmniej 3 znaki"
   },

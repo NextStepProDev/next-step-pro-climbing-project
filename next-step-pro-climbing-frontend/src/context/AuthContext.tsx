@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { authApi } from '../api/client'
 import { loginUser as apiLogin } from '../api/auth'
-import { saveTokens, clearTokens, hasTokens, type AuthTokens } from '../utils/tokenStorage'
+import { saveTokens, clearTokens, hasTokens, isSignOutElsewhere, type AuthTokens } from '../utils/tokenStorage'
 import { ApiError } from '../utils/errors'
 import { clearAllDrafts, pruneDrafts } from '../utils/draftStorage'
 import type { User } from '../types'
@@ -126,8 +126,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSessionUnknown(false)
       queryClient.clear()
     }
+    const onStorage = (event: StorageEvent) => {
+      if (isSignOutElsewhere(event)) handler()
+    }
     window.addEventListener('auth:session-expired', handler)
-    return () => window.removeEventListener('auth:session-expired', handler)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener('auth:session-expired', handler)
+      window.removeEventListener('storage', onStorage)
+    }
   }, [queryClient])
 
   const login = useCallback(async (email: string, password: string) => {

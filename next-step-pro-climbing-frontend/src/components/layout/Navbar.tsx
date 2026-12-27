@@ -373,9 +373,15 @@ export function Navbar() {
     );
   };
 
+  // Out first, checkmark after: closing the tab during the animation used to leave the session open.
+  const signOut = () => {
+    logout();
+    setShowLogoutSuccess(true);
+  };
+
   return (
     <>
-    {showLogoutSuccess && <SuccessCheckmark onDone={() => { setShowLogoutSuccess(false); logout(); }} />}
+    {showLogoutSuccess && <SuccessCheckmark onDone={() => setShowLogoutSuccess(false)} />}
     <nav className={clsx(
       "sticky top-0 z-50 transition-[transform,background-color,border-color] duration-300",
       navHidden && !mobileMenuOpen && "-translate-y-full",
@@ -543,7 +549,7 @@ export function Navbar() {
                       <button
                         onClick={() => {
                           setUserMenuOpen(false);
-                          setShowLogoutSuccess(true);
+                          signOut();
                         }}
                         className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-rose-400/70 hover:bg-surface-800 hover:text-rose-300/80 transition-colors"
                       >
@@ -594,7 +600,7 @@ export function Navbar() {
       onClose={() => setMobileMenuOpen(false)}
       sections={mobileSections}
       isActive={isLinkActive}
-      onLogout={() => setShowLogoutSuccess(true)}
+      onLogout={signOut}
     />
     </>
   );

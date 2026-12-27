@@ -7,6 +7,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import pl.nextsteppro.climbing.domain.auth.AuthTokenRepository;
 import pl.nextsteppro.climbing.api.reservation.UserSeatReleaseService;
 import pl.nextsteppro.climbing.domain.newsletter.NewsletterConsentLog;
@@ -67,7 +69,7 @@ class UserServiceTest {
     @Mock
     private pl.nextsteppro.climbing.api.auth.SessionTokens sessionTokens;
     @Mock
-    private PasswordAttempts passwordAttempts;
+    private pl.nextsteppro.climbing.api.auth.PasswordAttempts passwordAttempts;
     @Mock
     private pl.nextsteppro.climbing.api.contact.ContactConversationErasure contactConversationErasure;
     @Mock
@@ -93,6 +95,7 @@ class UserServiceTest {
             passwordPolicy,
             sessionTokens,
             passwordAttempts,
+            new TransactionTemplate(mock(PlatformTransactionManager.class)),
             contactConversationErasure,
             jwtAuthenticationFilter
         );
@@ -191,16 +194,31 @@ class UserServiceTest {
     void shouldChangePasswordSuccessfully() {
         // Given
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-        when(passwordEncoder.matches("currentPassword", "hashedPassword")).thenReturn(true);
         when(passwordEncoder.encode("newPassword")).thenReturn("hashedNewPassword");
 
         // When
         userService.changePassword(userId, "currentPassword", "newPassword");
 
         // Then
+        verify(passwordAttempts).require(eq(userId), eq("currentPassword"), any());
         assertEquals("hashedNewPassword", testUser.getPasswordHash());
         verify(userRepository).save(testUser);
         verify(authMailService).sendPasswordChangedNotification(testUser);
+    }
+
+    @Test
+    void shouldNotOverwriteAPasswordReplacedWhileTheOldOneWasBeingChecked() {
+        when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
+        when(passwordEncoder.encode("newPassword")).thenAnswer(call -> {
+            testUser.setPasswordHash("setByTheOwnerMeanwhile");
+            return "hashedNewPassword";
+        });
+        when(msg.get("user.wrong.current.password")).thenReturn("Wrong current password");
+
+        assertThrows(IllegalStateException.class,
+            () -> userService.changePassword(userId, "currentPassword", "newPassword"));
+
+        assertEquals("setByTheOwnerMeanwhile", testUser.getPasswordHash());
     }
 
     @Test
@@ -225,9 +243,9 @@ class UserServiceTest {
     void shouldThrowExceptionWhenCurrentPasswordIsWrong() {
         // Given
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-        when(passwordEncoder.matches("wrongPassword", "hashedPassword")).thenReturn(false);
         when(msg.get("user.wrong.current.password")).thenReturn("Wrong current password");
-        when(passwordAttempts.recordFailure(userId)).thenReturn(testUser);
+        doAnswer(call -> { throw call.<java.util.function.Supplier<RuntimeException>>getArgument(2).get(); })
+            .when(passwordAttempts).require(eq(userId), eq("wrongPassword"), any());
 
         // When & Then
         IllegalStateException exception = assertThrows(
@@ -257,12 +275,12 @@ class UserServiceTest {
     void shouldDeleteAccountWithCorrectPassword() {
         // Given
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-        when(passwordEncoder.matches("correctPassword", "hashedPassword")).thenReturn(true);
 
         // When
         userService.deleteAccount(userId, "correctPassword");
 
         // Then
+        verify(passwordAttempts).require(eq(userId), eq("correctPassword"), any());
         verify(userSeatReleaseService).releaseSeatsAndNotifyWaitlists(userId);
         verify(authTokenRepository).deleteAllByUserId(userId);
         verify(userRepository).delete(testUser);
@@ -274,7 +292,6 @@ class UserServiceTest {
     void shouldRefuseToDeleteTheOnlyAdministratorAccount() {
         testUser.setRole(pl.nextsteppro.climbing.domain.user.UserRole.ADMIN);
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-        when(passwordEncoder.matches("correctPassword", "hashedPassword")).thenReturn(true);
         when(userRepository.countByRole(pl.nextsteppro.climbing.domain.user.UserRole.ADMIN)).thenReturn(1L);
 
         assertThrows(IllegalStateException.class, () -> userService.deleteAccount(userId, "correctPassword"));
@@ -285,7 +302,6 @@ class UserServiceTest {
     void shouldLetAnAdministratorLeaveWhileAnotherOneRemains() {
         testUser.setRole(pl.nextsteppro.climbing.domain.user.UserRole.ADMIN);
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-        when(passwordEncoder.matches("correctPassword", "hashedPassword")).thenReturn(true);
         when(userRepository.countByRole(pl.nextsteppro.climbing.domain.user.UserRole.ADMIN)).thenReturn(2L);
 
         userService.deleteAccount(userId, "correctPassword");
@@ -313,9 +329,9 @@ class UserServiceTest {
     void shouldThrowExceptionWhenDeleteAccountWithWrongPassword() {
         // Given
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-        when(passwordEncoder.matches("wrongPassword", "hashedPassword")).thenReturn(false);
         when(msg.get("user.wrong.password")).thenReturn("Wrong password");
-        when(passwordAttempts.recordFailure(userId)).thenReturn(testUser);
+        doAnswer(call -> { throw call.<java.util.function.Supplier<RuntimeException>>getArgument(2).get(); })
+            .when(passwordAttempts).require(eq(userId), eq("wrongPassword"), any());
 
         // When & Then
         IllegalStateException exception = assertThrows(
@@ -330,7 +346,6 @@ class UserServiceTest {
     void shouldReleaseSeatsBeforeDeletingAccount() {
         // Given
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-        when(passwordEncoder.matches("correctPassword", "hashedPassword")).thenReturn(true);
 
         // When
         userService.deleteAccount(userId, "correctPassword");
@@ -346,7 +361,6 @@ class UserServiceTest {
     void shouldNotifyWaitlistsAndAdminWhenDeletingAccountWithReservations() {
         // Given — user holds one reservation, released through the shared collaborator
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-        when(passwordEncoder.matches("correctPassword", "hashedPassword")).thenReturn(true);
         when(userSeatReleaseService.releaseSeatsAndNotifyWaitlists(userId)).thenReturn(1);
 
         // When
@@ -363,7 +377,6 @@ class UserServiceTest {
     void shouldReleaseSeatsBeforeDeletingUser() {
         // Given
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-        when(passwordEncoder.matches("correctPassword", "hashedPassword")).thenReturn(true);
 
         // When
         userService.deleteAccount(userId, "correctPassword");
@@ -379,7 +392,6 @@ class UserServiceTest {
     void shouldStillNotifyAdminWhenDeletingAccountWithoutReservations() {
         // Given — no reservations (Mockito returns empty lists by default)
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-        when(passwordEncoder.matches("correctPassword", "hashedPassword")).thenReturn(true);
 
         // When
         userService.deleteAccount(userId, "correctPassword");

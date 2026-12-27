@@ -6,8 +6,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import pl.nextsteppro.climbing.api.auth.AuthDtos.ResetPasswordRequest;
 import pl.nextsteppro.climbing.domain.auth.AuthToken;
 import pl.nextsteppro.climbing.domain.auth.TokenType;
@@ -20,12 +22,14 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
@@ -46,6 +50,7 @@ class OneTimeTokenRaceIntegrationTest extends BaseIntegrationTest {
     @Autowired private JwtService jwtService;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private PlatformTransactionManager transactionManager;
 
     private User user;
 
@@ -118,5 +123,18 @@ class OneTimeTokenRaceIntegrationTest extends BaseIntegrationTest {
         assertEquals(1, jdbc.queryForObject(
             "SELECT count(*) FROM activity_logs WHERE action_type = 'USER_ACCOUNT_CONFIRMED' AND user_id = ?",
             Integer.class, user.getId()));
+    }
+
+    @Test
+    void shouldTellALateClickTheAccountIsConfirmedWhenTheOtherOneCommitsHalfWayThrough() {
+        issue(TokenType.EMAIL_VERIFICATION);
+
+        // The parallel test above meets this order only now and then: the late request has already read
+        // the account as unconfirmed when the other one commits, and then finds the link spent.
+        assertDoesNotThrow(() -> new TransactionTemplate(transactionManager).execute(status -> {
+            userRepository.findById(user.getId()).orElseThrow();
+            CompletableFuture.runAsync(() -> authService.verifyEmail(TOKEN)).join();
+            return authService.verifyEmail(TOKEN);
+        }));
     }
 }

@@ -15,7 +15,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import pl.nextsteppro.climbing.infrastructure.security.JwtAuthenticationFilter;
+import pl.nextsteppro.climbing.infrastructure.security.ThrottledPasswordEncoder;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 
@@ -44,7 +46,7 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder(12);
+        return new ThrottledPasswordEncoder(new BCryptPasswordEncoder(12), Duration.ofSeconds(10));
     }
 
     @Bean

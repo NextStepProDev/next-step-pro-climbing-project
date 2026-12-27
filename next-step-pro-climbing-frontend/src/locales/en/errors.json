@@ -19,6 +19,7 @@
   "validation": {
     "passwordsMismatch": "Passwords do not match",
     "passwordTooShort": "Password must be at least 10 characters long",
+    "passwordTooLong": "The password is too long. Make it a few characters shorter (accented letters and emoji take up more room).",
     "phoneInvalid": "Invalid format. Required: +[country code][9 digits], e.g. +48123456789",
     "nameTooShort": "Name must be at least 3 characters long"
   },

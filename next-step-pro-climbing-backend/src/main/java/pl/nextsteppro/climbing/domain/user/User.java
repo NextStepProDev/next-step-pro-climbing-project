@@ -1,13 +1,20 @@
 package pl.nextsteppro.climbing.domain.user;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * ⚠️ {@code @DynamicUpdate}: only the columns that changed are written. Saving a language preference
+ * used to write back every column as it was read, so it could undo an attempt counted meanwhile by
+ * {@code PasswordAttempts} or a marker set by a direct UPDATE.
+ */
 @Entity
+@DynamicUpdate
 @Table(name = "users")
 public class User {
 
@@ -437,6 +444,14 @@ public class User {
         // Lock account after too many failed attempts
         if (this.failedLoginAttempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
             this.lockedUntil = now.plus(LOCKOUT_DURATION);
+        }
+    }
+
+    /** Undoes one counted attempt whose password was never compared, and the lock if that one set it. */
+    public void takeBackLoginAttempt() {
+        this.failedLoginAttempts = Math.max(0, this.failedLoginAttempts - 1);
+        if (this.failedLoginAttempts < MAX_FAILED_LOGIN_ATTEMPTS) {
+            this.lockedUntil = null;
         }
     }
 
