@@ -111,7 +111,7 @@ public class TrainingCalendarService {
     @Transactional(readOnly = true)
     public CalendarRangeDto getMyRange(UUID userId, LocalDate from, LocalDate to) {
         User athlete = access.requireAthlete(userId);
-        return buildRange(athlete.getId(), userId, false, from, to);
+        return buildRange(athlete.getId(), seenAt(userId), false, from, to);
     }
 
     public PersonalTrainingDto createMy(UUID userId, CreatePersonalTrainingRequest request) {
@@ -216,7 +216,7 @@ public class TrainingCalendarService {
     @Transactional(readOnly = true)
     public TrainingNotificationsDto getAthleteNotifications(UUID userId) {
         access.requireAthleteIgnoringConsent(userId);
-        Instant seen = seenAt(userId, userId);
+        Instant seen = seenAt(userId);
         long count = trainingRepository.countCoachChangesSince(userId, seen)
             + commentRepository.countCoachCommentsSince(userId, seen)
             + deletionRepository.countAdminDeletionsSince(userId, seen);
@@ -225,7 +225,7 @@ public class TrainingCalendarService {
 
     public void markAthleteSeen(UUID userId) {
         access.requireAthleteIgnoringConsent(userId);
-        upsertSeen(userId, userId);
+        readRepository.upsertSeen(userId, userId, Instant.now());
     }
 
     /** Records the athlete's explicit consent (idempotent — re-accepting keeps the first timestamp). */
@@ -236,14 +236,14 @@ public class TrainingCalendarService {
     // ---------- coach-facing (viewer = admin); called via AdminTrainingCalendarService ----------
 
     @Transactional(readOnly = true)
-    public List<AthleteSummaryDto> getAthleteSummaries(UUID adminId) {
+    public List<AthleteSummaryDto> getAthleteSummaries() {
         List<User> athletes = userRepository.findAllByAthleteTrueOrderByFirstNameAscLastNameAsc();
         Map<UUID, Long> counts = mergeCounts(
-            trainingRepository.countNewAthleteTrainingsPerAthlete(adminId),
-            trainingRepository.countNewCompletionsPerAthlete(adminId),
-            commentRepository.countNewAthleteCommentsPerAthlete(adminId),
-            deletionRepository.countNewAthleteDeletionsPerAthlete(adminId),
-            reservationRepository.countNewReservationsPerAthlete(adminId));
+            trainingRepository.countNewAthleteTrainingsPerAthlete(),
+            trainingRepository.countNewCompletionsPerAthlete(),
+            commentRepository.countNewAthleteCommentsPerAthlete(),
+            deletionRepository.countNewAthleteDeletionsPerAthlete(),
+            reservationRepository.countNewReservationsPerAthlete());
         Map<UUID, Instant> lastActivity = mergeLastActivity(
             trainingRepository.findLastTrainingActivityPerAthlete(),
             commentRepository.findLastCommentActivityPerAthlete());
@@ -267,22 +267,22 @@ public class TrainingCalendarService {
      * just to discard rows afterwards.
      */
     @Transactional(readOnly = true)
-    public long getTotalAthleteActivity(UUID adminId) {
+    public long getTotalAthleteActivity() {
         return mergeCounts(
-            trainingRepository.countNewAthleteTrainingsPerAthlete(adminId),
-            trainingRepository.countNewCompletionsPerAthlete(adminId),
-            commentRepository.countNewAthleteCommentsPerAthlete(adminId),
-            deletionRepository.countNewAthleteDeletionsPerAthlete(adminId),
-            reservationRepository.countNewReservationsPerAthlete(adminId))
+            trainingRepository.countNewAthleteTrainingsPerAthlete(),
+            trainingRepository.countNewCompletionsPerAthlete(),
+            commentRepository.countNewAthleteCommentsPerAthlete(),
+            deletionRepository.countNewAthleteDeletionsPerAthlete(),
+            reservationRepository.countNewReservationsPerAthlete())
             .values().stream()
             .mapToLong(Long::longValue)
             .sum();
     }
 
     @Transactional(readOnly = true)
-    public CalendarRangeDto getRangeForAthlete(UUID adminId, UUID athleteId, LocalDate from, LocalDate to) {
+    public CalendarRangeDto getRangeForAthlete(UUID athleteId, LocalDate from, LocalDate to) {
         User athlete = access.requireFlaggedAthlete(athleteId);
-        CalendarRangeDto range = buildRange(athlete.getId(), adminId, true, from, to);
+        CalendarRangeDto range = buildRange(athlete.getId(), sinceOrEverything(athlete.getCalendarSeenByTeamAt()), true, from, to);
         return athlete.hasTrainingConsent() ? range : range.withoutHealthData();
     }
 
@@ -307,9 +307,10 @@ public class TrainingCalendarService {
         trainingRepository.delete(training);
     }
 
-    public void markCoachSeen(UUID adminId, UUID athleteId) {
+    /** One look clears this athlete's badge for every admin. */
+    public void markCoachSeen(UUID athleteId) {
         access.requireFlaggedAthlete(athleteId);
-        upsertSeen(adminId, athleteId);
+        userRepository.markCalendarSeenByTeam(athleteId, Instant.now());
     }
 
     /**
@@ -461,7 +462,7 @@ public class TrainingCalendarService {
 
     // ---------- the calendar view ----------
 
-    private CalendarRangeDto buildRange(UUID athleteId, UUID viewerId, boolean viewerIsAdmin,
+    private CalendarRangeDto buildRange(UUID athleteId, Instant seen, boolean viewerIsAdmin,
                                         LocalDate from, LocalDate to) {
         if (to.isBefore(from) || ChronoUnit.DAYS.between(from, to) > MAX_RANGE_DAYS) {
             throw new IllegalArgumentException(msg.get("training.calendar.range.invalid"));
@@ -469,7 +470,6 @@ public class TrainingCalendarService {
         List<PersonalTraining> trainings =
             trainingRepository.findByAthleteIdAndTrainingDateBetweenOrderByTrainingDateAscStartTimeAsc(athleteId, from, to);
 
-        Instant seen = seenAt(viewerId, athleteId);
         // Unread dot: new messages written by the OTHER side after the viewer's marker
         Set<UUID> withNewComments = new HashSet<>(
             commentRepository.findTrainingIdsWithNewComments(athleteId, !viewerIsAdmin, seen));
@@ -579,15 +579,15 @@ public class TrainingCalendarService {
         return athlete.hasTrainingConsent() ? dto : dto.withoutHealthData();
     }
 
-    private Instant seenAt(UUID viewerId, UUID athleteId) {
-        return readRepository.findByUserIdAndAthleteId(viewerId, athleteId)
-            .map(TrainingCalendarRead::getSeenAt)
-            // Never opened: count everything (new calendars start empty anyway)
-            .orElse(Instant.EPOCH);
+    /** When the athlete last opened their own calendar. */
+    private Instant seenAt(UUID athleteId) {
+        return sinceOrEverything(readRepository.findByUserIdAndAthleteId(athleteId, athleteId)
+            .map(TrainingCalendarRead::getSeenAt).orElse(null));
     }
 
-    private void upsertSeen(UUID viewerId, UUID athleteId) {
-        readRepository.upsertSeen(viewerId, athleteId, Instant.now());
+    /** Never opened: count everything (new calendars start empty anyway). */
+    private static Instant sinceOrEverything(@Nullable Instant seen) {
+        return seen != null ? seen : Instant.EPOCH;
     }
 
     // ---------- mapping ----------

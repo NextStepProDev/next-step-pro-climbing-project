@@ -1,6 +1,7 @@
 package pl.nextsteppro.climbing.domain.user;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.Instant;
@@ -25,7 +26,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     List<User> findAllByAthleteTrueOrderByFirstNameAscLastNameAsc();
 
     /**
-     * Admin notifications: accounts confirmed since this admin last read them (panel badge).
+     * Admin notifications: accounts confirmed since the team last read them (panel badge).
      *
      * <p>Counted off {@code email_verified_at} rather than {@code created_at} so both routes into
      * the service land in it without a branch: the e-mail link stamps it, and so does an OAuth
@@ -34,6 +35,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      * account is one nobody can sign in to.
      */
     int countByEmailVerifiedAtAfter(Instant seenAt);
+
+    /** {@code at} comes from the JVM clock, like the activity timestamps it is compared with. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = "UPDATE users SET calendar_seen_by_team_at = :at WHERE id = :athleteId", nativeQuery = true)
+    void markCalendarSeenByTeam(UUID athleteId, Instant at);
 
     long countByRole(UserRole role);
 

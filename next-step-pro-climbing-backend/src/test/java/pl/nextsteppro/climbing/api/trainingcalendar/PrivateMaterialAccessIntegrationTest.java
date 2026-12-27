@@ -134,7 +134,7 @@ class PrivateMaterialAccessIntegrationTest extends BaseIntegrationTest {
     void shouldAddressMaterialsByRowRatherThanByFilename() {
         UUID trainingId = trainingWithMaterial(athlete);
         var training = adminTrainingCalendarService.getRangeForAthlete(
-            coach.getId(), athlete.getId(), LocalDate.now(), LocalDate.now().plusDays(3)).trainings();
+            athlete.getId(), LocalDate.now(), LocalDate.now().plusDays(3)).trainings();
 
         String url = training.getFirst().attachments().getFirst().url();
         assertNotNull(url);

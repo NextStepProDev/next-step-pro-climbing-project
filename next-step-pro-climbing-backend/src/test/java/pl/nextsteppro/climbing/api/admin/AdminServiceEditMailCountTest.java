@@ -108,7 +108,8 @@ class AdminServiceEditMailCountTest {
             reservedSeatRepository,
             trainingRequestRepository,
             null, // reschedule requests: only the cancel paths touch them
-            adminInviteService
+            adminInviteService,
+            null // team "seen" markers: only the reservations list reads them
         );
 
         adminId = UUID.randomUUID();

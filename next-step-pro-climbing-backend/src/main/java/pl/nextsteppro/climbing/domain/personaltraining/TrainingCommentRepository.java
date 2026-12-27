@@ -92,18 +92,18 @@ public interface TrainingCommentRepository extends JpaRepository<TrainingComment
         """)
     List<SessionCommentTarget> findSessionsWithNewComments(UUID athleteId, boolean fromAdmin, Instant since);
 
-    /** Coach-side per-athlete counter: athlete messages after this admin's per-athlete seen marker. */
+    /** Coach-side per-athlete counter: athlete messages after the team's per-athlete seen marker. */
     @Query("""
         SELECT new pl.nextsteppro.climbing.domain.personaltraining.AthleteActivityCount(a.id, COUNT(c))
         FROM TrainingComment c
         JOIN c.athlete a
-        LEFT JOIN TrainingCalendarRead r ON r.userId = :adminId AND r.athleteId = a.id
         WHERE a.athlete = true
           AND c.authorIsAdmin = false
-          AND (r.seenAt IS NULL OR c.createdAt > r.seenAt OR c.editedAt > r.seenAt)
+          AND (a.calendarSeenByTeamAt IS NULL OR c.createdAt > a.calendarSeenByTeamAt
+               OR c.editedAt > a.calendarSeenByTeamAt)
         GROUP BY a.id
         """)
-    List<AthleteActivityCount> countNewAthleteCommentsPerAthlete(UUID adminId);
+    List<AthleteActivityCount> countNewAthleteCommentsPerAthlete();
 
     /**
      * Coach's athlete list: latest comment per athlete (merged with training activity in the service).

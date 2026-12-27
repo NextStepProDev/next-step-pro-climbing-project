@@ -36,8 +36,6 @@ class AdminNewAccountBadgeIntegrationTest extends BaseIntegrationTest {
     @Autowired
     private ActivityLogRepository activityLogRepository;
 
-    private UUID adminId;
-
     @BeforeEach
     void setUp() {
         activityLogRepository.deleteAll();
@@ -46,10 +44,10 @@ class AdminNewAccountBadgeIntegrationTest extends BaseIntegrationTest {
         User admin = new User("coach@example.com", "Coach", "Admin", "+48100000000", "coach");
         admin.setPasswordHash("hash");
         admin.setRole(UserRole.ADMIN);
-        adminId = userRepository.save(admin).getId();
+        userRepository.save(admin);
         // The admin's own account is not what these tests are about; start them from a read panel
         // so the assertions below are not each off by one for a reason no reader could guess.
-        adminNotificationService.markUsersSeen(adminId);
+        adminNotificationService.markUsersSeen();
     }
 
     /** Saves first, then confirms: the activity entry points at the account, which has to exist. */
@@ -66,7 +64,7 @@ class AdminNewAccountBadgeIntegrationTest extends BaseIntegrationTest {
     void shouldCountAnAccountConfirmedAfterTheMarker() {
         confirmedClient("fresh@example.com", AccountConfirmation.ConfirmationSource.EMAIL_LINK);
 
-        assertEquals(1, adminNotificationService.getNotifications(adminId).newUsers());
+        assertEquals(1, adminNotificationService.getNotifications().newUsers());
     }
 
     @Test
@@ -75,7 +73,7 @@ class AdminNewAccountBadgeIntegrationTest extends BaseIntegrationTest {
         // would silently miss an entire route into the service.
         confirmedClient("google@example.com", AccountConfirmation.ConfirmationSource.OAUTH);
 
-        assertEquals(1, adminNotificationService.getNotifications(adminId).newUsers());
+        assertEquals(1, adminNotificationService.getNotifications().newUsers());
     }
 
     @Test
@@ -86,16 +84,16 @@ class AdminNewAccountBadgeIntegrationTest extends BaseIntegrationTest {
         pending.setRole(UserRole.USER);
         userRepository.save(pending);
 
-        assertEquals(0, adminNotificationService.getNotifications(adminId).newUsers());
+        assertEquals(0, adminNotificationService.getNotifications().newUsers());
     }
 
     @Test
     void shouldStopCountingOnceTheAdminHasReadThem() {
         confirmedClient("fresh@example.com", AccountConfirmation.ConfirmationSource.EMAIL_LINK);
 
-        adminNotificationService.markUsersSeen(adminId);
+        adminNotificationService.markUsersSeen();
 
-        assertEquals(0, adminNotificationService.getNotifications(adminId).newUsers());
+        assertEquals(0, adminNotificationService.getNotifications().newUsers());
     }
 
     @Test
@@ -104,9 +102,26 @@ class AdminNewAccountBadgeIntegrationTest extends BaseIntegrationTest {
         // the admin has not looked at.
         confirmedClient("fresh@example.com", AccountConfirmation.ConfirmationSource.EMAIL_LINK);
 
-        adminNotificationService.markReservationsSeen(adminId);
+        adminNotificationService.markReservationsSeen();
 
-        assertEquals(1, adminNotificationService.getNotifications(adminId).newUsers());
+        assertEquals(1, adminNotificationService.getNotifications().newUsers());
+    }
+
+    @Test
+    void shouldKeepUnreadAccountsUnreadWhenAnotherAdminJoins() {
+        // The read state belongs to the team. A marker derived from the admins' own rows would jump
+        // forward with a new admin account and swallow what nobody has looked at.
+        confirmedClient("fresh@example.com", AccountConfirmation.ConfirmationSource.EMAIL_LINK);
+        User second = new User("second@example.com", "Second", "Admin", "+48100000001", "second");
+        second.setPasswordHash("hash");
+        second.setRole(UserRole.ADMIN);
+        userRepository.saveAndFlush(second);
+
+        assertEquals(1, adminNotificationService.getNotifications().newUsers());
+
+        adminNotificationService.markUsersSeen();
+
+        assertEquals(0, adminNotificationService.getNotifications().newUsers());
     }
 
     @Test

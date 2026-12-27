@@ -79,14 +79,14 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         assertFalse(created.createdByAdmin());
 
         // Coach roster shows 1 unread for the athlete
-        List<AthleteSummaryDto> summaries = adminTrainingCalendarService.getAthleteSummaries(coach.getId());
+        List<AthleteSummaryDto> summaries = adminTrainingCalendarService.getAthleteSummaries();
         assertEquals(1, summaries.size());
         assertEquals(athlete.getId(), summaries.get(0).id());
         assertEquals(1L, summaries.get(0).newCount());
 
         // Coach opens the athlete's calendar (mark seen) -> badge clears
-        adminTrainingCalendarService.markSeen(coach.getId(), athlete.getId());
-        assertEquals(0L, adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount());
+        adminTrainingCalendarService.markSeen(athlete.getId());
+        assertEquals(0L, adminTrainingCalendarService.getAthleteSummaries().get(0).newCount());
 
         // Coach comments -> athlete unread counter rises
         adminTrainingCalendarService.addComment(coach.getId(), created.id(), "Dodaj 3 serie zwisów");
@@ -107,7 +107,7 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
             new CompleteTrainingRequest("Poszło dobrze", 7));
         assertEquals("COMPLETED", completed.status());
         assertEquals(7, completed.rpe());
-        assertEquals(1L, adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount());
+        assertEquals(1L, adminTrainingCalendarService.getAthleteSummaries().get(0).newCount());
 
         // Range returns the completed training + a reservation overlay row
         TimeSlot slot = timeSlotRepository.save(new TimeSlot(date, LocalTime.of(10, 0), LocalTime.of(12, 0), 5));
@@ -162,11 +162,11 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         TrainingCommentDto posted =
             trainingCommentService.addMyComment(athlete.getId(), training.id(), "Zrobione 3x10");
 
-        adminTrainingCalendarService.markSeen(coach.getId(), athlete.getId());
-        assertEquals(0L, adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount());
+        adminTrainingCalendarService.markSeen(athlete.getId());
+        assertEquals(0L, adminTrainingCalendarService.getAthleteSummaries().get(0).newCount());
 
         trainingCommentService.editComment(athlete.getId(), false, posted.id(), "Zrobione 4x8, nogi martwe");
-        assertEquals(1L, adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount());
+        assertEquals(1L, adminTrainingCalendarService.getAthleteSummaries().get(0).newCount());
     }
 
     /**
@@ -180,13 +180,13 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         PersonalTrainingDto training = adminTrainingCalendarService.createForAthlete(coach.getId(), athlete.getId(),
             new CreatePersonalTrainingRequest(date, LocalTime.of(18, 0), LocalTime.of(19, 30), "Siła", null));
 
-        adminTrainingCalendarService.markSeen(coach.getId(), athlete.getId());
-        assertEquals(0L, adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount());
+        adminTrainingCalendarService.markSeen(athlete.getId());
+        assertEquals(0L, adminTrainingCalendarService.getAthleteSummaries().get(0).newCount());
 
         trainingCalendarService.updateMy(athlete.getId(), training.id(),
             new CreatePersonalTrainingRequest(date, LocalTime.of(20, 0), LocalTime.of(21, 30), "Siła", null));
 
-        assertEquals(1L, adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount());
+        assertEquals(1L, adminTrainingCalendarService.getAthleteSummaries().get(0).newCount());
     }
 
     /**
@@ -200,11 +200,11 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         PersonalTrainingDto training = adminTrainingCalendarService.createForAthlete(coach.getId(), athlete.getId(),
             new CreatePersonalTrainingRequest(date, LocalTime.of(18, 0), LocalTime.of(19, 30), "Siła", null));
 
-        adminTrainingCalendarService.markSeen(coach.getId(), athlete.getId());
+        adminTrainingCalendarService.markSeen(athlete.getId());
         trainingCalendarService.complete(athlete.getId(), training.id(),
             new CompleteTrainingRequest("zrobione", 7));
 
-        assertEquals(1L, adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount());
+        assertEquals(1L, adminTrainingCalendarService.getAthleteSummaries().get(0).newCount());
     }
 
     @Test
@@ -278,7 +278,7 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         UUID athleteId = athlete.getId();
         assertThrows(IllegalStateException.class,
             () -> trainingCalendarService.getMyRange(athleteId, date.minusDays(1), date.plusDays(1)));
-        assertTrue(adminTrainingCalendarService.getAthleteSummaries(coach.getId()).isEmpty());
+        assertTrue(adminTrainingCalendarService.getAthleteSummaries().isEmpty());
         assertEquals(1, personalTrainingRepository.count(), "calendar data must survive un-flagging");
     }
 
@@ -303,15 +303,14 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         assertFalse(range.reservations().get(0).isNew(), "own booking is never 'new' to the athlete");
 
         // The fresh booking lights the coach's roster badge and gets the unread dot in the coach view
-        assertEquals(1L, adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount());
-        CalendarRangeDto coachRange = trainingCalendarService.getRangeForAthlete(
-            coach.getId(), athlete.getId(), date, date);
+        assertEquals(1L, adminTrainingCalendarService.getAthleteSummaries().get(0).newCount());
+        CalendarRangeDto coachRange = trainingCalendarService.getRangeForAthlete(athlete.getId(), date, date);
         assertTrue(coachRange.reservations().get(0).isNew(), "coach must see the booking as new");
 
         // Coach opens the calendar (mark seen) -> badge and dot both clear
-        adminTrainingCalendarService.markSeen(coach.getId(), athlete.getId());
-        assertEquals(0L, adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount());
-        coachRange = trainingCalendarService.getRangeForAthlete(coach.getId(), athlete.getId(), date, date);
+        adminTrainingCalendarService.markSeen(athlete.getId());
+        assertEquals(0L, adminTrainingCalendarService.getAthleteSummaries().get(0).newCount());
+        coachRange = trainingCalendarService.getRangeForAthlete(athlete.getId(), date, date);
         assertFalse(coachRange.reservations().get(0).isNew(), "seen booking must lose the dot");
     }
 
@@ -324,9 +323,8 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         manual.setCreatedByAdmin(true);
         reservationRepository.save(manual);
 
-        assertEquals(0L, adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount());
-        CalendarRangeDto coachRange = trainingCalendarService.getRangeForAthlete(
-            coach.getId(), athlete.getId(), date, date);
+        assertEquals(0L, adminTrainingCalendarService.getAthleteSummaries().get(0).newCount());
+        CalendarRangeDto coachRange = trainingCalendarService.getRangeForAthlete(athlete.getId(), date, date);
         assertEquals(1, coachRange.reservations().size());
         assertFalse(coachRange.reservations().get(0).isNew());
     }
@@ -348,24 +346,24 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         assertTrue(range.deletions().get(0).deletedByAdmin());
 
         // Athlete deletes their own FUTURE training -> coach badge rises
-        adminTrainingCalendarService.markSeen(coach.getId(), athlete.getId());
+        adminTrainingCalendarService.markSeen(athlete.getId());
         PersonalTrainingDto mine = trainingCalendarService.createMy(athlete.getId(),
             new CreatePersonalTrainingRequest(LocalDate.now().plusDays(5),
                 LocalTime.of(18, 0), LocalTime.of(19, 0), "Odwołany przeze mnie", null));
-        adminTrainingCalendarService.markSeen(coach.getId(), athlete.getId());
+        adminTrainingCalendarService.markSeen(athlete.getId());
         trainingCalendarService.deleteMy(athlete.getId(), mine.id());
-        assertEquals(1L, adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount());
+        assertEquals(1L, adminTrainingCalendarService.getAthleteSummaries().get(0).newCount());
 
         // Deleting a PAST training alerts nobody
         trainingCalendarService.markAthleteSeen(athlete.getId());
-        adminTrainingCalendarService.markSeen(coach.getId(), athlete.getId());
+        adminTrainingCalendarService.markSeen(athlete.getId());
         PersonalTrainingDto past = trainingCalendarService.createMy(athlete.getId(),
             new CreatePersonalTrainingRequest(LocalDate.now().minusDays(2),
                 LocalTime.of(18, 0), LocalTime.of(19, 0), "Stary wpis", null));
-        adminTrainingCalendarService.markSeen(coach.getId(), athlete.getId());
+        adminTrainingCalendarService.markSeen(athlete.getId());
         adminTrainingCalendarService.delete(coach.getId(), past.id());
         assertEquals(0L, trainingCalendarService.getAthleteNotifications(athlete.getId()).newCount());
-        assertEquals(0L, adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount());
+        assertEquals(0L, adminTrainingCalendarService.getAthleteSummaries().get(0).newCount());
     }
 
     @Test
@@ -406,7 +404,7 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         CalendarRangeDto range = trainingCalendarService.getMyRange(athlete.getId(), pastDate, pastDate);
         assertEquals(1, range.trainings().size());
         assertEquals("COMPLETED", range.trainings().get(0).status());
-        assertTrue(adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount() > 0,
+        assertTrue(adminTrainingCalendarService.getAthleteSummaries().get(0).newCount() > 0,
             "coach must see activity on the historical entry");
     }
 
@@ -439,23 +437,6 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
         trainingCalendarService.markAthleteSeen(athlete.getId());
         trainingCalendarService.complete(athlete.getId(), training.id(), new CompleteTrainingRequest(null, 6));
         assertEquals(0L, trainingCalendarService.getAthleteNotifications(athlete.getId()).newCount());
-    }
-
-    @Test
-    void shouldKeepPerAdminReadMarkersIndependent() {
-        User secondCoach = new User("coach2@example.com", "Druga", "Trenerka", "+48333333333", "coach2");
-        secondCoach.setRole(UserRole.ADMIN);
-        secondCoach.setEmailVerified(true);
-        secondCoach = userRepository.save(secondCoach);
-
-        trainingCalendarService.createMy(athlete.getId(),
-            new CreatePersonalTrainingRequest(LocalDate.now().plusDays(1),
-                LocalTime.of(18, 0), LocalTime.of(19, 0), "Trening", null));
-
-        // Coach A reads; coach B's badge must stay lit
-        adminTrainingCalendarService.markSeen(coach.getId(), athlete.getId());
-        assertEquals(0L, adminTrainingCalendarService.getAthleteSummaries(coach.getId()).get(0).newCount());
-        assertEquals(1L, adminTrainingCalendarService.getAthleteSummaries(secondCoach.getId()).get(0).newCount());
     }
 
     @Test
@@ -501,7 +482,7 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
 
         // Both sides start level, so the dot below is caused by the message and nothing else
         trainingCalendarService.markAthleteSeen(athlete.getId());
-        adminTrainingCalendarService.markSeen(coach.getId(), athlete.getId());
+        adminTrainingCalendarService.markSeen(athlete.getId());
 
         adminTrainingCalendarService.addSessionComment(coach.getId(), booking.getId(), "Jak poszło?");
 
@@ -550,10 +531,9 @@ class TrainingCalendarIntegrationTest extends BaseIntegrationTest {
             "a per-day thread would have written one row per booked day");
 
         // ...and the dot shows on every day of the course, since any of them opens that thread
-        adminTrainingCalendarService.markSeen(coach.getId(), athlete.getId());
+        adminTrainingCalendarService.markSeen(athlete.getId());
         trainingCommentService.addMySessionComment(athlete.getId(), second.getId(), "Drugi lepszy");
-        CalendarRangeDto coachView = adminTrainingCalendarService.getRangeForAthlete(
-            coach.getId(), athlete.getId(), start, start.plusDays(1));
+        CalendarRangeDto coachView = adminTrainingCalendarService.getRangeForAthlete(athlete.getId(), start, start.plusDays(1));
         assertEquals(2, coachView.reservations().size());
         assertTrue(coachView.reservations().stream().allMatch(ReservationOverlayDto::hasUnreadActivity));
     }

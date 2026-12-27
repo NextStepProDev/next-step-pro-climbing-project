@@ -119,21 +119,17 @@ public class User {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    // "Read" marker for admin notifications about new reservations (panel badge);
-    // unused for regular users. A fresh account = nothing unread from before registration.
-    @Column(name = "admin_reservations_seen_at", nullable = false)
-    private Instant adminReservationsSeenAt = Instant.now();
-
-    // "Read" marker for admin notifications about newly confirmed accounts (panel badge);
-    // unused for regular users. Its own marker rather than sharing the reservations one, because
-    // a different tab clears it.
-    @Column(name = "admin_users_seen_at", nullable = false)
-    private Instant adminUsersSeenAt = Instant.now();
-
     // Coach-designated athlete: unlocks the personal training calendar.
     // Toggled by admin; switching off hides the calendar but keeps its data.
     @Column(name = "is_athlete", nullable = false)
     private boolean athlete = false;
+
+    // When anybody on the team last opened this athlete's training calendar; null = never. Shared
+    // by all admins. Written only by UserRepository#markCalendarSeenByTeam: saving a stale User
+    // must not move it back.
+    @Column(name = "calendar_seen_by_team_at", insertable = false, updatable = false)
+    @Nullable
+    private Instant calendarSeenByTeamAt;
 
     // Explicit consent to processing training-calendar data (GDPR art. 9(2)(a)): weigh-ins,
     // weight goals, RPE and post-session feedback. NULL = not given; the timestamp itself is
@@ -251,20 +247,8 @@ public class User {
         return updatedAt;
     }
 
-    public Instant getAdminReservationsSeenAt() {
-        return adminReservationsSeenAt;
-    }
-
-    public void markAdminReservationsSeen() {
-        this.adminReservationsSeenAt = Instant.now();
-    }
-
-    public Instant getAdminUsersSeenAt() {
-        return adminUsersSeenAt;
-    }
-
-    public void markAdminUsersSeen() {
-        this.adminUsersSeenAt = Instant.now();
+    public @Nullable Instant getCalendarSeenByTeamAt() {
+        return calendarSeenByTeamAt;
     }
 
     public boolean isAdmin() {

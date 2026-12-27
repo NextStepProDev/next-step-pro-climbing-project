@@ -96,7 +96,7 @@ class CoachConsentGateIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldShowThePlanButNotWhatTheAthleteSaidAboutTheirBody() {
-        CalendarRangeDto range = coachSide.getRangeForAthlete(coach.getId(), athlete.getId(), day, day);
+        CalendarRangeDto range = coachSide.getRangeForAthlete(athlete.getId(), day, day);
 
         assertTrue(range.healthDataHidden(), "The screen has to be able to say why");
         PersonalTrainingDto entry = range.trainings().getFirst();
@@ -138,7 +138,7 @@ class CoachConsentGateIntegrationTest extends BaseIntegrationTest {
     void shouldOpenEverythingAgainOnceTheAthleteConsents() {
         calendar.grantConsent(athlete.getId());
 
-        CalendarRangeDto range = coachSide.getRangeForAthlete(coach.getId(), athlete.getId(), day, day);
+        CalendarRangeDto range = coachSide.getRangeForAthlete(athlete.getId(), day, day);
         assertFalse(range.healthDataHidden());
         assertEquals(8, range.trainings().getFirst().rpe());
         assertEquals(1, coachSide.getComments(coach.getId(), completedId).size());

@@ -126,7 +126,7 @@ record WaitlistAdminEntryDto(
     String status,
     @Nullable Instant confirmationDeadline,
     Instant joinedAt,
-    // True in the global "Waitlists" view when this entry joined after the admin's previous
+    // True in the global "Waitlists" view when this entry joined after the team's previous
     // read (one of the joins the reservations-tab badge was alerting about). Always false in
     // the per-slot / per-event waitlist views.
     boolean isNew
@@ -264,7 +264,7 @@ record ReservationAdminDto(
     @Nullable LocalDate eventStartDate,
     @Nullable LocalDate eventEndDate,
     @Nullable UUID eventId,
-    // True when this reservation was created after the admin's previous "read" marker
+    // True when this reservation was created after the team's previous "read" marker
     // (i.e. it is one of the reservations the navbar/tab badge was alerting about).
     // Always false for past / by-date listings and for admin-created reservations.
     boolean isNew
@@ -311,9 +311,9 @@ record AdminNotificationsDto(
     // same marker as newReservations; entering the Reservations tab resets both
     int newWaitlistEntries,
     // Athlete training-calendar activity (new trainings/completions/comments)
-    // across all athletes, per this admin's read markers (training_calendar_reads)
+    // across all athletes nobody on the team has looked at (users.calendar_seen_by_team_at)
     long athleteActivity,
-    // Accounts confirmed since last "read" — its own marker (admin_users_seen_at), cleared by
+    // Accounts confirmed since last "read" — its own marker, cleared by
     // opening the Users list, not the Reservations tab
     int newUsers,
     // Closed sessions with no payer named (see UnassignedSessionCounter). A STATE count with no
@@ -321,7 +321,7 @@ record AdminNotificationsDto(
     int unassignedSessions,
     // Clients asking to move a booked term — a STATE count like pendingRequests: lit until answered
     int pendingReschedules,
-    // Conversations with a message nobody on the team has read. Shared, not per admin
+    // Conversations with a message nobody on the team has read
     // (contact_conversations.staff_read_at): opening the conversation or replying clears it
     int unreadMessages
 ) {}

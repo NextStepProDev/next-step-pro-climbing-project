@@ -420,10 +420,8 @@ class TrainingCalendarServiceTest {
     void shouldFlagFreshAthleteBookingAsNewOnlyInCoachView() {
         // Given: coach last looked a week ago; since then the athlete booked a slot,
         // an admin added a manual booking, and one booking predates the visit
-        UUID adminId = UUID.randomUUID();
         Instant seen = Instant.now().minusSeconds(7 * 24 * 3600);
-        when(readRepository.findByUserIdAndAthleteId(adminId, athleteId))
-            .thenReturn(Optional.of(readWithSeenAt(seen)));
+        setField(athlete, "calendarSeenByTeamAt", seen);
 
         LocalDate from = LocalDate.now();
         LocalDate to = from.plusDays(6);
@@ -438,7 +436,7 @@ class TrainingCalendarServiceTest {
             .thenReturn(List.of(byAthlete, byAdmin, oldBooking));
 
         // When
-        CalendarRangeDto range = service.getRangeForAthlete(adminId, athleteId, from, to);
+        CalendarRangeDto range = service.getRangeForAthlete(athleteId, from, to);
 
         // Then — only the athlete's fresh booking carries the unread dot
         assertEquals(3, range.reservations().size());
@@ -471,25 +469,23 @@ class TrainingCalendarServiceTest {
 
     @Test
     void shouldIncludeNewReservationsInTotalActivity() {
-        UUID adminId = UUID.randomUUID();
-        when(reservationRepository.countNewReservationsPerAthlete(adminId))
+        when(reservationRepository.countNewReservationsPerAthlete())
             .thenReturn(List.of(new AthleteActivityCount(athleteId, 2)));
 
-        assertEquals(2L, service.getTotalAthleteActivity(adminId));
+        assertEquals(2L, service.getTotalAthleteActivity());
     }
 
     @Test
     void shouldSumEveryActivitySourceIntoTheBadge() {
         // Given: the same athlete has unread activity of three different kinds
-        UUID adminId = UUID.randomUUID();
-        when(trainingRepository.countNewAthleteTrainingsPerAthlete(adminId))
+        when(trainingRepository.countNewAthleteTrainingsPerAthlete())
             .thenReturn(List.of(new AthleteActivityCount(athleteId, 2)));
-        when(trainingRepository.countNewCompletionsPerAthlete(adminId))
+        when(trainingRepository.countNewCompletionsPerAthlete())
             .thenReturn(List.of(new AthleteActivityCount(athleteId, 1)));
-        when(commentRepository.countNewAthleteCommentsPerAthlete(adminId)).thenReturn(List.of());
+        when(commentRepository.countNewAthleteCommentsPerAthlete()).thenReturn(List.of());
 
         // When / Then
-        assertEquals(3L, service.getTotalAthleteActivity(adminId));
+        assertEquals(3L, service.getTotalAthleteActivity());
     }
 
     /**
@@ -498,11 +494,10 @@ class TrainingCalendarServiceTest {
      */
     @Test
     void shouldNotReadTheRosterJustToComputeTheBadge() {
-        UUID adminId = UUID.randomUUID();
-        when(trainingRepository.countNewAthleteTrainingsPerAthlete(adminId))
+        when(trainingRepository.countNewAthleteTrainingsPerAthlete())
             .thenReturn(List.of(new AthleteActivityCount(athleteId, 2)));
 
-        service.getTotalAthleteActivity(adminId);
+        service.getTotalAthleteActivity();
 
         verify(userRepository, never()).findAllByAthleteTrueOrderByFirstNameAscLastNameAsc();
     }
