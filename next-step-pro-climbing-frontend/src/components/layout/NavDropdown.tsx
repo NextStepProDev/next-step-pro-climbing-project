@@ -61,7 +61,7 @@ export function NavDropdown({ label, links, open, onOpenChange, isLinkActive, he
         aria-controls={open ? panelId : undefined}
         data-nav-active={active || undefined}
         className={clsx(
-          "flex items-center gap-1 px-3 whitespace-nowrap py-1.5 rounded-lg text-base font-semibold tracking-wide transition-all duration-150 active:scale-95",
+          "flex items-center gap-1 px-2 min-[1400px]:px-3 whitespace-nowrap py-1.5 rounded-lg text-base font-semibold tracking-wide transition-all duration-150 active:scale-95",
           active || open
             ? "text-surface-100"
             : "text-surface-400 hover:bg-surface-800/60 hover:text-surface-200",
