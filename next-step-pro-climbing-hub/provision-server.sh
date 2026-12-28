@@ -84,12 +84,16 @@ if [[ ! -f /etc/nsp-backup.env ]]; then
 # Healthchecks.io ping URL for the nightly backup (see SERVER-SETUP.md).
 # Uncomment and paste the check URL — no trailing slash:
 #HEALTHCHECK_URL="https://hc-ping.com/<uuid>"
+# Write-only link to the Oracle bucket (see SERVER-SETUP.md). Ends with /o/:
+#OFFSITE_URL="https://objectstorage.<region>.oraclecloud.com/p/<token>/n/<namespace>/b/<bucket>/o/"
 ENVEOF
 fi
 chmod 600 /etc/nsp-backup.env
 echo "    backup: /usr/local/bin/nsp-backup.sh, cron 0 3 * * *, logrotate weekly"
 grep -q '^HEALTHCHECK_URL=' /etc/nsp-backup.env \
   || echo "    NOTE: /etc/nsp-backup.env has no HEALTHCHECK_URL - a failed backup will be silent"
+grep -q '^OFFSITE_URL=' /etc/nsp-backup.env \
+  || echo "    NOTE: /etc/nsp-backup.env has no OFFSITE_URL - no Oracle copy, the one this server cannot delete"
 
 # ---------------------------------------------------------------------------
 log "6/7 Cloudflare origin firewall (script + systemd service)"
@@ -111,7 +115,7 @@ cat <<'EOF'
   1. ~/nsp-app/            -> docker-compose.prod.yml (from the hub/ repo) + .env (from the password manager)
   2. ~/nginx-proxy-manager/ -> compose + data/ + letsencrypt/ (from the old server or re-issue)
   3. rclone config         -> /root/.config/rclone/rclone.conf (GDrive token + crypt passwords)
-  3b. backup monitoring    -> /etc/nsp-backup.env: HEALTHCHECK_URL (healthchecks.io), chmod 600
+  3b. backup monitoring    -> /etc/nsp-backup.env: HEALTHCHECK_URL (healthchecks.io) and OFFSITE_URL (Oracle), chmod 600
   4. backup seed           -> sudo rclone copy gdrive-crypt: /backups   (optional: gives a local copy to restore from)
   5. bring up NPM (first):   cd ~/nginx-proxy-manager && docker compose up -d
   6. bring up the app:       cd ~/nsp-app && docker compose -f docker-compose.prod.yml up -d

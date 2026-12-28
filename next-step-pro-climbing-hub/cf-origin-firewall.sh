@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# cf-origin-firewall.sh — port 443 answers Cloudflare only, port 81 nobody.
+# cf-origin-firewall.sh — ports 80 and 443 answer Cloudflare only, port 81 nobody.
 #
 # Without it, anyone who knows the server's address talks to Nginx Proxy Manager
 # directly, skips everything Cloudflare does in front of it, and picks their own
@@ -18,8 +18,9 @@
 # Traffic from the server itself (deploy smoke tests, an SSH tunnel to the NPM
 # panel on :81) goes through OUTPUT, not FORWARD, and is not affected.
 #
-# Port 80 is left open on purpose: NPM only redirects there, and it keeps the
-# Let's Encrypt renewal safe.
+# Port 80 was open until 2026-12-28. NPM renews certificates through it (http-01), but
+# the names resolve to Cloudflare, so Let's Encrypt reaches it through Cloudflare too.
+# A host whose DNS record is NOT proxied would stop renewing.
 #
 # The Cloudflare ranges come from /etc/cf-origin-firewall/cloudflare-v4.txt,
 # installed by setup-cf-origin-firewall.sh from cloudflare-v4.txt in this
@@ -36,7 +37,7 @@ set -euo pipefail
 
 RANGES_FILE="/etc/cf-origin-firewall/cloudflare-v4.txt"
 CHAIN="NSP-ORIGIN"
-CLOUDFLARE_PORT=443
+CLOUDFLARE_PORTS=(80 443)
 CLOSED_PORT=81
 # Cloudflare publishes 15 IPv4 ranges (checked 2026-12-22). Fewer than 10 means the
 # list was cut or parsed wrong — better no change than a site closed to all.
@@ -52,7 +53,7 @@ if [[ "${1:-}" == "--remove" ]]; then
   while iptables -D DOCKER-USER -j "${CHAIN}" 2>/dev/null; do :; done
   iptables -F "${CHAIN}" 2>/dev/null || true
   iptables -X "${CHAIN}" 2>/dev/null || true
-  echo "==> Origin firewall removed: port 443 AND the NPM panel on ${CLOSED_PORT} are open to everyone."
+  echo "==> Origin firewall removed: ports ${CLOUDFLARE_PORTS[*]} AND the NPM panel on ${CLOSED_PORT} are open to everyone."
   exit 0
 fi
 
@@ -84,15 +85,17 @@ fi
 
 iptables -N "${CHAIN}" 2>/dev/null || true
 iptables -F "${CHAIN}"
-for range in "${RANGES[@]}"; do
-  iptables -A "${CHAIN}" -p tcp -m conntrack --ctstate DNAT --ctdir ORIGINAL \
-    --ctorigsrc "${range}" --ctorigdstport "${CLOUDFLARE_PORT}" -j RETURN
+for port in "${CLOUDFLARE_PORTS[@]}"; do
+  for range in "${RANGES[@]}"; do
+    iptables -A "${CHAIN}" -p tcp -m conntrack --ctstate DNAT --ctdir ORIGINAL \
+      --ctorigsrc "${range}" --ctorigdstport "${port}" -j RETURN
+  done
 done
-for port in "${CLOUDFLARE_PORT}" "${CLOSED_PORT}"; do
+for port in "${CLOUDFLARE_PORTS[@]}" "${CLOSED_PORT}"; do
   iptables -A "${CHAIN}" -p tcp -m conntrack --ctstate DNAT --ctdir ORIGINAL \
     --ctorigdstport "${port}" -j DROP
 done
 
 iptables -C DOCKER-USER -j "${CHAIN}" 2>/dev/null || iptables -I DOCKER-USER 1 -j "${CHAIN}"
 
-echo "==> Origin firewall: ${CLOUDFLARE_PORT} only from ${#RANGES[@]} Cloudflare ranges, ${CLOSED_PORT} closed, 80 open."
+echo "==> Origin firewall: ${CLOUDFLARE_PORTS[*]} only from ${#RANGES[@]} Cloudflare ranges, ${CLOSED_PORT} closed."

@@ -12,7 +12,7 @@ Warstwę systemową stawia automat `provision-server.sh`; sekrety i dane wgrywa 
 | `docker-compose.prod.yml` | kopiuj na serwer | repo (`hub/`) |
 | `.env` (hasła DB/JWT/mail/OAuth) | ręcznie | **manager haseł** |
 | `rclone.conf` (token GDrive + hasła crypt) | ręcznie | **manager haseł / stary serwer** |
-| `/etc/nsp-backup.env` (`HEALTHCHECK_URL`) | ręcznie | **manager haseł / healthchecks.io** |
+| `/etc/nsp-backup.env` (`HEALTHCHECK_URL`, `OFFSITE_URL`) | ręcznie | **manager haseł / healthchecks.io / sekcja E** |
 | NPM `data/` + `letsencrypt/` (proxy hosty + certy) | kopiuj lub re-issue | stary serwer / Let's Encrypt |
 | Dane: baza + wolumen uploadów | pg_dump/restore + tar | stary serwer / backup GDrive |
 
@@ -20,8 +20,8 @@ Warstwę systemową stawia automat `provision-server.sh`; sekrety i dane wgrywa 
 
 - **`provision-server.sh`** — orkiestrator całości (idempotentny, `sudo bash`)
 - **`setup-swap.sh`** — 2 GB swap, swappiness 10
-- **`nsp-backup.sh`** + **`nsp-backup.logrotate`** — codzienny backup: `pg_dump` + tar uploadów (tylko gdy pliki się zmieniły, najrzadziej co 30 dni) → `rclone copy` na zaszyfrowany Google Drive (`gdrive-crypt:`). Retencja **7 dni lokalnie, 40 dni na GDrive, 90 dni dla ręcznych zrzutów w `/backups/milestones`** (archiwa starzeją się niezależnie; najnowsze archiwum plików zostaje lokalnie zawsze). Wszystkie trzy liczby są obietnicą w polityce prywatności. Każdy artefakt jest weryfikowany przed nadaniem właściwej nazwy, a wynik przebiegu raportowany do healthchecks.io. Cron root `0 3 * * *`. **Odtwarzanie: `RESTORE.md`.**
-- **`cf-origin-firewall.sh`** + **`cf-origin-firewall.service`** + **`cloudflare-v4.txt`** — hardening: port 443 tylko z zakresów IP Cloudflare, 81 (panel NPM) zablokowany, 80 otwarty (renewal certów; NPM tylko tam przekierowuje). Własny łańcuch `NSP-ORIGIN` wpięty w `DOCKER-USER`, dopasowanie `--ctstate DNAT`, żeby nie łapać wyjścia backendu na HTTPS (Google OAuth). Wraca po restarcie maszyny i Dockera.
+- **`nsp-backup.sh`** + **`nsp-backup.logrotate`** — codzienny backup: `pg_dump` + tar uploadów (tylko gdy pliki się zmieniły, najrzadziej co 30 dni) → `rclone copy` na zaszyfrowany Google Drive (`gdrive-crypt:`) i druga zaszyfrowana kopia do Oracle Object Storage, której serwer nie może skasować (sekcja E). Retencja **7 dni lokalnie, 40 dni na GDrive, 90 dni dla ręcznych zrzutów w `/backups/milestones`** (archiwa starzeją się niezależnie; najnowsze archiwum plików zostaje lokalnie zawsze). Wszystkie trzy liczby są obietnicą w polityce prywatności. Każdy artefakt jest weryfikowany przed nadaniem właściwej nazwy, a wynik przebiegu raportowany do healthchecks.io. Cron root `0 3 * * *`. **Odtwarzanie: `RESTORE.md`.**
+- **`cf-origin-firewall.sh`** + **`cf-origin-firewall.service`** + **`cloudflare-v4.txt`** — hardening: porty 80 i 443 tylko z zakresów IP Cloudflare, 81 (panel NPM) zablokowany. Odnawianie certów idzie przez port 80, ale przez Cloudflare, więc rekord DNS musi być „proxied”. Własny łańcuch `NSP-ORIGIN` wpięty w `DOCKER-USER`, dopasowanie `--ctstate DNAT`, żeby nie łapać wyjścia backendu na HTTPS (Google OAuth). Wraca po restarcie maszyny i Dockera.
   - **Instaluje go `setup-cf-origin-firewall.sh`, przy każdym Deployu** (od 22.12.2026) i z `provision-server.sh`. Nieudana instalacja to `WARN: origin firewall` w logu, **nie czerwony Deploy**; stare reguły wtedy zostają.
   - **Lista adresów jest w `cloudflare-v4.txt`, nie w nginx**: nginx aplikacji stoi za NPM i nigdy nie widzi adresu Cloudflare. Co poniedziałek porównuje ją `.github/workflows/cloudflare-ips.yml`; czerwony przebieg = poprawić plik, podbić `VERSION`, Deploy.
   - **Wyłączenie awaryjne:** `sudo /usr/local/sbin/cf-origin-firewall.sh --remove` — do restartu maszyny lub Dockera albo następnego Deployu. ⚠️ Otwiera też panel NPM na 81. Na trwałe: najpierw `sudo systemctl disable --now cf-origin-firewall`. Z powrotem: `sudo systemctl enable cf-origin-firewall && sudo systemctl restart cf-origin-firewall`.
@@ -93,7 +93,8 @@ Backend przez Flyway zwaliduje odtworzony schemat (żadnych migracji do wykonani
 
 ## C. Odtworzenie z BACKUPU (gdy starego serwera już nie ma)
 
-Backupy są na Google Drive (`gdrive-crypt:`), zaszyfrowane, **90 ostatnich dni**.
+Backupy są na Google Drive (`gdrive-crypt:`), zaszyfrowane, **40 ostatnich dni**. Gdy tam ich nie ma
+(np. po włamaniu), druga kopia jest w Oracle: `RESTORE.md`, sekcja 1a.
 
 **Pełny runbook odtwarzania (z weryfikacją i ćwiczeniem na tymczasowym kontenerze):
 [`RESTORE.md`](./RESTORE.md).** Poniżej sam skrót do postawienia nowego serwera.
@@ -149,3 +150,32 @@ logrotate -d /etc/logrotate.d/nsp-backup 2>&1 | tail -3
 - **Cloudflare proxy ON** → cutover = zmiana rekordu A na nowe IP (TTL nieistotny, edge przełącza się od razu). Origin przyjmuje 443 tylko od Cloudflare (firewall).
 - **A1 to ARM** — obrazy z GHCR muszą być multi-arch (CI z `platforms: linux/amd64,linux/arm64`).
 - **Obraz A1 nie ma `cron`** domyślnie — `provision-server.sh` go instaluje.
+
+---
+
+## E. Druga kopia w Oracle Object Storage
+
+Token Google Drive leży na serwerze i może kasować kopie. Do Oracle serwer ma tylko link, który
+**dopisuje**: nie czyta, nie listuje i nie kasuje. Dodatkowo przez 39 dni kasowania odmawia sam magazyn.
+
+Wszystko klika się w panelu Oracle, w tym samym regionie co serwer:
+
+1. **Bucket:** Storage → Buckets → Create bucket. Nazwa `nsp-backup`, tier Standard, bez wersjonowania
+   (wersjonowanie wyklucza blokadę kasowania), widoczność Private.
+2. **Blokada kasowania:** bucket → Policies → Retention rules → Create rule. Time-bound, **39 dni**.
+   ⚠️ **NIE zaznaczać „Enable retention rule lock”**: zamkniętej reguły nie cofnie nikt, także Oracle.
+3. **Zgoda dla usługi:** Identity & Security → Policies → Create policy, w compartmencie root:
+   `Allow service objectstorage-<region> to manage object-family in compartment <compartment>`
+   (gdy bucket leży w root: `in tenancy`). Bez niej punkt 4 nie działa.
+4. **Kasowanie po 40 dniach:** bucket → Policies → Lifecycle policy rules → Create rule. Target Objects,
+   action Delete, **40 dni**, Enabled. Tyle obiecuje polityka prywatności.
+5. **Link do zapisu:** bucket → Management → Pre-authenticated requests → Create. Target Bucket, dostęp
+   **Permit object writes**, bez listowania, data ważności za kilka lat. ⚠️ Adres widać **tylko raz**.
+6. **Na serwerze**, w `/etc/nsp-backup.env` (chmod 600), adres razem z końcowym `/o/`:
+   `OFFSITE_URL="https://objectstorage.<region>.oraclecloud.com/p/…/n/…/b/nsp-backup/o/"`
+
+- Link jest sekretem: kto go zna, może zapychać bucket. Dlatego w Billing → Budgets warto mieć
+  alert na małą kwotę (darmowe jest 20 GB). Link unieważnia się w panelu
+  (punkt 5), a kopie zostają.
+- **Datę ważności linku wpisz do kalendarza.** Po niej każda kopia kończy się alarmem healthchecks.io.
+- Konto Oracle ma mieć drugi składnik logowania: to ono jest teraz ostatnią linią.

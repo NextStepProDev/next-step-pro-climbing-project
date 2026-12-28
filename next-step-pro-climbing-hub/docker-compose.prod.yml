@@ -92,6 +92,14 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    # Java runs as its own user on port 8080 and needs no capability. It writes to the uploads
+    # volume and to /tmp (Tomcat, uploads in progress), nowhere else, so a taken-over process
+    # cannot leave anything in the image's files.
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
     logging:
       driver: "json-file"
       options:
