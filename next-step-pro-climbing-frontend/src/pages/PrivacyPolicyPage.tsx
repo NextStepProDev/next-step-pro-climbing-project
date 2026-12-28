@@ -4,8 +4,8 @@ import { useLocation } from 'react-router-dom'
 import { useThemeLogo } from '../hooks/useThemeLogo'
 import { CONTACT } from '../constants/contact'
 
-const LAST_UPDATED_PL = '27 grudnia 2026'
-const LAST_UPDATED_EN = '27 December 2026'
+const LAST_UPDATED_PL = '28 grudnia 2026'
+const LAST_UPDATED_EN = '28 December 2026'
 
 export function PrivacyPolicyPage() {
   const { i18n } = useTranslation()
@@ -460,7 +460,7 @@ function PrivacyPolicyPl({ logo }: { logo: string }) {
             </p>
             <p>
               <span className="text-surface-200 font-medium">Kopie zapasowe</span> — dobowe kopie bazy i przesłanych plików (np. zdjęć,
-              materiałów i załączników) są przechowywane przez 7 dni na serwerze i do 40 dni w zaszyfrowanym archiwum na Google Drive. Dodatkowo przed dużymi
+              materiałów i załączników) są przechowywane przez 7 dni na serwerze i do 40 dni w zaszyfrowanych archiwach na Google Drive i w Oracle Cloud. Dodatkowo przed dużymi
               zmianami technicznymi (np. aktualizacją bazy danych) wykonujemy jednorazową kopię, przechowywaną do
               90 dni. Po tych terminach kopie są usuwane automatycznie i trwale (nie trafiają do kosza). Oznacza to,
               że usunięte dane i pliki mogą pozostawać w kopiach najdłużej przez 40 dni, a jeśli w tym okresie
@@ -523,7 +523,7 @@ function PrivacyPolicyPl({ logo }: { logo: string }) {
           <div className="space-y-3">
             <InfoItem
               title="Oracle Cloud Infrastructure (EOG)"
-              description="Serwer aplikacji i baza danych zlokalizowane w regionie europejskim (Frankfurt, Niemcy)."
+              description="Serwer aplikacji, baza danych i zaszyfrowane kopie zapasowe zlokalizowane w regionie europejskim (Frankfurt, Niemcy)."
             />
             <InfoItem
               title="Zewnętrzny dostawca poczty e-mail (SMTP)"
@@ -552,7 +552,7 @@ function PrivacyPolicyPl({ logo }: { logo: string }) {
               zapasowe na Google Drive) i Cloudflare — dostawców z siedzibą w USA — niektóre dane mogą być
               przetwarzane poza EOG.
               Kopia zapasowa obejmuje całą bazę i przesłane pliki, a więc również dane kalendarza treningowego; jest zaszyfrowana
-              przed wysłaniem i trafia na prywatny, niepubliczny dysk.
+              przed wysłaniem i trafia na prywatny, niepubliczny dysk Google Drive, a druga zaszyfrowana kopia zostaje w EOG.
               Transfer odbywa się na podstawie programu EU‑US Data Privacy Framework (Google i Cloudflare są certyfikowane)
               oraz standardowych klauzul umownych zatwierdzonych przez Komisję Europejską (SCC), które zapewniają
               odpowiedni poziom ochrony. Kopię stosowanych zabezpieczeń możesz uzyskać, kontaktując się ze mną.
@@ -1031,7 +1031,7 @@ function PrivacyPolicyEn({ logo }: { logo: string }) {
             </p>
             <p>
               <span className="text-surface-200 font-medium">Backups</span> — daily backups of the database and of uploaded files
-              (such as photos, materials and attachments) are kept for 7 days on the server and for up to 40 days in an encrypted archive on Google Drive. In addition, before major
+              (such as photos, materials and attachments) are kept for 7 days on the server and for up to 40 days in encrypted archives on Google Drive and in Oracle Cloud. In addition, before major
               technical changes (such as a database upgrade) we take a one-off backup, kept for up to 90 days. After
               these periods backups are deleted automatically and permanently (they do not go to a trash folder).
               This means deleted data and files may persist in backups for up to 40 days, or — if a backup
@@ -1094,7 +1094,7 @@ function PrivacyPolicyEn({ logo }: { logo: string }) {
           <div className="space-y-3">
             <InfoItem
               title="Oracle Cloud Infrastructure (EEA)"
-              description="Application server and database located in the European region (Frankfurt, Germany)."
+              description="Application server, database and encrypted backups located in the European region (Frankfurt, Germany)."
             />
             <InfoItem
               title="External e-mail provider (SMTP)"
@@ -1122,7 +1122,7 @@ function PrivacyPolicyEn({ logo }: { logo: string }) {
               The server and database remain within the EEA. For Google services (Google sign-in and backups on
               Google Drive) and Cloudflare — providers based in the USA — some data may be processed outside the EEA. The backup
               covers the whole database and the uploaded files, and therefore training-calendar data as well; it is encrypted before
-              upload and kept on a private, non-public drive. Such
+              upload and kept on a private, non-public Google Drive, and a second encrypted copy stays within the EEA. Such
               transfers rely on the EU‑US Data Privacy Framework (Google and Cloudflare are certified) and the Standard
               Contractual Clauses approved by the European Commission (SCC), which ensure an adequate level of
               protection. You can obtain a copy of the safeguards in place by contacting me.

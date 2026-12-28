@@ -573,7 +573,7 @@ Frontend: Vitest (najgęściej w `components/training/`), TypeScript i ESLint mu
 
 📄 **Dział mieszka w `docs/OPERATIONS.md`** (sekcja „CI: obrazy pakują artefakt”) — `app.jar` i `dist/` powstają w jobach testów i jadą artefaktem do joba `docker`, więc `docker build` lokalnie NIE jest samowystarczalny. **Otwórz go, zanim ruszysz `.github/workflows/`, Dockerfile, `.dockerignore` albo `processResources`/wersjonowanie w `build.gradle`.**
 
-**Akcje GitHub przypięte do SHA** (`uses: owner/action@<sha> # vX.Y.Z`; Dependabot podbija oba) — tag można przestawić na cudzy kod, a `appleboy/ssh-action` dostaje klucz do serwera. Token domyślnie tylko do odczytu (`packages`/`security-events: write` wyłącznie w jobach `docker`); wersja z formularza Deploy idzie przez `env:` i musi wyglądać jak tag obrazu. Kontenery w `docker-compose.prod.yml` mają `no-new-privileges`. Nowa akcja — od razu z SHA.
+**Akcje GitHub przypięte do SHA** (`uses: owner/action@<sha> # vX.Y.Z`; Dependabot podbija oba) — tag można przestawić na cudzy kod, a `appleboy/ssh-action` dostaje klucz do serwera. Token domyślnie tylko do odczytu (`packages`/`security-events: write` wyłącznie w jobach `docker`); wersja z formularza Deploy idzie przez `env:` i musi wyglądać jak tag obrazu. Kontenery w `docker-compose.prod.yml` mają `no-new-privileges`. ⚠️ Backend ma dodatkowo system plików tylko do odczytu: pisać wolno wyłącznie do `/app/uploads` i `/tmp` (256 MB), lokalnie tego nie widać. Nowa akcja — od razu z SHA.
 
 **Przed pushem:**
 - backend — **pełne** `./gradlew test`, nie `compileJava` (zmiana sygnatury psuje kompilację testów)

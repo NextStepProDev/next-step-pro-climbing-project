@@ -6,8 +6,9 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-nextsteppro}
       POSTGRES_USER: ${POSTGRES_USER:-nextsteppro}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nextsteppro_dev}
+    # 127.0.0.1 in all three: this computer only, not everyone on the same Wi-Fi
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       # ⚠️ PATH AND NAME CHANGED TOGETHER WITH IMAGE 18 — one without the other loses data.
       # The postgres:18 image moved PGDATA to /var/lib/postgresql/18/docker, and the declared
@@ -28,8 +29,8 @@ services:
     image: mailhog/mailhog:latest
     container_name: nsp-mailhog-dev
     ports:
-      - "1025:1025"  # SMTP
-      - "8025:8025"  # Web UI
+      - "127.0.0.1:1025:1025"  # SMTP
+      - "127.0.0.1:8025:8025"  # Web UI
 
 volumes:
   postgres_data_dev_pg18:

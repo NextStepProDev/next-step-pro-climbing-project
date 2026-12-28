@@ -1,6 +1,6 @@
-name: Cloudflare IP ranges
+name: Weekly server checks
 
-# Once a week: are the ranges the origin firewall lets in still Cloudflare's?
+# Job 1, once a week: are the ranges the origin firewall lets in still Cloudflare's?
 # next-step-pro-climbing-hub/cloudflare-v4.txt vs https://www.cloudflare.com/ips-v4.
 # A range Cloudflare adds and we lack = error 522 for visitors routed through it;
 # a range it drops = an address still let in that is no longer Cloudflare's. A
@@ -9,7 +9,10 @@ name: Cloudflare IP ranges
 # Monday 05:00 UTC = 06:00 in Warsaw in winter, 07:00 in summer — beside the
 # Monday Dependabot review. Nothing is changed by this job: a mismatch is fixed by
 # hand in cloudflare-v4.txt, with a VERSION bump, then Deploy installs it.
-# The same job runs in the sibling projects (2026-12-22).
+# Job 2: did Nginx Proxy Manager, the first thing the internet talks to, get a release in the
+# last week? It is updated by hand and neither apt nor Dependabot sees it. A failed run is
+# the reminder; it goes green by itself a week later, updated or not.
+# The first job runs in the sibling projects (2026-12-22).
 on:
   schedule:
     - cron: '0 5 * * 1'
@@ -39,3 +42,22 @@ jobs:
             echo "::error::next-step-pro-climbing-hub/cloudflare-v4.txt differs from Cloudflare's list (+ = to add, - = to remove)."
             exit 1
           fi
+
+  npm-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Look for a Nginx Proxy Manager release from the last week
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          read -r tag published < <(gh api repos/NginxProxyManager/nginx-proxy-manager/releases/latest \
+            --jq '.tag_name + " " + .published_at')
+          [ -n "${published:-}" ] || { echo "No answer from GitHub"; exit 1; }
+          # Eight days, not seven: a scheduled run may start late.
+          if [ "$(date -d "$published" +%s)" -gt "$(date -d '8 days ago' +%s)" ]; then
+            echo "::error::Nginx Proxy Manager $tag came out on ${published%T*}. Update it on the server."
+            exit 1
+          fi
+          echo "OK: the newest is $tag from ${published%T*}, nothing new this week."

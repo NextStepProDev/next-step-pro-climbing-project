@@ -62,4 +62,4 @@ if iptables -S DOCKER-USER | grep -- '--dport 443 -j DROP' >/dev/null; then
   echo "==> Old rules removed; DOCKER-USER now only jumps to NSP-ORIGIN."
 fi
 
-echo "==> Origin firewall active: $(iptables -S NSP-ORIGIN | grep -c -- '-j RETURN') Cloudflare ranges on 443, 81 closed, 80 open."
+echo "==> Origin firewall active: ${COUNT} Cloudflare ranges on 80 and 443, 81 closed."

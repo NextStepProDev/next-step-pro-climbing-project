@@ -13,7 +13,15 @@ import { join } from 'node:path'
  */
 const NGINX = join(__dirname, '..', '..', 'nginx.conf')
 
-const REQUIRED = ['X-Content-Type-Options', 'Content-Security-Policy', 'Strict-Transport-Security']
+const REQUIRED = [
+  'X-Frame-Options',
+  'X-Content-Type-Options',
+  'Referrer-Policy',
+  'Content-Security-Policy',
+  'Strict-Transport-Security',
+  'Permissions-Policy',
+  'Cross-Origin-Opener-Policy',
+]
 
 function locations(source: string): { name: string; body: string }[] {
   const found: { name: string; body: string }[] = []
@@ -44,6 +52,16 @@ describe('nginx security headers', () => {
       .filter((l) => /\badd_header\b/.test(l.body))
       .flatMap((l) => REQUIRED.filter((h) => !l.body.includes(h)).map((h) => `${l.name}: missing ${h}`))
     expect(offenders).toEqual([])
+  })
+
+  // Hiding it would take the "sandbox" off private training files.
+  it('never hides the CSP the backend sends', () => {
+    expect(source).not.toMatch(/proxy_hide_header\s+Content-Security-Policy/i)
+  })
+
+  // The same inheritance trap as add_header: one of its own drops the whole server-level list.
+  it('hides duplicated backend headers only at server level', () => {
+    expect(locations(source).filter((l) => /\bproxy_hide_header\b/.test(l.body)).map((l) => l.name)).toEqual([])
   })
 
   // Without a kept-alive upstream every proxied request opened a new connection that nginx

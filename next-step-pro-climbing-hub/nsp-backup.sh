@@ -5,9 +5,11 @@
 #   1. pg_dump of the database   -> /backups/db/<date>.sql.gz
 #   2. tar of the uploads volume -> /backups/files/<date>.tar.gz — only when the
 #      uploads changed, or the newest archive is FILES_REFRESH_DAYS old
-#   3. upload to the encrypted Google Drive remote (gdrive-crypt:)
-#   4. prune: 7 days locally, 40 days on the remote, 90 days for /backups/milestones
-#      in both places — and the newest uploads archive is always kept locally
+#   3. upload to Oracle Object Storage, where nothing on this box can delete it
+#   4. upload to the encrypted Google Drive remote (gdrive-crypt:)
+#   5. prune: 7 days locally, 40 days on the remote, 90 days for /backups/milestones
+#      in both places — and the newest uploads archive is always kept locally. Oracle
+#      deletes its copies by itself after 40 days
 #
 # Every artefact is written as <name>.part, verified, and only then renamed.
 # A half-written dump therefore never occupies the name a restore would reach for.
@@ -65,13 +67,32 @@ MILESTONE_RETENTION_DAYS=90
 FILES_REFRESH_DAYS=30
 FILES_STATE="/var/lib/nsp-backup/files-state"
 
-# HEALTHCHECK_URL lives here, never in git — the URL is the credential.
-# Missing file = pings are skipped and the backup runs exactly as before.
+# The Google Drive token on this box can delete what it uploaded, so whoever takes the box
+# over can erase the database together with every copy. The Oracle bucket is reached with a
+# link that only writes (a pre-authenticated request, OFFSITE_URL below), and its retention
+# rule refuses to delete or overwrite an object for 39 days. The bucket's lifecycle rule
+# then deletes it at 40, the number the privacy policy states. Raising either needs the
+# policy rewritten, PL and EN.
+#
+# Every object name carries the time: an object cannot be overwritten, so a second run on
+# the same day under the same name would be refused.
+#
+# The uploads archive goes at most every OFFSITE_FILES_DAYS days. It is always made at least
+# every FILES_REFRESH_DAYS, so the bucket never runs out of one.
+OFFSITE_FILES_DAYS=7
+OFFSITE_STATE="/var/lib/nsp-backup/offsite-files-state"
+# Outside /backups, or an interrupted run would send its leftovers to Google Drive.
+OFFSITE_TMP="/var/lib/nsp-backup/offsite"
+
+# HEALTHCHECK_URL and OFFSITE_URL live here, never in git — each URL is the credential.
+# Missing HEALTHCHECK_URL = pings are skipped. Missing OFFSITE_URL = no Oracle copy, and a
+# WARN in the log every night.
 ENV_FILE="/etc/nsp-backup.env"
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$LOG"; }
 
 HEALTHCHECK_URL=""
+OFFSITE_URL=""
 # shellcheck source=/dev/null
 [ -r "$ENV_FILE" ] && . "$ENV_FILE"
 
@@ -81,6 +102,23 @@ ping_healthcheck() {
   [ -n "${HEALTHCHECK_URL}" ] || return 0
   curl -fsS -m 10 --retry 3 -o /dev/null "${HEALTHCHECK_URL}${1:-}" \
     || log "WARN: healthcheck ping '${1:-<success>}' failed — backup itself unaffected"
+}
+
+# send_offsite <local file> <object name>: encrypt with the passwords of gdrive-crypt: (so a
+# restore needs no second secret), then PUT. Names stay readable, contents do not.
+# Content-MD5 makes Oracle refuse a body damaged on the way. The URL goes in on stdin
+# because arguments are visible to every account in `ps`.
+send_offsite() {
+  local encrypted="${OFFSITE_TMP}/${2}.bin" md5 result=0
+  rm -rf "$OFFSITE_TMP"
+  rclone copyto "$1" "${REMOTE%:},remote=${OFFSITE_TMP},filename_encryption=off:${2}" \
+      --log-file="$LOG" --log-level ERROR \
+    && md5=$(openssl md5 -binary "$encrypted" | base64) \
+    && printf 'url = "%s/%s.bin"\n' "${OFFSITE_URL%/}" "$2" \
+      | curl -K - -fsS -m 1800 --retry 3 -o /dev/null -H "Content-MD5: ${md5}" -T "$encrypted" 2>>"$LOG" \
+    || result=1
+  rm -rf "$OFFSITE_TMP"
+  return "$result"
 }
 
 PINGED_FAIL=0
@@ -167,8 +205,54 @@ else
   log "Files unchanged since $(date -d "@${PREV_AT}" +%F 2>/dev/null || echo "${FILES_AGE_DAYS} days ago") — newest archive still current, not making another"
 fi
 
+# File names are dates, so sorting by name is sorting by age. Only names that start with a
+# year: the PRZED-ODTWORZENIEM-* archive RESTORE.md makes by hand sorts after every date and
+# would pass for the newest one forever.
+NEWEST_FILES=$(find "$FILES_DIR" -maxdepth 1 -name '20*.tar.gz' | sort | tail -1)
+
 # --------------------------------------------------------------------------
-# 3. Upload — copy, never sync
+# 3. Oracle — the copy this box cannot delete
+# --------------------------------------------------------------------------
+# A failure here is remembered and raised at the very end: it must not cost the Google
+# Drive copy or the prune, and the run must still count as failed.
+OFFSITE_FAILED=0
+if [ -z "$OFFSITE_URL" ]; then
+  log "WARN: no OFFSITE_URL in ${ENV_FILE} — no Oracle copy"
+else
+  STAMP=$(date +%Y-%m-%d-%H%M%S)
+  if send_offsite "$DB_BACKUP" "db/${STAMP}.sql.gz"; then
+    log "Oracle OK: db/${STAMP}.sql.gz.bin"
+  else
+    OFFSITE_FAILED=1
+    log "ERROR: Oracle upload of the database failed"
+  fi
+
+  SENT_NAME=""
+  SENT_AT=0
+  if [ -r "$OFFSITE_STATE" ]; then
+    read -r SENT_NAME SENT_AT < "$OFFSITE_STATE" || true
+  fi
+  case "$SENT_AT" in
+    ''|*[!0-9]*) SENT_NAME=""; SENT_AT=0 ;;
+  esac
+  # Half a day of slack: the run starts at 3:00 but gets here a few seconds earlier or later.
+  SENT_DAYS=$(( ( $(date +%s) - SENT_AT + 43200 ) / 86400 ))
+  FILES_NAME=$(basename "${NEWEST_FILES:-}")
+  if [ -n "$FILES_NAME" ] && [ "$FILES_NAME" != "$SENT_NAME" ] && [ "$SENT_DAYS" -ge "$OFFSITE_FILES_DAYS" ]; then
+    # The day in the name is the archive's own, not today's: a restore pairs it with a dump.
+    FILES_OBJECT="files/${FILES_NAME%.tar.gz}-sent-${STAMP}.tar.gz"
+    if send_offsite "$NEWEST_FILES" "$FILES_OBJECT"; then
+      printf '%s %s\n' "$FILES_NAME" "$(date +%s)" > "$OFFSITE_STATE"
+      log "Oracle OK: ${FILES_OBJECT}.bin"
+    else
+      OFFSITE_FAILED=1
+      log "ERROR: Oracle upload of the files archive failed"
+    fi
+  fi
+fi
+
+# --------------------------------------------------------------------------
+# 4. Google Drive — copy, never sync
 # --------------------------------------------------------------------------
 # `sync` mirrors the local directory, so the local prune below would delete the
 # remote copies too and the off-site archive could never outlive local retention.
@@ -177,7 +261,7 @@ log "Upload to ${REMOTE} (copy)"
 rclone copy /backups "$REMOTE" --exclude "*.part" --log-file="$LOG" --log-level INFO
 
 # --------------------------------------------------------------------------
-# 4. Prune — the two archives age independently
+# 5. Prune — the archives age independently
 # --------------------------------------------------------------------------
 log "Prune remote older than ${REMOTE_RETENTION_DAYS}d"
 # The exclude is the remote half of the milestone rule above. Without it the off-site
@@ -204,11 +288,12 @@ log "Prune local older than ${LOCAL_RETENTION_DAYS}d"
 find "$DB_DIR"    -name '*.sql.gz' -mtime "+${LOCAL_RETENTION_DAYS}" -delete
 # The newest uploads archive always stays, even past 7 days: while nothing changes it
 # IS the current copy, and a restore from this box alone (no Drive) must still have
-# one. File names are dates, so sorting by name is sorting by age.
-NEWEST_FILES=$(find "$FILES_DIR" -maxdepth 1 -name '*.tar.gz' | sort | tail -1)
+# one.
 find "$FILES_DIR" -name '*.tar.gz' -mtime "+${LOCAL_RETENTION_DAYS}" ! -path "${NEWEST_FILES:-/none}" -delete
 # Leftovers from failed runs: kept for inspection, but not forever.
 find "$DB_DIR" "$FILES_DIR" -name '*.part' -mtime "+${LOCAL_RETENTION_DAYS}" -delete
+
+[ "$OFFSITE_FAILED" -eq 0 ] || fail "The Oracle copy is incomplete (see above); the other copies are done"
 
 log "=== Backup done ==="
 ping_healthcheck

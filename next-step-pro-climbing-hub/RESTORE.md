@@ -29,6 +29,9 @@ Odtworzenie całego serwera od zera (Docker, NPM, firewall) — `SERVER-SETUP.md
   sprzed dużych zmian (`/backups/milestones`) — podniesienie którejkolwiek liczby wymaga
   poprawienia polityki (PL i EN).
 
+- **Trzecia kopia, w Oracle** (bucket `nsp-backup`, też 40 dni): baza co noc, pliki najwyżej raz
+  w tygodniu. Serwer umie tam tylko dopisywać, więc zostaje także po włamaniu. Jak ją odczytać: sekcja 1a.
+
 - Zdalny remote jest typu `crypt` — pliki są zaszyfrowane **przed** wysłaniem. Bez
   `/root/.config/rclone/rclone.conf` (hasła crypt) **nie odczytasz ich w żaden sposób**,
   także przez przeglądarkę Google Drive. Ten plik jest w managerze haseł; jeśli go nie ma,
@@ -77,6 +80,27 @@ sudo gunzip -c /backups/db/${DATE}.sql.gz | tail -20 | grep -q 'PostgreSQL datab
 sudo tar tzf /backups/files/${FILES_DATE}.tar.gz >/dev/null \
   && echo "OK: archiwum czytelne" || echo "UWAGA: archiwum uszkodzone — weź inną datę"
 ```
+
+### 1a. Gdy na Google Drive nic nie ma: kopia z Oracle
+
+Serwer nie ma prawa jej czytać, więc plik pobierasz w przeglądarce, z dowolnego komputera:
+
+1. Panel Oracle → Storage → Buckets → `nsp-backup` → Objects.
+2. Baza: `db/<data>-<godzina>.sql.gz.bin`. Pliki: `files/<dzień archiwum>-sent-<data wysłania>.tar.gz.bin`,
+   najnowsze z dniem archiwum nie późniejszym niż dzień bazy. Przy pliku trzy kropki → Download.
+3. Wgraj plik na serwer do pustego katalogu, np. `/home/ubuntu/z-oracle/`.
+   **Po włamaniu odtwarzaj na nowym serwerze**, nie na przejętym (`SERVER-SETUP.md`).
+4. Odszyfruj. Hasła są te same co do Google Drive, w `rclone.conf` z managera haseł:
+
+```bash
+# Nazwę podajesz BEZ końcówki .bin, rclone dokłada ją sam
+sudo rclone copyto \
+  "gdrive-crypt,remote=/home/ubuntu/z-oracle,filename_encryption=off:2026-12-29-030004.sql.gz" \
+  /backups/db/2026-12-29.sql.gz
+```
+
+Archiwum plików tak samo, do `/backups/files/<dzień archiwum>.tar.gz`. Dalej jak przy każdej
+kopii: sprawdzenie z sekcji 1, potem sekcje 2 i 3.
 
 ---
 

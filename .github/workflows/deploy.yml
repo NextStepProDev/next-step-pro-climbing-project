@@ -126,7 +126,7 @@ jobs:
               && sudo -n install -m 0644 ${{ secrets.DEPLOY_PATH }}/nsp-backup.logrotate /etc/logrotate.d/nsp-backup \
               && echo "Backup script + logrotate installed." \
               || echo "WARN: backup script install skipped/failed (check passwordless sudo)"
-            # Port 443 answers Cloudflare only (cf-origin-firewall.sh). On failure the previous rules
+            # Ports 80 and 443 answer Cloudflare only (cf-origin-firewall.sh). On failure the previous rules
             # stay and the site keeps working, so this warns instead of failing the deploy; check the
             # log for "WARN: origin firewall".
             mkdir -p ${{ secrets.DEPLOY_PATH }}/firewall
