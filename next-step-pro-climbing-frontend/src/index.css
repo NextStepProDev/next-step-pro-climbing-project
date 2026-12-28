@@ -190,6 +190,22 @@ textarea {
   }
 }
 
+/* A control that shrinks while pressed (`active:scale-*`) also shrinks away from under the
+   pointer near its edge: the release then landed beside it and the click was lost. While it is
+   pressed, an unseen layer keeps the full size. Such a control must not clip its content
+   (`overflow-hidden`), or the layer is cut off. In `base`, so that a utility (`absolute`,
+   `fixed`) still sets the position. */
+@layer base {
+  :where(a, button):where([class*="active:scale"]):active {
+    position: relative;
+  }
+  :where(a, button):where([class*="active:scale"]):active::before {
+    content: "";
+    position: absolute;
+    inset: calc(-6% - 6px);
+  }
+}
+
 /* Space Grotesk for headings (+ .font-display); body text stays on Inter */
 h1, h2, h3, h4, h5, h6, .font-display {
   font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
