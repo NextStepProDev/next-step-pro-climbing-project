@@ -45,6 +45,27 @@ test.describe('Golden Path', () => {
     expect(count).toBeGreaterThanOrEqual(3)
   })
 
+  // The link shrinks while pressed, so a click near its edge used to be released beside it and lost.
+  test('should follow a navbar link clicked right at its edge', async ({ page }) => {
+    await page.goto('/')
+    const link = page.locator('nav a[href="/calendar"]:visible').first()
+    await expect(link).toBeVisible()
+    // The click itself is checked, not the page behind it: loading that one is another matter.
+    await link.evaluate(el => el.addEventListener('click', event => {
+      event.preventDefault()
+      el.setAttribute('data-clicked', '')
+    }))
+    await page.evaluate(() => document.fonts.ready)
+    const box = (await link.boundingBox())!
+
+    await page.mouse.move(box.x + 1, box.y + box.height / 2)
+    await page.mouse.down()
+    // Fully shrunk first: released halfway, the link is still under the pointer.
+    await expect.poll(() => link.evaluate(el => getComputedStyle(el).scale)).toBe('0.95')
+    await page.mouse.up()
+    await expect(link).toHaveAttribute('data-clicked')
+  })
+
   test('should show footer', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('footer')).toBeVisible()
