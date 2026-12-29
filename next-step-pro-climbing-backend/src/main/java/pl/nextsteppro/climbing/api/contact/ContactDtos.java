@@ -20,6 +20,7 @@ import java.util.UUID;
  * ignored for a signed-in sender, whose account already says who they are.
  *
  * @param website honeypot: a field hidden from people and filled in by form-filling bots
+ * @param filledMs how long the form was on screen before Send, measured by the browser
  */
 record SendContactMessageRequest(
     // Laxer than an account's name ("Jan (tata Zosi)" is fine), but never an address: it goes into
@@ -30,6 +31,7 @@ record SendContactMessageRequest(
     @NotBlank @Size(max = ContactMessage.MAX_BODY_LENGTH) String body,
     boolean consent,
     @Nullable @Size(max = 200) String website,
+    @Nullable Long filledMs,
     @Nullable ContactContextType contextType,
     @Nullable UUID courseId,
     @Nullable LocalDate date,

@@ -26,7 +26,7 @@ class GuestNameTest {
     }
 
     private boolean accepted(String name) {
-        var request = new SendContactMessageRequest(name, "ola@example.com", "Dzień dobry", true, null, null, null, null, "pl");
+        var request = new SendContactMessageRequest(name, "ola@example.com", "Dzień dobry", true, null, 10_000L, null, null, null, "pl");
         return validator.validate(request).isEmpty();
     }
 }

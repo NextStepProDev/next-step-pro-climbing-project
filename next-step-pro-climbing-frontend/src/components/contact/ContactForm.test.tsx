@@ -69,6 +69,7 @@ describe('ContactForm', () => {
       email: 'ola@example.com',
       body: 'Ile osób w grupie?',
       consent: true,
+      filledMs: expect.any(Number),
       contextType: 'COURSE',
       courseId: 'c-1',
       date: undefined,

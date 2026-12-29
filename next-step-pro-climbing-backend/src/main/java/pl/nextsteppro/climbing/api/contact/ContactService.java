@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * The person's side of the "write to us" conversation: sending from the site, and reading the
@@ -48,6 +49,10 @@ public class ContactService {
     /** A calendar question is about a day somebody could be looking at, not any date at all. */
     private static final int CALENDAR_DAYS_BACK = 31;
     private static final int CALENDAR_YEARS_AHEAD = 2;
+    /** What spam through a public form carries. A bare domain or an e-mail address passes. */
+    private static final Pattern LINK = Pattern.compile("(?i)https?://|\\bwww\\.");
+    /** The shortest time a person needs to fill in the guest's form. */
+    static final long MIN_FILL_MS = 5_000;
 
     private final ContactConversationRepository conversationRepository;
     private final ContactMessageRepository messageRepository;
@@ -110,6 +115,13 @@ public class ContactService {
             if (name == null) throw new LocalizedMessage.Rejected("contact.name.required");
             if (email == null || email.isEmpty()) throw new LocalizedMessage.Rejected("contact.email.required");
             if (!request.consent()) throw new LocalizedMessage.Rejected("contact.consent.required");
+            // Both refusals are said out loud: a person may paste a link or be quick. Guests only,
+            // a signed-in person writes in their own chat. Before the throttle, so that a refused
+            // send does not count. The time comes from the browser, so it stops only lazy bots.
+            if (LINK.matcher(body).find()) throw new LocalizedMessage.Rejected("contact.body.link");
+            if (request.filledMs() == null || request.filledMs() < MIN_FILL_MS) {
+                throw new LocalizedMessage.Rejected("contact.too.fast");
+            }
             if (!throttle.tryGuest(clientIp)) {
                 throw new LocalizedMessage.Conflict("contact.too.many");
             }

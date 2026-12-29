@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -47,6 +47,11 @@ export function ContactForm({ context, onDirtyChange, onSent }: ContactFormProps
   const [sentToConversation, setSentToConversation] = useState<boolean | null>(null)
   // Field errors appear only after a first click on Send, not while the person is still typing
   const [attempted, setAttempted] = useState(false)
+  // When the form appeared: the server refuses a guest's message sent faster than a person types
+  const shownAt = useRef(0)
+  useEffect(() => {
+    shownAt.current = performance.now()
+  }, [])
 
   const dirty = sentToConversation === null && (body.trim() !== '' || name.trim() !== '' || email.trim() !== '')
   // Reported during render, not in an effect: the modal's guard reads it in an event handler,
@@ -60,6 +65,7 @@ export function ContactForm({ context, onDirtyChange, onSent }: ContactFormProps
       body: body.trim(),
       consent: isAuthenticated ? false : consent,
       website: website || undefined,
+      filledMs: Math.round(performance.now() - shownAt.current),
       contextType: context.type,
       courseId: context.type === 'COURSE' ? context.courseId : undefined,
       date: context.type === 'CALENDAR' ? context.date ?? undefined : undefined,

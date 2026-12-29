@@ -34,7 +34,7 @@ class ContactServiceGuestCeilingTest {
 
     private static SendContactMessageRequest guest(int n) {
         return new SendContactMessageRequest("Bot " + n, "bot" + n + "@example.com", "spam " + n, true,
-            null, null, null, null, "pl");
+            null, 10_000L, null, null, null, "pl");
     }
 
     @Test
