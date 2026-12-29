@@ -205,8 +205,7 @@ public class AdminParticipantService {
 
     @EvictCalendarCaches
     public void cancelReservationByAdmin(UUID reservationId) {
-        Reservation reservation = reservationRepository.findById(reservationId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("reservation.not.found")));
+        Reservation reservation = requireReservationWithTermLocked(reservationId);
         if (!reservation.isConfirmed()) {
             throw new IllegalStateException(msg.get("error.reservation.not.confirmed"));
         }
@@ -271,7 +270,7 @@ public class AdminParticipantService {
 
     @EvictCalendarCaches
     public void cancelEventParticipantByAdmin(UUID eventId, UUID userId) {
-        Event event = requireEvent(eventId);
+        Event event = requireEventForUpdate(eventId);
         List<TimeSlot> slots = timeSlotRepository.findByEventId(eventId);
         if (slots.isEmpty()) return;
         List<UUID> slotIds = slots.stream().map(TimeSlot::getId).toList();
@@ -298,13 +297,11 @@ public class AdminParticipantService {
 
     @EvictCalendarCaches
     public void updateReservationParticipants(UUID reservationId, int newParticipants) {
-        Reservation reservation = reservationRepository.findById(reservationId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("reservation.not.found")));
+        Reservation reservation = requireReservationWithTermLocked(reservationId);
         if (!reservation.isConfirmed()) {
             throw new IllegalStateException(msg.get("error.reservation.not.confirmed"));
         }
-        // The event twin always locked; this one only claimed to be its model.
-        TimeSlot slot = requireSlotForUpdate(reservation.getTimeSlot().getId());
+        TimeSlot slot = reservation.getTimeSlot();
         int oldParticipants = reservation.getParticipants();
         // Saving the form untouched used to mail "2 → 2" to the client.
         if (newParticipants == oldParticipants) return;
@@ -588,6 +585,18 @@ public class AdminParticipantService {
     private Event requireEventForUpdate(UUID eventId) {
         return eventRepository.findByIdForUpdate(eventId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));
+    }
+
+    /**
+     * The booking, read only after its term is locked, see the twin in {@code ReservationService}.
+     * A day of an event is guarded by the event's lock, the one event bookings take.
+     */
+    private Reservation requireReservationWithTermLocked(UUID reservationId) {
+        reservationRepository.findEventIdById(reservationId).ifPresentOrElse(
+            this::requireEventForUpdate,
+            () -> reservationRepository.findSlotIdById(reservationId).ifPresent(this::requireSlotForUpdate));
+        return reservationRepository.findById(reservationId)
+            .orElseThrow(() -> new IllegalArgumentException(msg.get("reservation.not.found")));
     }
 
     /**

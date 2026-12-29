@@ -1,6 +1,7 @@
 package pl.nextsteppro.climbing.domain.reservedseat;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDate;
@@ -15,6 +16,11 @@ import java.util.UUID;
  * once the invitee books, their seat is counted among confirmed (not twice).
  */
 public interface ReservedSeatRepository extends JpaRepository<ReservedSeat, UUID> {
+
+    /** For an account being deleted, ahead of the cascade: until then its invitations still hold seats. */
+    @Modifying
+    @Query("DELETE FROM ReservedSeat rs WHERE rs.user.id = :userId")
+    void deleteByUserId(UUID userId);
 
     // ---- Slots ----
 

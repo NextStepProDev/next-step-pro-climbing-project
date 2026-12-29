@@ -6,6 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pl.nextsteppro.climbing.domain.reservation.ReservationRepository;
+import pl.nextsteppro.climbing.domain.reservedseat.ReservedSeatRepository;
 
 import java.util.List;
 import java.util.UUID;
@@ -28,6 +29,8 @@ class UserSeatReleaseServiceTest {
     @Mock
     private ReservationRepository reservationRepository;
     @Mock
+    private ReservedSeatRepository reservedSeatRepository;
+    @Mock
     private WaitlistService waitlistService;
     @Mock
     private EventWaitlistService eventWaitlistService;
@@ -37,7 +40,7 @@ class UserSeatReleaseServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UserSeatReleaseService(reservationRepository, waitlistService, eventWaitlistService);
+        service = new UserSeatReleaseService(reservationRepository, reservedSeatRepository, waitlistService, eventWaitlistService);
         userId = UUID.randomUUID();
     }
 

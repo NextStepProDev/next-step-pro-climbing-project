@@ -316,7 +316,7 @@ public class AdminService {
 
     @EvictCalendarCaches
     public void blockTimeSlot(UUID adminId, UUID slotId, @Nullable String reason) {
-        TimeSlot slot = requireSlot(slotId);
+        TimeSlot slot = requireSlotForUpdate(slotId);
 
         // Blocking an archived slot is tidying up, not a cancellation anyone needs to hear about.
         boolean slotIsOver = BookingTimeValidator.isPast(slot.getDate(), slot.getEndTime());
@@ -355,7 +355,7 @@ public class AdminService {
 
     @EvictCalendarCaches
     public void unblockTimeSlot(UUID adminId, UUID slotId) {
-        TimeSlot slot = requireSlot(slotId);
+        TimeSlot slot = requireSlotForUpdate(slotId);
 
         slot.unblock();
         timeSlotRepository.save(slot);
@@ -374,7 +374,7 @@ public class AdminService {
 
     @EvictCalendarCaches
     public void deleteTimeSlot(UUID adminId, UUID slotId) {
-        TimeSlot slot = requireSlot(slotId);
+        TimeSlot slot = requireSlotForUpdate(slotId);
 
         // "Past" = slot fully ended (same definition as the archive query findPastOrdered):
         // a slot that already ended earlier *today* is archived, so deleting it must NOT notify.
@@ -711,12 +711,13 @@ public class AdminService {
         // Registered bookings across the event's day-slots — see the slot twin for why guests
         // are left out of this particular question.
         boolean hadParticipants = !reservationRepository.findConfirmedUserIdsByEventId(eventId).isEmpty();
-        return new EventUpdateResultDto(toEventAdminDto(event), notifiedCount, hadParticipants);
+        int occupied = occupancy.ofEvent(eventId, timeSlotRepository.findByEventId(eventId));
+        return new EventUpdateResultDto(toEventAdminDto(event, occupied), notifiedCount, hadParticipants);
     }
 
     @EvictCalendarCaches
     public void deleteEvent(UUID adminId, UUID eventId) {
-        Event event = requireEvent(eventId);
+        Event event = requireEventForUpdate(eventId);
 
         // An event ending TODAY is not over yet — cancelling it is exactly the mail people need.
         boolean isPast = BookingTimeValidator.dayHasPassed(event.getEndDate());

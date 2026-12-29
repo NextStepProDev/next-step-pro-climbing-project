@@ -70,7 +70,8 @@ public class WaitlistService {
     }
 
     public WaitlistResultDto joinWaitlist(UUID slotId, UUID userId) {
-        TimeSlot slot = timeSlotRepository.findById(slotId)
+        // Locked: the place in the queue is "last + 1", and two people joining at once both got it.
+        TimeSlot slot = timeSlotRepository.findByIdForUpdate(slotId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.slot")));
 
         if (BookingTimeValidator.isPast(slot.getDate(), slot.getStartTime())) {
@@ -151,6 +152,7 @@ public class WaitlistService {
     // Declining an open offer gives the seat it held back — the cached anonymous calendar must see it.
     @EvictCalendarCaches
     public void leaveWaitlist(UUID slotId, UUID userId) {
+        timeSlotRepository.findByIdForUpdate(slotId);
         Waitlist entry = waitlistRepository.findByUserIdAndSlotId(userId, slotId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("waitlist.not.found")));
 
@@ -194,7 +196,11 @@ public class WaitlistService {
     }
 
     @EvictCalendarCaches
+    @Transactional(noRollbackFor = WaitlistRaceLostException.class)
     public ReservationResultDto confirmOffer(UUID waitlistId, UUID userId) {
+        // The slot is locked before the entry is read, so concurrent confirmations go one by one
+        // and each sees what the previous one did.
+        waitlistRepository.findSlotIdById(waitlistId).ifPresent(timeSlotRepository::findByIdForUpdate);
         Waitlist entry = waitlistRepository.findById(waitlistId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("waitlist.not.found")));
 
@@ -209,10 +215,7 @@ public class WaitlistService {
         }
 
         UUID slotId = entry.getTimeSlot().getId();
-
-        // Pessimistic lock on the slot — prevents race conditions on concurrent confirmations
-        TimeSlot slot = timeSlotRepository.findByIdForUpdate(slotId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.slot")));
+        TimeSlot slot = entry.getTimeSlot();
 
         // An offer outlives the slot state it was made under. blockTimeSlot cancels the confirmed
         // reservations but leaves PENDING_CONFIRMATION offers alive, so the seats it frees make the
@@ -251,7 +254,7 @@ public class WaitlistService {
             // Someone else was faster — reset this user back to WAITING
             entry.returnToWaiting();
             waitlistRepository.save(entry);
-            throw new IllegalStateException(msg.get("waitlist.race.lost"));
+            throw new WaitlistRaceLostException(msg.get("waitlist.race.lost"));
         }
 
         User user = entry.getUser();
@@ -289,7 +292,7 @@ public class WaitlistService {
         return new ReservationResultDto(reservation.getId(), true, msg.get("reservation.confirmed"));
     }
 
-    // Called after a seat is freed — notifies ALL waiters at once
+    // Called after a seat may have been freed — notifies ALL waiters at once, if one really is free
     public void notifyAll(UUID slotId) {
         log.info("WaitlistService.notifyAll called for slot {}", slotId);
         List<Waitlist> waiting = waitlistRepository.findWaitingBySlotIdOrdered(slotId);
@@ -310,6 +313,14 @@ public class WaitlistService {
                 entry.expire();
             }
             waitlistRepository.saveAll(waiting);
+            return;
+        }
+
+        // A cancelled booking does not always free a seat: an invitee's goes back to being held for
+        // them. Offering it anyway mailed the whole queue about a seat nobody could confirm.
+        int free = slot.getMaxParticipants() - occupancy.ofSlot(slotId) - reservedSeatRepository.countPendingBySlotId(slotId);
+        if (slot.isBlocked() || free <= 0) {
+            log.info("Slot {} has no free seat, waitlist not notified", slotId);
             return;
         }
 

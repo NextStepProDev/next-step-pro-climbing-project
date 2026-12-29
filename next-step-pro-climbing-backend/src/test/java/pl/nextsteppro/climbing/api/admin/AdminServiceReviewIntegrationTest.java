@@ -70,6 +70,23 @@ class AdminServiceReviewIntegrationTest extends BaseIntegrationTest {
             .filter(r -> r.id().equals(reservationId)).count());
     }
 
+    /** The reply to an edit used to say "0 people", whoever was booked. */
+    @Test
+    void shouldAnswerAnEventEditWithTheRealNumberOfPeople() {
+        Event course = eventRepository.save(new Event("Kurs", EventType.COURSE,
+            LocalDate.now().plusDays(20), LocalDate.now().plusDays(21), 6));
+        TimeSlot day = timeSlotRepository.save(TimeSlot.forEventDay(course, course.getStartDate()));
+        Reservation booking = new Reservation(client, day);
+        booking.setParticipants(2);
+        reservationRepository.save(booking);
+        flushAndClear();
+
+        var result = adminService.updateEvent(admin.getId(), course.getId(), new UpdateEventRequest(
+            null, null, "Sokoliki", null, null, null, null, null, null, null, null, null, null));
+
+        assertEquals(2, result.event().currentParticipants());
+    }
+
     @Test
     void shouldRefuseToDemoteTheOnlyAdministrator() {
         assertThrows(IllegalStateException.class, () -> adminUserService.removeAdmin(admin.getId(), admin.getId()));

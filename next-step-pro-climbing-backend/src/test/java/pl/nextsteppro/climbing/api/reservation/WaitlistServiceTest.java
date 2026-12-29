@@ -77,7 +77,7 @@ class WaitlistServiceTest {
         TimeSlot slot = buildFutureSlot(slotId);
         User user = buildUser(userId);
 
-        when(timeSlotRepository.findById(slotId)).thenReturn(Optional.of(slot));
+        when(timeSlotRepository.findByIdForUpdate(slotId)).thenReturn(Optional.of(slot));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(reservationRepository.existsByUserIdAndTimeSlotIdAndStatus(userId, slotId, ReservationStatus.CONFIRMED)).thenReturn(false);
         when(waitlistRepository.existsByUserAndSlotAndStatuses(eq(userId), eq(slotId), any())).thenReturn(false);
@@ -105,7 +105,7 @@ class WaitlistServiceTest {
         UUID userId = UUID.randomUUID();
         TimeSlot slot = buildFutureSlot(slotId);
 
-        when(timeSlotRepository.findById(slotId)).thenReturn(Optional.of(slot));
+        when(timeSlotRepository.findByIdForUpdate(slotId)).thenReturn(Optional.of(slot));
         when(userRepository.findById(userId)).thenReturn(Optional.of(buildUser(userId)));
         when(reservationRepository.existsByUserIdAndTimeSlotIdAndStatus(userId, slotId, ReservationStatus.CONFIRMED)).thenReturn(true);
         lenient().when(msg.get("waitlist.already.reserved")).thenReturn("Already reserved");
@@ -122,7 +122,7 @@ class WaitlistServiceTest {
         UUID userId = UUID.randomUUID();
         TimeSlot slot = buildFutureSlot(slotId);
 
-        when(timeSlotRepository.findById(slotId)).thenReturn(Optional.of(slot));
+        when(timeSlotRepository.findByIdForUpdate(slotId)).thenReturn(Optional.of(slot));
         when(userRepository.findById(userId)).thenReturn(Optional.of(buildUser(userId)));
         when(reservationRepository.existsByUserIdAndTimeSlotIdAndStatus(userId, slotId, ReservationStatus.CONFIRMED)).thenReturn(false);
         when(waitlistRepository.existsByUserAndSlotAndStatuses(eq(userId), eq(slotId), any())).thenReturn(true);
@@ -140,7 +140,7 @@ class WaitlistServiceTest {
         UUID userId = UUID.randomUUID();
         TimeSlot slot = buildFutureSlot(slotId); // maxParticipants = 5
 
-        when(timeSlotRepository.findById(slotId)).thenReturn(Optional.of(slot));
+        when(timeSlotRepository.findByIdForUpdate(slotId)).thenReturn(Optional.of(slot));
         when(userRepository.findById(userId)).thenReturn(Optional.of(buildUser(userId)));
         when(reservationRepository.existsByUserIdAndTimeSlotIdAndStatus(userId, slotId, ReservationStatus.CONFIRMED)).thenReturn(false);
         when(waitlistRepository.existsByUserAndSlotAndStatuses(eq(userId), eq(slotId), any())).thenReturn(false);
@@ -162,7 +162,7 @@ class WaitlistServiceTest {
         TimeSlot slot = buildFutureSlot(slotId); // maxParticipants = 5
         User user = buildUser(userId);
 
-        when(timeSlotRepository.findById(slotId)).thenReturn(Optional.of(slot));
+        when(timeSlotRepository.findByIdForUpdate(slotId)).thenReturn(Optional.of(slot));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(reservationRepository.existsByUserIdAndTimeSlotIdAndStatus(userId, slotId, ReservationStatus.CONFIRMED)).thenReturn(false);
         when(waitlistRepository.existsByUserAndSlotAndStatuses(eq(userId), eq(slotId), any())).thenReturn(false);
@@ -188,7 +188,7 @@ class WaitlistServiceTest {
         UUID userId = UUID.randomUUID();
         TimeSlot slot = buildFutureSlot(slotId); // maxParticipants = 5
 
-        when(timeSlotRepository.findById(slotId)).thenReturn(Optional.of(slot));
+        when(timeSlotRepository.findByIdForUpdate(slotId)).thenReturn(Optional.of(slot));
         when(userRepository.findById(userId)).thenReturn(Optional.of(buildUser(userId)));
         when(reservationRepository.existsByUserIdAndTimeSlotIdAndStatus(userId, slotId, ReservationStatus.CONFIRMED)).thenReturn(false);
         when(waitlistRepository.existsByUserAndSlotAndStatuses(eq(userId), eq(slotId), any())).thenReturn(false);
@@ -209,7 +209,7 @@ class WaitlistServiceTest {
         UUID userId = UUID.randomUUID();
         TimeSlot slot = buildPastSlot(slotId);
 
-        when(timeSlotRepository.findById(slotId)).thenReturn(Optional.of(slot));
+        when(timeSlotRepository.findByIdForUpdate(slotId)).thenReturn(Optional.of(slot));
         lenient().when(msg.get("reservation.slot.past")).thenReturn("Slot is past");
 
         // When / Then
@@ -230,7 +230,7 @@ class WaitlistServiceTest {
             LocalTime.of(17, 30), 0);
         setField(closed, "id", slotId);
 
-        when(timeSlotRepository.findById(slotId)).thenReturn(Optional.of(closed));
+        when(timeSlotRepository.findByIdForUpdate(slotId)).thenReturn(Optional.of(closed));
         lenient().when(msg.get("reservation.slot.unavailable")).thenReturn("Slot unavailable");
 
         assertThrows(IllegalStateException.class, () -> waitlistService.joinWaitlist(slotId, userId));
@@ -305,6 +305,7 @@ class WaitlistServiceTest {
         Waitlist entry = buildPendingConfirmationEntry(waitlistId, user, slot, Instant.now().plusSeconds(3600));
 
         when(waitlistRepository.findById(waitlistId)).thenReturn(Optional.of(entry));
+        when(waitlistRepository.findSlotIdById(waitlistId)).thenReturn(Optional.of(slot.getId()));
         when(timeSlotRepository.findByIdForUpdate(slot.getId())).thenReturn(Optional.of(slot));
         when(reservationRepository.countConfirmedByTimeSlotId(slot.getId())).thenReturn(0);
         when(reservationRepository.findByUserIdAndTimeSlotId(userId, slot.getId())).thenReturn(null);
@@ -334,6 +335,7 @@ class WaitlistServiceTest {
         Waitlist entry = buildPendingConfirmationEntry(waitlistId, user, slot, Instant.now().plusSeconds(3600));
 
         when(waitlistRepository.findById(waitlistId)).thenReturn(Optional.of(entry));
+        when(waitlistRepository.findSlotIdById(waitlistId)).thenReturn(Optional.of(slot.getId()));
         when(timeSlotRepository.findByIdForUpdate(slot.getId())).thenReturn(Optional.of(slot));
         when(reservationRepository.countConfirmedByTimeSlotId(slot.getId())).thenReturn(4);
         when(reservedSeatRepository.countPendingBySlotIdExcludingUser(slot.getId(), userId)).thenReturn(1);
@@ -358,6 +360,7 @@ class WaitlistServiceTest {
         Waitlist entry = buildPendingConfirmationEntry(waitlistId, user, slot, Instant.now().plusSeconds(3600));
 
         when(waitlistRepository.findById(waitlistId)).thenReturn(Optional.of(entry));
+        when(waitlistRepository.findSlotIdById(waitlistId)).thenReturn(Optional.of(slot.getId()));
         when(timeSlotRepository.findByIdForUpdate(slot.getId())).thenReturn(Optional.of(slot));
 
         // When / Then
@@ -377,6 +380,7 @@ class WaitlistServiceTest {
         Waitlist entry = buildPendingConfirmationEntry(waitlistId, user, slot, Instant.now().plusSeconds(3600));
 
         when(waitlistRepository.findById(waitlistId)).thenReturn(Optional.of(entry));
+        when(waitlistRepository.findSlotIdById(waitlistId)).thenReturn(Optional.of(slot.getId()));
         when(timeSlotRepository.findByIdForUpdate(slot.getId())).thenReturn(Optional.of(slot));
         lenient().when(msg.get("reservation.slot.unavailable")).thenReturn("Slot unavailable");
 
@@ -395,6 +399,7 @@ class WaitlistServiceTest {
         Waitlist entry = buildPendingConfirmationEntry(waitlistId, user, slot, Instant.now().plusSeconds(3600));
 
         when(waitlistRepository.findById(waitlistId)).thenReturn(Optional.of(entry));
+        when(waitlistRepository.findSlotIdById(waitlistId)).thenReturn(Optional.of(slot.getId()));
         when(timeSlotRepository.findByIdForUpdate(slot.getId())).thenReturn(Optional.of(slot));
         when(reservationRepository.countConfirmedByTimeSlotId(slot.getId())).thenReturn(0);
         when(reservationRepository.findByUserIdAndTimeSlotId(userId, slot.getId())).thenReturn(null);

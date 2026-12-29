@@ -463,6 +463,7 @@ class ReservationServiceTest {
         setEntityIdViaReflection(reservation, reservationId);
 
         when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.findSlotIdById(reservationId)).thenReturn(Optional.of(slotId));
         when(timeSlotRepository.findByIdForUpdate(slotId)).thenReturn(Optional.of(testSlot));
         when(reservationRepository.countConfirmedByTimeSlotIds(List.of(slotId))).thenReturn(List.of(new SlotParticipantCount(slotId, 4)));
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
@@ -484,6 +485,7 @@ class ReservationServiceTest {
         setEntityIdViaReflection(reservation, reservationId);
 
         when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.findSlotIdById(reservationId)).thenReturn(Optional.of(slotId));
         when(timeSlotRepository.findByIdForUpdate(slotId)).thenReturn(Optional.of(testSlot));
         when(reservationRepository.countConfirmedByTimeSlotIds(List.of(slotId))).thenReturn(List.of(new SlotParticipantCount(slotId, 2)));
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
@@ -840,7 +842,7 @@ class ReservationServiceTest {
         when(reservationRepository.findByUserIdAndTimeSlotIdIn(userId, List.of(eventSlot.getId()))).thenReturn(List.of(reservation));
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
         // Cancelling frees a seat rather than taking one, so it does not need the write lock.
-        when(eventRepository.findById(eventId)).thenReturn(Optional.of(testEvent));
+        when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
 
         // When
         reservationService.cancelEventReservation(eventId, userId);
@@ -856,6 +858,7 @@ class ReservationServiceTest {
 
     @Test
     void shouldThrowExceptionWhenNoSlotsForEventCancellation() {
+        when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         // Given
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of());
         when(msg.get("reservation.event.no.slots")).thenReturn("No slots for event");
@@ -870,6 +873,7 @@ class ReservationServiceTest {
 
     @Test
     void shouldThrowExceptionWhenEventCancellationWindowTooShort() {
+        when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         // Given
         LocalDateTime targetDateTime = LocalDateTime.now().plusHours(6); // Less than 12 hours
         LocalDate targetDate = targetDateTime.toLocalDate();
@@ -889,6 +893,7 @@ class ReservationServiceTest {
 
     @Test
     void shouldThrowExceptionWhenNoReservationsFoundForEventCancellation() {
+        when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         // Given
         TimeSlot eventSlot = createEventSlot(eventId, LocalDate.now().plusDays(5));
 

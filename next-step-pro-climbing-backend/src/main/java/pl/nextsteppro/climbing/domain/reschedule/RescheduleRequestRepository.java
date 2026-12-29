@@ -16,6 +16,13 @@ import java.util.UUID;
 
 public interface RescheduleRequestRepository extends JpaRepository<RescheduleRequest, UUID> {
 
+    /* What to lock before the request itself, see AdminRescheduleService.accept. One of the two is empty. */
+    @Query("SELECT s.id FROM RescheduleRequest r JOIN r.timeSlot s WHERE r.id = :id")
+    Optional<UUID> findSlotIdById(UUID id);
+
+    @Query("SELECT e.id FROM RescheduleRequest r JOIN r.event e WHERE r.id = :id")
+    Optional<UUID> findEventIdById(UUID id);
+
     /**
      * Row-locked, so two answers to one request serialise: a double click on Accept, two admin
      * tabs, or the client withdrawing at the moment the coach accepts. Without it both read PENDING

@@ -3,6 +3,7 @@ package pl.nextsteppro.climbing.api.reservation;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.nextsteppro.climbing.domain.reservation.ReservationRepository;
+import pl.nextsteppro.climbing.domain.reservedseat.ReservedSeatRepository;
 
 import java.util.List;
 import java.util.UUID;
@@ -18,7 +19,8 @@ import java.util.UUID;
  * <ol>
  *   <li>Collect the affected slot/event ids as <em>projections</em>. Loading {@code Reservation}
  *       entities here conflicts with the Hibernate session that is about to delete their owner.</li>
- *   <li>Cancel the confirmed reservations with a bulk UPDATE, so the seats are free in the DB.</li>
+ *   <li>Cancel the confirmed reservations with a bulk UPDATE, so the seats are free in the DB,
+ *       and drop their invitations, which would go on holding those seats.</li>
  *   <li>Only now notify the waitlists — {@code notifyAll} recounts free seats with a fresh
  *       aggregate query, so it must run <em>after</em> the cancellation, never before.</li>
  *   <li>Drop the user from the queues they were themselves waiting on; if they were holding a
@@ -33,13 +35,16 @@ import java.util.UUID;
 public class UserSeatReleaseService {
 
     private final ReservationRepository reservationRepository;
+    private final ReservedSeatRepository reservedSeatRepository;
     private final WaitlistService waitlistService;
     private final EventWaitlistService eventWaitlistService;
 
     public UserSeatReleaseService(ReservationRepository reservationRepository,
+                                  ReservedSeatRepository reservedSeatRepository,
                                   WaitlistService waitlistService,
                                   EventWaitlistService eventWaitlistService) {
         this.reservationRepository = reservationRepository;
+        this.reservedSeatRepository = reservedSeatRepository;
         this.waitlistService = waitlistService;
         this.eventWaitlistService = eventWaitlistService;
     }
@@ -55,6 +60,8 @@ public class UserSeatReleaseService {
 
         // 2. Free the seats in the database.
         reservationRepository.cancelConfirmedByUserId(userId);
+        // An invitation outlives its booking and would keep holding the very seat being given back.
+        reservedSeatRepository.deleteByUserId(userId);
 
         // 3. Now the queues can see them.
         for (UUID slotId : affectedSlotIds) {

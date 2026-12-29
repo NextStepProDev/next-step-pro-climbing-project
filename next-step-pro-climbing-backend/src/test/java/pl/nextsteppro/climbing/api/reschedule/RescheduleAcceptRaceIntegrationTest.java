@@ -7,6 +7,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import pl.nextsteppro.climbing.api.admin.reschedule.AdminRescheduleTestAccess;
+import pl.nextsteppro.climbing.api.reservation.ReservationService;
 import pl.nextsteppro.climbing.domain.reschedule.RescheduleRequestRepository;
 import pl.nextsteppro.climbing.domain.reservation.Reservation;
 import pl.nextsteppro.climbing.domain.timeslot.TimeSlot;
@@ -23,11 +24,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.times;
@@ -48,6 +52,7 @@ class RescheduleAcceptRaceIntegrationTest extends BaseIntegrationTest {
     @MockitoBean private MailService mailService;
 
     @Autowired private RescheduleService rescheduleService;
+    @Autowired private ReservationService reservationService;
     @Autowired private AdminRescheduleTestAccess admin;
     @Autowired private RescheduleRequestRepository requestRepository;
 
@@ -85,6 +90,31 @@ class RescheduleAcceptRaceIntegrationTest extends BaseIntegrationTest {
 
         assertEquals(1, succeeded, "exactly one of the two answers may go through");
         verify(rescheduleMailService, times(1)).sendAccepted(any(), any(), any(), any(), any());
+    }
+
+    /** Cancelling takes the term and then the request; accepting in the opposite order deadlocked. */
+    @Test
+    void shouldRefuseTheMoveWhenTheClientCancelsAtTheSameMoment() throws Exception {
+        User coach = user("race-coach@test.local", UserRole.ADMIN);
+        User client = user("race-client@test.local", UserRole.USER);
+        LocalDate day = LocalDate.now(ZoneId.of("Europe/Warsaw")).plusDays(21);
+        TimeSlot slot = timeSlotRepository.save(new TimeSlot(day, LocalTime.of(18, 0), LocalTime.of(20, 0), 2));
+        slotId = slot.getId();
+        UUID booking = reservationRepository.save(new Reservation(client, slot)).getId();
+        UUID requestId = rescheduleService.create(client.getId(), new CreateRescheduleRequest(
+            booking, null, day.plusDays(2), null, LocalTime.of(18, 0), LocalTime.of(20, 0), null)).id();
+        doAnswer(inv -> { Thread.sleep(900); return null; }).when(mailService).sendCancellationConfirmation(any());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        Future<?> cancel = pool.submit(() -> reservationService.cancelReservation(booking, client.getId()));
+        Thread.sleep(300);
+        Future<?> accept = pool.submit(() -> admin.accept(coach.getId(), requestId));
+        cancel.get();
+        ExecutionException refused = assertThrows(ExecutionException.class, accept::get);
+        pool.shutdown();
+
+        assertInstanceOf(IllegalStateException.class, refused.getCause());
+        assertEquals(day, timeSlotRepository.findById(slotId).orElseThrow().getDate());
     }
 
     @AfterEach

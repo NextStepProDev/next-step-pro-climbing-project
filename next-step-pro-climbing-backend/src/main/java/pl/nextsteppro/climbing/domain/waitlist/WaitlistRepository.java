@@ -12,6 +12,10 @@ import java.util.UUID;
 
 public interface WaitlistRepository extends JpaRepository<Waitlist, UUID> {
 
+    /** Which slot to lock before the entry itself is loaded, see ReservationRepository.findSlotIdById. */
+    @Query("SELECT w.timeSlot.id FROM Waitlist w WHERE w.id = :id")
+    Optional<UUID> findSlotIdById(UUID id);
+
     @Query("SELECT w FROM Waitlist w WHERE w.user.id = :userId AND w.timeSlot.id = :slotId")
     Optional<Waitlist> findByUserIdAndSlotId(UUID userId, UUID slotId);
 
