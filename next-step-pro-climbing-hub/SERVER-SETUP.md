@@ -71,8 +71,15 @@ Warstwę systemową stawia automat `provision-server.sh`; sekrety i dane wgrywa 
 7. **Firewall** (jeśli provision odłożył start bo docker nie stał):
    ```bash
    sudo systemctl start cf-origin-firewall
-   sudo iptables -S NSP-ORIGIN    # sanity: reguły CF + DROP 443/81
+   sudo iptables -S NSP-ORIGIN    # sanity: reguły CF + DROP 80/443/81
    ```
+
+8. **Odcisk serwera dla Deploy** (także po każdej zmianie kluczy hosta). Bez niego Deploy odmawia startu:
+   ```bash
+   # Na serwerze. Koniecznie klucz ECDSA: tylko ten porównuje akcja SSH, z ed25519 deploy pada
+   ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub | awk '{print $2}'
+   ```
+   Wynik (`SHA256:…`) wpisz na GitHubie: Settings → Secrets and variables → Actions → `DEPLOY_HOST_FINGERPRINT`.
 
 ---
 
@@ -177,5 +184,5 @@ Wszystko klika się w panelu Oracle, w tym samym regionie co serwer:
 - Link jest sekretem: kto go zna, może zapychać bucket. Dlatego w Billing → Budgets warto mieć
   alert na małą kwotę (darmowe jest 20 GB). Link unieważnia się w panelu
   (punkt 5), a kopie zostają.
-- **Datę ważności linku wpisz do kalendarza.** Po niej każda kopia kończy się alarmem healthchecks.io.
+- **Datę ważności linku wpisz do kalendarza** i do `EXPIRES` w `.github/workflows/cloudflare-ips.yml` (przypomina mailem 4 tygodnie wcześniej). Po niej każda kopia kończy się alarmem healthchecks.io.
 - Konto Oracle ma mieć drugi składnik logowania: to ono jest teraz ostatnią linią.

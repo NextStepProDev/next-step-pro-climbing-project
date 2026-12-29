@@ -69,6 +69,20 @@ jobs:
             echo "NOTE: deploying the floating 'main' tag - docker inspect will report ':main', not a version."
           fi
 
+      # Without it the SSH action accepts any server that answers at that address, and the script
+      # and the commands go to it. An empty value means "do not check", so stop here instead.
+      # A secret although it is public data: search engines index servers by this fingerprint, so
+      # in this file it would give away the address behind Cloudflare.
+      # After a new server or a change of its keys: SERVER-SETUP.md, step A8.
+      - name: Require the server's fingerprint
+        env:
+          FINGERPRINT: ${{ secrets.DEPLOY_HOST_FINGERPRINT }}
+        run: |
+          case "$FINGERPRINT" in
+            SHA256:?*) ;;
+            *) echo "::error::Secret DEPLOY_HOST_FINGERPRINT is missing or is not SHA256:..."; exit 1 ;;
+          esac
+
       - name: Encode docker-compose.prod.yml
         id: compose
         run: echo "content=$(base64 -w 0 next-step-pro-climbing-hub/docker-compose.prod.yml)" >> "$GITHUB_OUTPUT"
@@ -110,6 +124,7 @@ jobs:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
+          fingerprint: ${{ secrets.DEPLOY_HOST_FINGERPRINT }}
           envs: COMPOSE_B64,SWAP_B64,BACKUP_B64,BACKUP_ROTATE_B64,FW_B64,FWUNIT_B64,FWRANGES_B64,FWSETUP_B64
           script: |
             echo "$COMPOSE_B64" | base64 -d > ${{ secrets.DEPLOY_PATH }}/docker-compose.prod.yml
@@ -181,6 +196,7 @@ jobs:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
+          fingerprint: ${{ secrets.DEPLOY_HOST_FINGERPRINT }}
           script: |
             # Healthy is not enough: the PREVIOUS backend is healthy too, so a release that never
             # replaced it passed this check. Both containers must run the tag just deployed (the
@@ -214,6 +230,7 @@ jobs:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
+          fingerprint: ${{ secrets.DEPLOY_HOST_FINGERPRINT }}
           script: |
             # Ask nginx on THIS machine under the site's own host name (`--resolve`), not the public address.
             # Cloudflare's Bot Fight Mode answers 403 to a curl from a CI runner, and that verdict says nothing
@@ -227,7 +244,6 @@ jobs:
               command curl -k ${host:+--resolve "${host}:443:127.0.0.1"} "$@"
             }
 
-            BASE="https://nextsteppro.pl"
             BASE="https://nextsteppro.pl"
             MONTH=$(date +%Y-%m)
             # Read-only GETs the live frontend actually uses; covers nginx routing
@@ -277,6 +293,7 @@ jobs:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
+          fingerprint: ${{ secrets.DEPLOY_HOST_FINGERPRINT }}
           envs: SEO_B64
           script: |
             # The script goes up as base64 and runs here with SMOKE_LOCAL=1, so it asks nginx on this

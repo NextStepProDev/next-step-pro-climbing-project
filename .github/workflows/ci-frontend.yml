@@ -67,6 +67,11 @@ jobs:
       - name: npm audit (high+)
         run: npm audit --audit-level=high
 
+      # The registry's own signature on every package, so one swapped on the way or in a mirror
+      # stops here.
+      - name: npm audit signatures
+        run: npm audit signatures
+
       - run: npm run lint
 
       - run: npx tsc -b
@@ -132,16 +137,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Read version and image owner
+      - name: Read version
         id: version
         run: |
           echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
-          # The Trivy steps below used to hardcode the owner in lowercase while metadata-action
-          # derived it from github.repository_owner — two sources of truth for one image name,
-          # agreeing only by luck. They cannot simply share the context value: GHCR requires a
-          # lowercase path and the owner is NextStepProDev, which is why the literal was there.
-          # Lowercase it once here instead, so a rename or a fork moves both together.
-          echo "owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
       # The bundle the previous job built and tested. The Dockerfile only copies it in.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -171,23 +170,18 @@ jobs:
             type=semver,pattern={{major}}
             type=raw,value=${{ steps.version.outputs.version }},enable=${{ github.ref == 'refs/heads/main' }}
 
+      # amd64 first, kept on this machine: it is scanned before anything is published.
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: next-step-pro-climbing-frontend
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          # No build-args: the version is baked into the bundle by the job that built it.
-          # vite.config.ts reads ../VERSION first and only falls back to VITE_APP_VERSION,
-          # and ../VERSION does not exist inside the docker context — which is the only
-          # reason that build-arg was ever load-bearing.
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          platforms: linux/amd64
+          pull: true
+          load: true
+          tags: scan:local
 
       # Image CVE scan — nginx's system layer, which npm audit does not see. ignore-unfixed
       # cuts the noise of vulnerabilities without a patch; what stays can be fixed by bumping
-      # the base image. Scans the amd64 manifest (the OS layer is shared by both architectures).
+      # the base image. Scans amd64 (both architectures get the same packages).
       # The result goes to the Security tab, not only to the log. ⚠️ This is not cosmetic:
       # on the backend side the same scan reported 3× CRITICAL and nobody saw it, because with
       # format: table and exit-code: 0 the report was seen only by whoever opened the log of a
@@ -196,16 +190,13 @@ jobs:
       - name: Trivy image scan (SARIF to the Security tab)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ghcr.io/${{ steps.version.outputs.owner }}/nextsteppro-frontend:${{ steps.version.outputs.version }}
+          image-ref: scan:local
           format: sarif
           output: trivy-frontend.sarif
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           # This run only reports; the gate is the step below.
           exit-code: '0'
-        env:
-          TRIVY_USERNAME: ${{ github.actor }}
-          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload the result to the Security tab
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
@@ -220,7 +211,7 @@ jobs:
           sarif_file: trivy-frontend.sarif
           category: trivy-frontend
 
-      # Gate: CRITICAL stops the build, HIGH only reports.
+      # Gate: CRITICAL stops the job before the image is published, HIGH only reports.
       # ⚠️ The threshold is CRITICAL, not HIGH, on purpose: the alpine system layer always
       # carries a few HIGHs unrelated to our code (curl, openssl), so a HIGH gate would block
       # deploys on Alpine's release rhythm and would soon be switched off. CRITICAL is clean
@@ -229,11 +220,23 @@ jobs:
       - name: CVE gate (CRITICAL blocks)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ghcr.io/${{ steps.version.outputs.owner }}/nextsteppro-frontend:${{ steps.version.outputs.version }}
+          image-ref: scan:local
           format: table
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: '1'
-        env:
-          TRIVY_USERNAME: ${{ github.actor }}
-          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: next-step-pro-climbing-frontend
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # No build-args: the version is baked into the bundle by the job that built it.
+          # vite.config.ts reads ../VERSION first and only falls back to VITE_APP_VERSION,
+          # and ../VERSION does not exist inside the docker context — which is the only
+          # reason that build-arg was ever load-bearing.
+          # No layer cache between runs: `RUN apk upgrade` never changes, so a cached copy of it
+          # froze the system patches at the day the base image last moved. amd64 comes from the
+          # build above, in this same job.
