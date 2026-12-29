@@ -12,9 +12,20 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface ReservationRepository extends JpaRepository<Reservation, UUID> {
+
+    /* The two ids below say which row to lock BEFORE the reservation is loaded. Loaded first, it
+     * would keep the state it had before the wait: a lock query does not refresh an entity the
+     * session already holds. */
+    @Query("SELECT r.timeSlot.id FROM Reservation r WHERE r.id = :id")
+    Optional<UUID> findSlotIdById(UUID id);
+
+    /** Empty for a booking on a standalone slot. */
+    @Query("SELECT e.id FROM Reservation r JOIN r.timeSlot ts JOIN ts.event e WHERE r.id = :id")
+    Optional<UUID> findEventIdById(UUID id);
 
     @Query("SELECT r FROM Reservation r JOIN FETCH r.timeSlot WHERE r.user.id = :userId")
     List<Reservation> findByUserId(UUID userId);

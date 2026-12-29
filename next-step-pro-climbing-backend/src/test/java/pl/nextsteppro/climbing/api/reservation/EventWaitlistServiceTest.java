@@ -118,7 +118,7 @@ class EventWaitlistServiceTest {
     void shouldJoinEventWaitlistSuccessfully() {
         // Given
         TimeSlot slot = createSlot(testEvent);
-        when(eventRepository.findById(eventId)).thenReturn(Optional.of(testEvent));
+        when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.existsByUserIdAndTimeSlotIdAndStatus(userId, slot.getId(), ReservationStatus.CONFIRMED))
@@ -145,7 +145,7 @@ class EventWaitlistServiceTest {
     void shouldAssignCorrectPositionWhenJoiningWaitlist() {
         // Given
         TimeSlot slot = createSlot(testEvent);
-        when(eventRepository.findById(eventId)).thenReturn(Optional.of(testEvent));
+        when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.existsByUserIdAndTimeSlotIdAndStatus(userId, slot.getId(), ReservationStatus.CONFIRMED))
@@ -170,7 +170,7 @@ class EventWaitlistServiceTest {
     @Test
     void shouldThrowExceptionWhenEventNotFound() {
         // Given
-        when(eventRepository.findById(eventId)).thenReturn(Optional.empty());
+        when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.empty());
         when(msg.get("reservation.event.not.found")).thenReturn("Event not found");
 
         // When & Then
@@ -185,7 +185,7 @@ class EventWaitlistServiceTest {
     void shouldThrowExceptionWhenEventIsInactive() {
         // Given
         testEvent.setActive(false);
-        when(eventRepository.findById(eventId)).thenReturn(Optional.of(testEvent));
+        when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(msg.get("reservation.event.inactive")).thenReturn("Event is inactive");
 
         // When & Then
@@ -206,7 +206,7 @@ class EventWaitlistServiceTest {
         setFieldViaReflection(pastEvent, Event.class, "createdAt", Instant.now());
         setFieldViaReflection(pastEvent, Event.class, "updatedAt", Instant.now());
 
-        when(eventRepository.findById(eventId)).thenReturn(Optional.of(pastEvent));
+        when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(pastEvent));
         when(msg.get("reservation.slot.past")).thenReturn("Event is in the past");
 
         // When & Then
@@ -221,7 +221,7 @@ class EventWaitlistServiceTest {
     void shouldThrowExceptionWhenAlreadyRegistered() {
         // Given
         TimeSlot slot = createSlot(testEvent);
-        when(eventRepository.findById(eventId)).thenReturn(Optional.of(testEvent));
+        when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.existsByUserIdAndTimeSlotIdAndStatus(userId, slot.getId(), ReservationStatus.CONFIRMED))
@@ -240,7 +240,7 @@ class EventWaitlistServiceTest {
     void shouldThrowExceptionWhenAlreadyOnWaitlist() {
         // Given
         TimeSlot slot = createSlot(testEvent);
-        when(eventRepository.findById(eventId)).thenReturn(Optional.of(testEvent));
+        when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.existsByUserIdAndTimeSlotIdAndStatus(userId, slot.getId(), ReservationStatus.CONFIRMED))
@@ -261,7 +261,7 @@ class EventWaitlistServiceTest {
     void shouldThrowExceptionWhenEventHasAvailableSpots() {
         // Given
         TimeSlot slot = createSlot(testEvent);
-        when(eventRepository.findById(eventId)).thenReturn(Optional.of(testEvent));
+        when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.existsByUserIdAndTimeSlotIdAndStatus(userId, slot.getId(), ReservationStatus.CONFIRMED))
@@ -286,7 +286,7 @@ class EventWaitlistServiceTest {
         // Given — 8/10 confirmed + 2 seats invitation-held for others = effectively full.
         // An uninvited viewer has no way to book normally → the queue must be available.
         TimeSlot slot = createSlot(testEvent);
-        when(eventRepository.findById(eventId)).thenReturn(Optional.of(testEvent));
+        when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.existsByUserIdAndTimeSlotIdAndStatus(userId, slot.getId(), ReservationStatus.CONFIRMED))
@@ -318,6 +318,7 @@ class EventWaitlistServiceTest {
         setFieldViaReflection(entry, EventWaitlist.class, "id", waitlistId);
         entry.offerSpot(Instant.now().plusSeconds(3600)); // → PENDING_CONFIRMATION
         when(eventWaitlistRepository.findById(waitlistId)).thenReturn(Optional.of(entry));
+        when(eventWaitlistRepository.findEventIdById(waitlistId)).thenReturn(Optional.of(eventId));
         when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.countConfirmedByTimeSlotIds(anyList()))
@@ -346,6 +347,7 @@ class EventWaitlistServiceTest {
         slot.block("admin blocked it");
 
         when(eventWaitlistRepository.findById(waitlistId)).thenReturn(Optional.of(entry));
+        when(eventWaitlistRepository.findEventIdById(waitlistId)).thenReturn(Optional.of(eventId));
         when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.countConfirmedByTimeSlotIds(anyList()))
@@ -371,6 +373,7 @@ class EventWaitlistServiceTest {
         testEvent.setActive(false);
 
         when(eventWaitlistRepository.findById(waitlistId)).thenReturn(Optional.of(entry));
+        when(eventWaitlistRepository.findEventIdById(waitlistId)).thenReturn(Optional.of(eventId));
         when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(msg.get("reservation.event.inactive")).thenReturn("Event inactive");
 
@@ -390,6 +393,7 @@ class EventWaitlistServiceTest {
         testEvent.setEventType(EventType.CONTACT_DAY);
 
         when(eventWaitlistRepository.findById(waitlistId)).thenReturn(Optional.of(entry));
+        when(eventWaitlistRepository.findEventIdById(waitlistId)).thenReturn(Optional.of(eventId));
         when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(msg.get("reservation.event.enrollment.closed")).thenReturn("Enrollment closed");
 
@@ -411,6 +415,7 @@ class EventWaitlistServiceTest {
         TimeSlot slot = createSlot(testEvent);
 
         when(eventWaitlistRepository.findById(waitlistId)).thenReturn(Optional.of(entry));
+        when(eventWaitlistRepository.findEventIdById(waitlistId)).thenReturn(Optional.of(eventId));
         when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.countConfirmedByTimeSlotIds(anyList()))
@@ -497,6 +502,7 @@ class EventWaitlistServiceTest {
         TimeSlot slot = createSlot(testEvent);
 
         when(eventWaitlistRepository.findById(waitlistId)).thenReturn(Optional.of(entry));
+        when(eventWaitlistRepository.findEventIdById(waitlistId)).thenReturn(Optional.of(eventId));
         when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.countConfirmedByTimeSlotIds(anyList()))
@@ -590,6 +596,7 @@ class EventWaitlistServiceTest {
         TimeSlot slot = createSlot(testEvent);
 
         when(eventWaitlistRepository.findById(waitlistId)).thenReturn(Optional.of(entry));
+        when(eventWaitlistRepository.findEventIdById(waitlistId)).thenReturn(Optional.of(eventId));
         when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.countConfirmedByTimeSlotIds(anyList()))
@@ -621,6 +628,7 @@ class EventWaitlistServiceTest {
         cancelledReservation.cancel();
 
         when(eventWaitlistRepository.findById(waitlistId)).thenReturn(Optional.of(entry));
+        when(eventWaitlistRepository.findEventIdById(waitlistId)).thenReturn(Optional.of(eventId));
         when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.countConfirmedByTimeSlotIds(anyList()))
@@ -657,6 +665,7 @@ class EventWaitlistServiceTest {
         TimeSlot slot = createSlot(testEvent);
 
         when(eventWaitlistRepository.findById(waitlistId)).thenReturn(Optional.of(entry));
+        when(eventWaitlistRepository.findEventIdById(waitlistId)).thenReturn(Optional.of(eventId));
         when(eventRepository.findByIdForUpdate(eventId)).thenReturn(Optional.of(testEvent));
         when(timeSlotRepository.findByEventId(eventId)).thenReturn(List.of(slot));
         when(reservationRepository.countConfirmedByTimeSlotIds(anyList()))

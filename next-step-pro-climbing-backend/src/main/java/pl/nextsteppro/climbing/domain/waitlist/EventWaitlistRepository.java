@@ -12,6 +12,10 @@ import java.util.UUID;
 
 public interface EventWaitlistRepository extends JpaRepository<EventWaitlist, UUID> {
 
+    /** Event twin of {@link WaitlistRepository#findSlotIdById}. */
+    @Query("SELECT w.event.id FROM EventWaitlist w WHERE w.id = :id")
+    Optional<UUID> findEventIdById(UUID id);
+
     @Query("SELECT w FROM EventWaitlist w WHERE w.user.id = :userId AND w.event.id = :eventId")
     Optional<EventWaitlist> findByUserIdAndEventId(UUID userId, UUID eventId);
 

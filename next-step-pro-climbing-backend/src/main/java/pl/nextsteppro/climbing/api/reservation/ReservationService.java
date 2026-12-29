@@ -183,8 +183,7 @@ public class ReservationService {
 
     @EvictCalendarCaches
     public void cancelReservation(UUID reservationId, UUID userId) {
-        Reservation reservation = reservationRepository.findById(reservationId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("reservation.not.found")));
+        Reservation reservation = requireReservationWithSlotLocked(reservationId);
 
         if (!reservation.getUser().getId().equals(userId)) {
             throw new IllegalStateException(msg.get("error.reservation.not.yours"));
@@ -478,6 +477,10 @@ public class ReservationService {
 
     @EvictCalendarCaches
     public void cancelEventReservation(UUID eventId, UUID userId) {
+        // Locked before the bookings are read, so a double click finds them already cancelled.
+        Event event = eventRepository.findByIdForUpdate(eventId)
+            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));
+
         List<TimeSlot> slots = timeSlotRepository.findByEventId(eventId);
         if (slots.isEmpty()) {
             throw new IllegalArgumentException(msg.get("reservation.event.no.slots"));
@@ -505,8 +508,6 @@ public class ReservationService {
 
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
-        Event event = eventRepository.findById(eventId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));
 
         mailService.sendEventCancellationConfirmation(user, event);
         mailService.sendUserEventCancellationAdminNotification(user, event);
@@ -526,8 +527,7 @@ public class ReservationService {
             throw new IllegalArgumentException(msg.get("reservation.min.participants"));
         }
 
-        Reservation reservation = reservationRepository.findById(reservationId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("reservation.not.found")));
+        Reservation reservation = requireReservationWithSlotLocked(reservationId);
 
         if (!reservation.getUser().getId().equals(userId)) {
             throw new IllegalStateException(msg.get("error.reservation.not.yours"));
@@ -537,8 +537,7 @@ public class ReservationService {
             throw new IllegalStateException(msg.get("reservation.not.confirmed"));
         }
 
-        TimeSlot slot = timeSlotRepository.findByIdForUpdate(reservation.getTimeSlot().getId())
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.slot")));
+        TimeSlot slot = reservation.getTimeSlot();
 
         // Same reason as cancelReservation: every day of an event carries the same head count.
         if (slot.belongsToEvent()) {
@@ -653,6 +652,17 @@ public class ReservationService {
         int free = event.getMaxParticipants() - taken - heldForOthers;
         int heldForQueue = WaitlistHold.held(waitlistHold.openOffersOnEvent(event.getId(), userId), free);
         return free - heldForQueue + ownParticipants;
+    }
+
+    /**
+     * The booking, read only after its slot is locked: a second click, another tab or the admin
+     * waits here and then sees what the first one did. Read before the lock, it was saved back
+     * whole, which could turn a booking cancelled in between into a confirmed one again.
+     */
+    private Reservation requireReservationWithSlotLocked(UUID reservationId) {
+        reservationRepository.findSlotIdById(reservationId).ifPresent(timeSlotRepository::findByIdForUpdate);
+        return reservationRepository.findById(reservationId)
+            .orElseThrow(() -> new IllegalArgumentException(msg.get("reservation.not.found")));
     }
 
     private List<TimeSlot> createDefaultSlotsForEvent(Event event) {

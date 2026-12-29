@@ -12,6 +12,7 @@ import pl.nextsteppro.climbing.api.reschedule.RescheduleService;
 import pl.nextsteppro.climbing.domain.BookingTimeValidator;
 import pl.nextsteppro.climbing.domain.StoredText;
 import pl.nextsteppro.climbing.domain.event.Event;
+import pl.nextsteppro.climbing.domain.event.EventRepository;
 import pl.nextsteppro.climbing.domain.reschedule.RescheduleRequest;
 import pl.nextsteppro.climbing.domain.reschedule.RescheduleRequestRepository;
 import pl.nextsteppro.climbing.domain.reschedule.RescheduleRequestStatus;
@@ -19,6 +20,7 @@ import pl.nextsteppro.climbing.domain.reschedule.RescheduleTerm;
 import pl.nextsteppro.climbing.domain.reservation.ReservationRepository;
 import pl.nextsteppro.climbing.domain.reservation.ReservationStatus;
 import pl.nextsteppro.climbing.domain.timeslot.TimeSlot;
+import pl.nextsteppro.climbing.domain.timeslot.TimeSlotRepository;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
@@ -48,6 +50,8 @@ public class AdminRescheduleService {
 
     private final RescheduleRequestRepository requestRepository;
     private final ReservationRepository reservationRepository;
+    private final TimeSlotRepository timeSlotRepository;
+    private final EventRepository eventRepository;
     private final UserRepository userRepository;
     private final AdminService adminService;
     private final OtherParticipants otherParticipants;
@@ -57,6 +61,8 @@ public class AdminRescheduleService {
 
     public AdminRescheduleService(RescheduleRequestRepository requestRepository,
                                   ReservationRepository reservationRepository,
+                                  TimeSlotRepository timeSlotRepository,
+                                  EventRepository eventRepository,
                                   UserRepository userRepository,
                                   AdminService adminService,
                                   OtherParticipants otherParticipants,
@@ -65,6 +71,8 @@ public class AdminRescheduleService {
                                   MessageService msg) {
         this.requestRepository = requestRepository;
         this.reservationRepository = reservationRepository;
+        this.timeSlotRepository = timeSlotRepository;
+        this.eventRepository = eventRepository;
         this.userRepository = userRepository;
         this.adminService = adminService;
         this.otherParticipants = otherParticipants;
@@ -86,6 +94,10 @@ public class AdminRescheduleService {
     }
 
     public AcceptRescheduleResultDto accept(UUID adminId, UUID requestId) {
+        // The term first, then the request: cancelling a booking takes them in that order (it withdraws
+        // the request), and two transactions taking them in opposite orders deadlock.
+        requestRepository.findSlotIdById(requestId).ifPresent(timeSlotRepository::findByIdForUpdate);
+        requestRepository.findEventIdById(requestId).ifPresent(eventRepository::findByIdForUpdate);
         RescheduleRequest r = requirePending(requestId);
         User requester = r.getUser();
         TimeSlot slot = r.getTimeSlot();

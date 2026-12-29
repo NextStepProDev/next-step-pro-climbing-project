@@ -76,7 +76,8 @@ public class EventWaitlistService {
     }
 
     public WaitlistResultDto joinEventWaitlist(UUID eventId, UUID userId) {
-        Event event = eventRepository.findById(eventId)
+        // Locked for the place in the queue — see the slot twin.
+        Event event = eventRepository.findByIdForUpdate(eventId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("reservation.event.not.found")));
 
         if (!event.isActive()) {
@@ -135,6 +136,7 @@ public class EventWaitlistService {
     // Declining an open offer gives the seat it held back — the cached anonymous calendar must see it.
     @EvictCalendarCaches
     public void leaveEventWaitlist(UUID eventId, UUID userId) {
+        eventRepository.findByIdForUpdate(eventId);
         EventWaitlist entry = eventWaitlistRepository.findByUserIdAndEventId(userId, eventId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("waitlist.not.found")));
 
@@ -175,7 +177,10 @@ public class EventWaitlistService {
     }
 
     @EvictCalendarCaches
+    @Transactional(noRollbackFor = WaitlistRaceLostException.class)
     public EventReservationResultDto confirmEventOffer(UUID waitlistId, UUID userId) {
+        // Locked before the entry is read — see the slot twin.
+        eventWaitlistRepository.findEventIdById(waitlistId).ifPresent(eventRepository::findByIdForUpdate);
         EventWaitlist entry = eventWaitlistRepository.findById(waitlistId)
             .orElseThrow(() -> new IllegalArgumentException(msg.get("waitlist.not.found")));
 
@@ -190,10 +195,7 @@ public class EventWaitlistService {
         }
 
         UUID eventId = entry.getEvent().getId();
-        // Lock the event before reading capacity, mirroring the slot path in WaitlistService.
-        // Two people confirming at once would otherwise both pass the guard below.
-        Event event = eventRepository.findByIdForUpdate(eventId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));
+        Event event = entry.getEvent();
 
         // An offer outlives the event state it was made under: updateEvent can deactivate or
         // reclassify an event without purging the queue (only deleteEvent purges it). joinEventWaitlist
@@ -225,7 +227,7 @@ public class EventWaitlistService {
             // Someone else was faster — reset this user back to WAITING
             entry.returnToWaiting();
             eventWaitlistRepository.save(entry);
-            throw new IllegalStateException(msg.get("waitlist.race.lost"));
+            throw new WaitlistRaceLostException(msg.get("waitlist.race.lost"));
         }
 
         // Create reservations for all active slots (bypassing the booking window)
@@ -292,6 +294,15 @@ public class EventWaitlistService {
                 entry.expire();
             }
             eventWaitlistRepository.saveAll(waiting);
+            return;
+        }
+
+        // Only when a seat really is free — see the slot twin.
+        int free = event.getMaxParticipants()
+            - occupancy.ofEvent(eventId, timeSlotRepository.findByEventId(eventId))
+            - reservedSeatRepository.countPendingByEventId(eventId);
+        if (!event.isActive() || event.getEventType().blocksEnrollment() || free <= 0) {
+            log.info("Event {} has no free seat, waitlist not notified", eventId);
             return;
         }
 
