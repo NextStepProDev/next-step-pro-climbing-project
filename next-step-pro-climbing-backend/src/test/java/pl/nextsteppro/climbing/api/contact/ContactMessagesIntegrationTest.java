@@ -177,9 +177,28 @@ class ContactMessagesIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void shouldRefuseAGuestsLinkOrTooQuickAMessageButNotASignedInPersons() {
+        var withLink = assertThrows(LocalizedMessage.Rejected.class,
+            () -> contactService.send(null, uniqueIp(), guest("Ola", uniqueEmail(), "Zobacz https://spam.example")));
+        assertEquals("contact.body.link", withLink.messageKey());
+
+        for (Long filledMs : new Long[] {null, ContactService.MIN_FILL_MS - 1}) {
+            var request = new SendContactMessageRequest("Ola", uniqueEmail(), "Pytanie", true, null, filledMs,
+                null, null, null, "pl");
+            var tooFast = assertThrows(LocalizedMessage.Rejected.class,
+                () -> contactService.send(null, uniqueIp(), request));
+            assertEquals("contact.too.fast", tooFast.messageKey());
+        }
+
+        User user = userRepository.save(new User(uniqueEmail(), "Ola", "Nowak", "+48123456789",
+            "ola" + UUID.randomUUID().toString().substring(0, 6)));
+        assertTrue(contactService.send(user.getId(), uniqueIp(), general("Zobacz https://example.com")).inConversation());
+    }
+
+    @Test
     void shouldKeepACalendarQuestionWithoutADayRatherThanInventOne() {
         String email = uniqueEmail();
-        var request = new SendContactMessageRequest("Ola", email, "Macie wolne terminy w grudniu?", true, null,
+        var request = new SendContactMessageRequest("Ola", email, "Macie wolne terminy w grudniu?", true, null, 10_000L,
             ContactContextType.CALENDAR, null, null, "pl");
 
         contactService.send(null, uniqueIp(), request);
@@ -195,7 +214,7 @@ class ContactMessagesIntegrationTest extends BaseIntegrationTest {
     void shouldRefuseAQuestionAboutACourseNobodyCanSee() {
         Course hidden = new Course("Szkic kursu");
         courseRepository.save(hidden);
-        var request = new SendContactMessageRequest("Ola", uniqueEmail(), "Pytanie", true, null,
+        var request = new SendContactMessageRequest("Ola", uniqueEmail(), "Pytanie", true, null, 10_000L,
             ContactContextType.COURSE, hidden.getId(), null, "pl");
 
         var refusal = assertThrows(LocalizedMessage.Rejected.class,
@@ -300,28 +319,28 @@ class ContactMessagesIntegrationTest extends BaseIntegrationTest {
     }
 
     static SendContactMessageRequest guest(String name, String email, String body) {
-        return new SendContactMessageRequest(name, email, body, true, null, null, null, null, "pl");
+        return new SendContactMessageRequest(name, email, body, true, null, 10_000L, null, null, null, "pl");
     }
 
     static SendContactMessageRequest guestWithoutConsent(String name, String email, String body) {
-        return new SendContactMessageRequest(name, email, body, false, null, null, null, null, "pl");
+        return new SendContactMessageRequest(name, email, body, false, null, 10_000L, null, null, null, "pl");
     }
 
     /** What a form-filling bot sends: every field, the hidden one included. */
     static SendContactMessageRequest bot(String name, String email, String body) {
-        return new SendContactMessageRequest(name, email, body, true, "https://spam.example", null, null, null, "pl");
+        return new SendContactMessageRequest(name, email, body, true, "https://spam.example", 10_000L, null, null, null, "pl");
     }
 
     static SendContactMessageRequest general(String body) {
-        return new SendContactMessageRequest(null, null, body, false, null, ContactContextType.GENERAL, null, null, "pl");
+        return new SendContactMessageRequest(null, null, body, false, null, null, ContactContextType.GENERAL, null, null, "pl");
     }
 
     static SendContactMessageRequest aboutCourse(String body, UUID courseId) {
-        return new SendContactMessageRequest(null, null, body, false, null, ContactContextType.COURSE, courseId, null, "pl");
+        return new SendContactMessageRequest(null, null, body, false, null, null, ContactContextType.COURSE, courseId, null, "pl");
     }
 
     static SendContactMessageRequest aboutDay(String body, LocalDate day) {
-        return new SendContactMessageRequest(null, null, body, false, null, ContactContextType.CALENDAR, null, day, "pl");
+        return new SendContactMessageRequest(null, null, body, false, null, null, ContactContextType.CALENDAR, null, day, "pl");
     }
 
     static User verifiedUser(String email) {

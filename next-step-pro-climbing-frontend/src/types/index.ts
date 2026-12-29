@@ -1176,6 +1176,8 @@ export interface SendContactMessage {
   consent: boolean
   /** Honeypot: hidden from people, filled in by bots. */
   website?: string
+  /** How long the guest's form was on screen before Send, in milliseconds; the chat sends none. */
+  filledMs?: number
   contextType: ContactContextType
   courseId?: string
   date?: string
