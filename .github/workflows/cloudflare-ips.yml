@@ -12,6 +12,9 @@ name: Weekly server checks
 # Job 2: did Nginx Proxy Manager, the first thing the internet talks to, get a release in the
 # last week? It is updated by hand and neither apt nor Dependabot sees it. A failed run is
 # the reminder; it goes green by itself a week later, updated or not.
+# Job 3: the image of the current VERSION, scanned against today's list of vulnerabilities. CI
+# scans an image once, before publishing it; a hole found a month later would go unnoticed.
+# Job 4: a reminder that the backup link expires (SERVER-SETUP.md, section E).
 # The first job runs in the sibling projects (2026-12-22).
 on:
   schedule:
@@ -61,3 +64,42 @@ jobs:
             exit 1
           fi
           echo "OK: the newest is $tag from ${published%T*}, nothing new this week."
+
+  image-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [nextsteppro-backend, nextsteppro-frontend]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read version
+        id: version
+        run: echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+      # CRITICAL with a fix available, the same threshold as the gate in CI. The cure is usually a
+      # new build and a deploy: the system packages are upgraded on every build.
+      - name: Scan the published image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ghcr.io/nextstepprodev/${{ matrix.image }}:${{ steps.version.outputs.version }}
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+  backup-link:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Is the Oracle backup link about to expire?
+        env:
+          # Move it when the new link is on the server.
+          EXPIRES: '2028-12-29'
+        run: |
+          DAYS=$(( ( $(date -d "$EXPIRES" +%s) - $(date +%s) ) / 86400 ))
+          if [ "$DAYS" -lt 28 ]; then
+            echo "::error::The Oracle backup link expires on $EXPIRES ($DAYS days). Make a new one: SERVER-SETUP.md, section E, steps 5 and 6."
+            exit 1
+          fi
+          echo "OK: $DAYS days left."

@@ -406,7 +406,7 @@ function MaterialItem({ attachment }: { attachment: TrainingAttachment }) {
 
   // LINK → embedded YouTube/Instagram player
   if (kind === 'LINK' && embedUrl) {
-    const instagram = embedUrl.includes('instagram.com')
+    const instagram = embedUrl.startsWith('https://www.instagram.com/')
     return (
       <figure className="space-y-1">
         {decodedLabel && <figcaption className="text-xs text-surface-400">{decodedLabel}</figcaption>}
