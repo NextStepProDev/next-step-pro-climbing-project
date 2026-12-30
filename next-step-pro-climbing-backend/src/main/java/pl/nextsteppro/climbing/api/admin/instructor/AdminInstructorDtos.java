@@ -14,33 +14,33 @@ public class AdminInstructorDtos {
     public record CreateInstructorRequest(
             @NotBlank @Size(max = 100) String firstName,
             @NotBlank @Size(max = 100) String lastName,
-            @Nullable String bio,
-            @Nullable String certifications,
+            @Nullable @Size(max = 20000) String bio,
+            @Nullable @Size(max = 5000) String certifications,
             @Nullable InstructorType memberType,
-            @Nullable @HttpUrl String profile8aUrl,
-            @Nullable String language
+            @Nullable @Size(max = 2048) @HttpUrl String profile8aUrl,
+            @Nullable @Size(max = 5) String language
     ) {}
 
     public record UpdateInstructorRequest(
             @Nullable @Size(max = 100) String firstName,
             @Nullable @Size(max = 100) String lastName,
-            @Nullable String bio,
-            @Nullable String certifications,
+            @Nullable @Size(max = 20000) String bio,
+            @Nullable @Size(max = 5000) String certifications,
             @Nullable Boolean active,
             @Nullable Integer displayOrder,
             @Nullable Float focalPointX,
             @Nullable Float focalPointY,
             @Nullable InstructorType memberType,
-            @Nullable @HttpUrl String profile8aUrl
+            @Nullable @Size(max = 2048) @HttpUrl String profile8aUrl
     ) {}
 
     public record DuplicateAsTranslationRequest(
             @NotBlank @Size(max = 5) String targetLanguage
     ) {}
 
-    public record SetBadgeRequest(@Nullable @HttpUrl String badgeUrl) {}
+    public record SetBadgeRequest(@Nullable @Size(max = 2048) @HttpUrl String badgeUrl) {}
 
-    public record SetPhotoUrlRequest(@Nullable @HttpUrl String photoUrl) {}
+    public record SetPhotoUrlRequest(@Nullable @Size(max = 2048) @HttpUrl String photoUrl) {}
 
     public record SyncMediaResultDto(int updatedCount) {}
 

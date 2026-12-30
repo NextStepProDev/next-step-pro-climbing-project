@@ -12,6 +12,7 @@ import { ShareButtons } from '../ui/ShareButtons'
 import { renderRichText } from '../../utils/renderRichText'
 import { invalidateEventBooking } from '../../utils/bookingInvalidation'
 import { AddToCalendarButton } from '../ui/AddToCalendarButton'
+import { icsUid } from '../../utils/calendarLinks'
 import { CompleteProfileModal } from '../ui/CompleteProfileModal'
 import { useAuth } from '../../context/AuthContext'
 import { saveRedirectPath } from '../../utils/redirect'
@@ -565,6 +566,7 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
               </span>
             </div>
             <AddToCalendarButton
+              uid={icsUid('event', ev.id)}
               title={ev.title}
               date={ev.startDate}
               endDate={ev.endDate}

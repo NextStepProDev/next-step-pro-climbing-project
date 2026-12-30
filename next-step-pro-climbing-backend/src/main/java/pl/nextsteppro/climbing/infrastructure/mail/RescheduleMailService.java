@@ -10,6 +10,7 @@ import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 
 import java.util.List;
+import java.util.UUID;
 
 import static pl.nextsteppro.climbing.infrastructure.mail.MailHtml.esc;
 
@@ -106,13 +107,14 @@ public class RescheduleMailService {
 
     /** To the requester: what moved, from when to when, and the new term for their calendar. */
     @Async("mailExecutor")
-    public void sendAccepted(User user, String title, @Nullable String location,
+    public void sendAccepted(User user, UUID termId, boolean isEvent, String title, @Nullable String location,
                              RescheduleTerm oldTerm, RescheduleTerm newTerm) {
         if (!user.isEmailNotificationsEnabled()) return;
         String lang = user.getPreferredLanguage();
         String googleUrl = CalendarUtils.buildGoogleCalendarUrl(title, newTerm.date(), newTerm.endDate(),
             newTerm.startTime(), newTerm.endTime(), location);
-        byte[] ics = CalendarUtils.buildIcsFile(title, newTerm.date(), newTerm.endDate(),
+        String calendarUid = isEvent ? CalendarUtils.eventUid(termId) : CalendarUtils.slotUid(termId);
+        byte[] ics = CalendarUtils.buildIcsFile(calendarUid, title, newTerm.date(), newTerm.endDate(),
             newTerm.startTime(), newTerm.endTime(), location, null);
 
         String subject = msg.getForLang("email.reschedule.accepted.subject", lang);

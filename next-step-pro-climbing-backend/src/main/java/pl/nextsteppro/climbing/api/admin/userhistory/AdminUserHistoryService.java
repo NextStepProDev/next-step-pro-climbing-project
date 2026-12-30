@@ -1,6 +1,6 @@
 package pl.nextsteppro.climbing.api.admin.userhistory;
 
-import org.springframework.data.domain.PageRequest;
+import pl.nextsteppro.climbing.api.Paging;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -117,7 +117,7 @@ public class AdminUserHistoryService {
             reservationRepository.findUpcomingByUserIdIncludingAdminCancelled(userId, today, time)
                 .stream().map(AdminUserHistoryService::toReservationDto).toList();
 
-        Pageable pastPageable = PageRequest.of(Math.max(0, pastPage), clampPastSize(pastSize));
+        Pageable pastPageable = Paging.of(pastPage, clampPastSize(pastSize));
         List<HistoryReservationDto> past =
             reservationRepository.findPastByUserId(userId, today, time, pastPageable)
                 .stream().map(AdminUserHistoryService::toReservationDto).toList();

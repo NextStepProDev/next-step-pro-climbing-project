@@ -60,7 +60,7 @@ public class AdminNewsDtos {
     public record CreateNewsRequest(
             @NotBlank @Size(max = 500) String title,
             @Nullable @Size(max = 1000) String excerpt,
-            @Nullable String language
+            @Nullable @Size(max = 5) String language
     ) {}
 
     public record UpdateNewsMetaRequest(
@@ -73,32 +73,32 @@ public class AdminNewsDtos {
     ) {}
 
     public record AddTextBlockRequest(
-            @NotBlank String content
+            @NotBlank @Size(max = 100000) String content
     ) {}
 
     public record UpdateTextBlockRequest(
-            @NotBlank String content
+            @NotBlank @Size(max = 100000) String content
     ) {}
 
     public record UpdateImageBlockRequest(
-            @Nullable String caption
+            @Nullable @Size(max = 1000) String caption
     ) {}
 
     public record AddImageBlockFromUrlRequest(
-            @HttpUrl String imageUrl,
-            @Nullable String caption
+            @NotBlank @Size(max = 2048) @HttpUrl String imageUrl,
+            @Nullable @Size(max = 1000) String caption
     ) {}
 
     public record SetThumbnailUrlRequest(
-            @HttpUrl String thumbnailUrl
+            @Size(max = 2048) @HttpUrl String thumbnailUrl
     ) {}
 
     public record AddVideoEmbedBlockRequest(
-            @NotBlank String url
+            @NotBlank @Size(max = 2048) String url
     ) {}
 
     public record UpdateVideoEmbedBlockRequest(
-            @NotBlank String url
+            @NotBlank @Size(max = 2048) String url
     ) {}
 
     /** Adding and editing a gallery block take the same body: the album and an optional caption. */

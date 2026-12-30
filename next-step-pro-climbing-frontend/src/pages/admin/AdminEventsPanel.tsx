@@ -504,6 +504,7 @@ function LocationField({
       <label htmlFor="admin-event-location" className="block text-sm text-surface-400 mb-1">{t('events.locationLabel')}</label>
       <input
         id="admin-event-location"
+        maxLength={255}
         type="text"
         list={listId}
         value={value}
@@ -715,6 +716,7 @@ export function EditEventModal({
             <label htmlFor="admin-event-edit-title" className="block text-sm text-surface-400 mb-1">{t('events.titleLabel')}</label>
             <input
               id="admin-event-edit-title"
+              maxLength={255}
               type="text"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -736,6 +738,7 @@ export function EditEventModal({
           <label htmlFor="admin-event-edit-description" className="block text-sm text-surface-400 mb-1">{t('events.descriptionLabel')}</label>
           <RichTextEditor
             id="admin-event-edit-description"
+            maxLength={20000}
             value={form.description ?? ''}
             onChange={(description) => setForm({ ...form, description })}
             inputClassName="w-full bg-surface-800 border border-surface-600 rounded-b px-4 py-2 text-surface-100 h-64 resize-y focus:outline-none focus:border-primary-500"
@@ -1026,6 +1029,7 @@ export function CreateEventModal({
             <label htmlFor="admin-event-create-title" className="block text-sm text-surface-400 mb-1">{t('events.titleLabel')}</label>
             <input
               id="admin-event-create-title"
+              maxLength={255}
               type="text"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -1047,6 +1051,7 @@ export function CreateEventModal({
           <label htmlFor="admin-event-create-description" className="block text-sm text-surface-400 mb-1">{t('events.descriptionLabel')}</label>
           <RichTextEditor
             id="admin-event-create-description"
+            maxLength={20000}
             value={form.description ?? ''}
             onChange={(description) => setForm({ ...form, description })}
             inputClassName="w-full bg-surface-800 border border-surface-600 rounded-b px-4 py-2 text-surface-100 h-64 resize-y focus:outline-none focus:border-primary-500"

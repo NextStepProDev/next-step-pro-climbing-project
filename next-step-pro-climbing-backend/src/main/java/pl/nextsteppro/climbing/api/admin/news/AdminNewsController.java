@@ -261,7 +261,7 @@ public class AdminNewsController {
     @PutMapping("/blocks/{blockId}/image")
     public ResponseEntity<Void> updateImageBlock(
             @Parameter(description = "ID bloku") @PathVariable UUID blockId,
-            @RequestBody UpdateImageBlockRequest request) {
+            @Valid @RequestBody UpdateImageBlockRequest request) {
         adminNewsService.updateImageBlock(blockId, request);
         return ResponseEntity.noContent().build();
     }

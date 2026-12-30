@@ -233,6 +233,7 @@ export function AdminMailPanel() {
             <label htmlFor="mail-subject" className="block text-sm text-surface-400 mb-1">{t('mail.subject')}</label>
             <input
               id="mail-subject"
+              maxLength={255}
               type="text"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
@@ -245,6 +246,7 @@ export function AdminMailPanel() {
             <label htmlFor="mail-body" className="block text-sm text-surface-400 mb-1">{t('mail.body')}</label>
             <RichTextEditor
               id="mail-body"
+              maxLength={100000}
               value={body}
               onChange={setBody}
               placeholder={t('mail.bodyPlaceholder')}

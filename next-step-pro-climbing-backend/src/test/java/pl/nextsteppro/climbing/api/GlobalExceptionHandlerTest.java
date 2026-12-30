@@ -291,4 +291,10 @@ class GlobalExceptionHandlerTest {
 
         assertEquals("Bad request: bad  2026-12-27 INFO forged x", lines.list.getFirst().getFormattedMessage());
     }
+
+    @Test
+    void shouldStaySilentWhenTheVisitorIsAlreadyGone() {
+        assertNull(handler.handleGeneric(new java.io.IOException("Broken pipe")));
+        assertNotNull(handler.handleGeneric(new java.io.IOException("disk")), "a real fault is still a 500");
+    }
 }

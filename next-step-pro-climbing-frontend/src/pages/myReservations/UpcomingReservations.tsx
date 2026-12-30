@@ -11,6 +11,7 @@ import { invalidateEventBooking, invalidateSlotBooking } from '../../utils/booki
 import { Button } from '../../components/ui/Button'
 import { ConfirmModal } from '../../components/ui/ConfirmModal'
 import { AddToCalendarButton } from '../../components/ui/AddToCalendarButton'
+import { icsUid } from '../../utils/calendarLinks'
 import { parseCalendarDate } from '../../utils/calendarDate'
 import { RescheduleRequestModal, type RescheduleTarget } from '../../components/calendar/RescheduleRequestModal'
 import { PendingRescheduleNotice } from '../../components/calendar/PendingRescheduleNotice'
@@ -184,6 +185,7 @@ export function UpcomingReservations({
                   {!isCancelledByAdmin && (
                     <div className="mt-3" onClick={(e) => e.stopPropagation()}>
                       <AddToCalendarButton
+                        uid={icsUid('event', event.eventId)}
                         title={event.eventTitle}
                         date={event.startDate}
                         endDate={event.endDate}
@@ -349,6 +351,7 @@ export function UpcomingReservations({
                     {!isCancelledByAdmin && (
                       <div className="mt-3" onClick={(e) => e.stopPropagation()}>
                         <AddToCalendarButton
+                          uid={icsUid('slot', reservation.timeSlotId)}
                           title={reservation.eventTitle || t('trainings')}
                           date={reservation.date}
                           startTime={reservation.startTime}

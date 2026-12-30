@@ -99,4 +99,15 @@ class InstructorCmsIntegrationTest extends BaseIntegrationTest {
 
         assertNull(instructorRepository.findById(ola.getId()).orElseThrow().getBio());
     }
+
+    @Test
+    void shouldRemoveAPhotoPickedFromTheGallery() throws Exception {
+        Instructor ola = member("Ola", "pl", UUID.randomUUID(), 0);
+        ola.setPhotoExternalUrl("https://nextsteppro.pl/api/files/gallery/wybrane.jpg");
+        instructorRepository.saveAndFlush(ola);
+
+        instructors.deletePhoto(ola.getId());
+
+        assertNull(instructorRepository.findById(ola.getId()).orElseThrow().getPhotoExternalUrl());
+    }
 }

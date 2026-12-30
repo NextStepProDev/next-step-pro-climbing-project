@@ -56,7 +56,7 @@ public class WaitlistMailService {
         String lang = user.getPreferredLanguage();
         String title = slot.getDisplayTitle() != null ? slot.getDisplayTitle() : "Next Step Pro Climbing";
         String googleUrl = CalendarUtils.buildGoogleCalendarUrl(title, slot.getDate(), null, slot.getStartTime(), slot.getEndTime(), null);
-        byte[] ics = CalendarUtils.buildIcsFile(title, slot.getDate(), null, slot.getStartTime(), slot.getEndTime(), null, null);
+        byte[] ics = CalendarUtils.buildIcsFile(CalendarUtils.slotUid(slot.getId()), title, slot.getDate(), null, slot.getStartTime(), slot.getEndTime(), null, null);
 
         String subject = msg.getForLang("email.waitlist.confirmed.subject", lang);
         String body = buildConfirmedBody(lang, user, slot, googleUrl);
@@ -136,7 +136,7 @@ public class WaitlistMailService {
 
         String lang = user.getPreferredLanguage();
         String googleUrl = CalendarUtils.buildGoogleCalendarUrl(event.getTitle(), event.getStartDate(), event.getEndDate(), event.getStartTime(), event.getEndTime(), event.getLocation());
-        byte[] ics = CalendarUtils.buildIcsFile(event.getTitle(), event.getStartDate(), event.getEndDate(), event.getStartTime(), event.getEndTime(), event.getLocation(), event.getDescription());
+        byte[] ics = CalendarUtils.buildIcsFile(CalendarUtils.eventUid(event.getId()), event.getTitle(), event.getStartDate(), event.getEndDate(), event.getStartTime(), event.getEndTime(), event.getLocation(), event.getDescription());
 
         String subject = msg.getForLang("email.event.waitlist.confirmed.subject", lang);
         String body = buildEventConfirmedBody(lang, user, event, googleUrl);

@@ -308,19 +308,27 @@ function PastReservationList({ reservations }: { reservations: ReservationAdmin[
   })
 
   const sorted = [...reservations].sort((a, b) => b.date.localeCompare(a.date))
-  const totalPages = Math.max(1, Math.ceil(sorted.length / ARCHIVE_PAGE_SIZE))
-  const safePage = Math.min(page, totalPages)
-  const paged = sorted.slice((safePage - 1) * ARCHIVE_PAGE_SIZE, safePage * ARCHIVE_PAGE_SIZE)
 
-  const { grouped, eventMap, slotItems } = groupReservations(paged)
-  const sortedDates = [...grouped.keys()].sort().reverse()
-  const totalCount = slotItems.length + eventMap.size
+  // Pages are cut from finished cards, never from booking rows: a course on the edge came out as two
+  // cards with half the people each, and deleting either one deleted the whole course.
+  const { grouped: allGrouped } = groupReservations(sorted)
+  const cards = [...allGrouped.keys()].sort().reverse()
+    .flatMap((date) => allGrouped.get(date)!.map((item) => ({ date, item })))
+  const totalPages = Math.max(1, Math.ceil(cards.length / ARCHIVE_PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const paged = cards.slice((safePage - 1) * ARCHIVE_PAGE_SIZE, safePage * ARCHIVE_PAGE_SIZE)
+
+  const grouped = new Map<string, GroupItem[]>()
+  for (const { date, item } of paged) {
+    grouped.set(date, [...(grouped.get(date) ?? []), item])
+  }
+  const sortedDates = [...grouped.keys()]
 
   return (
     <div className="space-y-6 opacity-60">
       <p className="text-sm text-surface-400">
         {t('reservations.pastReservations', { count: reservations.length })}
-        {totalPages > 1 && ` · ${t('reservations.pageInfo', { page: safePage, total: totalPages, count: totalCount })}`}
+        {totalPages > 1 && ` · ${t('reservations.pageInfo', { page: safePage, total: totalPages, count: paged.length })}`}
       </p>
       <ReservationList
         sortedDates={sortedDates}

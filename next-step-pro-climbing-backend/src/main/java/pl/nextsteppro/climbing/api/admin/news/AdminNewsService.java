@@ -1,10 +1,10 @@
 package pl.nextsteppro.climbing.api.admin.news;
 
+import pl.nextsteppro.climbing.api.Paging;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -69,7 +69,7 @@ public class AdminNewsService {
 
     @Transactional(readOnly = true)
     public AdminNewsPageDto getAllNews(int page, int size) {
-        Page<NewsSummaryProjection> result = newsRepository.findAllSummaries(PageRequest.of(page, size));
+        Page<NewsSummaryProjection> result = newsRepository.findAllSummaries(Paging.of(page, size));
         List<NewsAdminDto> content = result.getContent().stream().map(this::toAdminDto).toList();
         return new AdminNewsPageDto(content, page, size, result.getTotalElements(), result.hasNext());
     }

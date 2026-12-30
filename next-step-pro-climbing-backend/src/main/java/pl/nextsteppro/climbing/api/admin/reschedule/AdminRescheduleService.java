@@ -124,6 +124,7 @@ public class AdminRescheduleService {
         // with bulk deletes that clear the persistence context, detaching what is loaded here.
         String title = slot != null ? RescheduleService.titleOf(slot) : Objects.requireNonNull(event).getTitle();
         @Nullable String location = event != null ? event.getLocation() : null;
+        UUID termId = slot != null ? slot.getId() : Objects.requireNonNull(event).getId();
         User mailUser = AsyncMailEntities.loaded(requester);
         User admin = userRepository.findById(adminId).orElseThrow(NotFound.user());
         String change = RescheduleService.change(r);
@@ -145,7 +146,7 @@ public class AdminRescheduleService {
         }
 
         // Last, so a move refused above sends nothing.
-        mailService.sendAccepted(mailUser, title, location, oldTerm, newTerm);
+        mailService.sendAccepted(mailUser, termId, slot == null, title, location, oldTerm, newTerm);
 
         return new AcceptRescheduleResultDto(withStatus(before, RescheduleRequestStatus.ACCEPTED, null), notifiedOthers);
     }

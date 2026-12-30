@@ -36,7 +36,7 @@ public class InvitationMailService {
         String lang = user.getPreferredLanguage();
         String title = displayTitle != null ? displayTitle : "Next Step Pro Climbing";
         String googleUrl = CalendarUtils.buildGoogleCalendarUrl(title, slot.getDate(), null, slot.getStartTime(), slot.getEndTime(), null);
-        byte[] ics = CalendarUtils.buildIcsFile(title, slot.getDate(), null, slot.getStartTime(), slot.getEndTime(), null, null);
+        byte[] ics = CalendarUtils.buildIcsFile(CalendarUtils.slotUid(slot.getId()), title, slot.getDate(), null, slot.getStartTime(), slot.getEndTime(), null, null);
 
         String subject = msg.getForLang("email.invitation.slot.subject", lang);
         String bookUrl = siteUrl + "/calendar?date=" + slot.getDate() + "&slot=" + slot.getId();
@@ -59,7 +59,7 @@ public class InvitationMailService {
     public void sendEventInvitationNotification(User user, Event event, @Nullable ProposedTerm movedFrom) {
         String lang = user.getPreferredLanguage();
         String googleUrl = CalendarUtils.buildGoogleCalendarUrl(event.getTitle(), event.getStartDate(), event.getEndDate(), event.getStartTime(), event.getEndTime(), event.getLocation());
-        byte[] ics = CalendarUtils.buildIcsFile(event.getTitle(), event.getStartDate(), event.getEndDate(), event.getStartTime(), event.getEndTime(), event.getLocation(), event.getDescription());
+        byte[] ics = CalendarUtils.buildIcsFile(CalendarUtils.eventUid(event.getId()), event.getTitle(), event.getStartDate(), event.getEndDate(), event.getStartTime(), event.getEndTime(), event.getLocation(), event.getDescription());
 
         String subject = msg.getForLang("email.invitation.event.subject", lang);
         String bookUrl = siteUrl + "/calendar?date=" + event.getStartDate();

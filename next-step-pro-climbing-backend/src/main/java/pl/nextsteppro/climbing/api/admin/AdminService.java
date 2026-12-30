@@ -1,5 +1,7 @@
 package pl.nextsteppro.climbing.api.admin;
 
+import pl.nextsteppro.climbing.domain.StoredText;
+import pl.nextsteppro.climbing.infrastructure.i18n.LocalizedMessage;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -339,7 +341,7 @@ public class AdminService {
         // Nobody is booked any more, so nobody is asking to move it.
         rescheduleRequestRepository.withdrawAllPendingForSlot(slotId);
 
-        slot.block(reason);
+        slot.block(StoredText.trimAndCap(reason, 255));
         timeSlotRepository.save(slot);
 
         User admin = requireUser(adminId);
@@ -492,7 +494,7 @@ public class AdminService {
 
     @EvictCalendarCaches
     public EventAdminDto createEvent(UUID adminId, CreateEventRequest request) {
-        EventType eventType = EventType.valueOf(request.eventType());
+        EventType eventType = eventType(request.eventType());
         Event event = new Event(
             request.title(),
             eventType,
@@ -565,7 +567,7 @@ public class AdminService {
         if (request.location() != null) event.setLocation(request.location());
         if (request.eventType() != null) {
             EventType oldType = event.getEventType();
-            EventType newType = EventType.valueOf(request.eventType());
+            EventType newType = eventType(request.eventType());
             // The slot twin refuses exactly this (admin.slot.unavailable.has.reservations). A type
             // that blocks enrollment cuts everyone already booked off from their reservation, and
             // does it silently — no cancellation, no mail. Only the CHANGE is refused, so an event
@@ -713,6 +715,15 @@ public class AdminService {
         boolean hadParticipants = !reservationRepository.findConfirmedUserIdsByEventId(eventId).isEmpty();
         int occupied = occupancy.ofEvent(eventId, timeSlotRepository.findByEventId(eventId));
         return new EventUpdateResultDto(toEventAdminDto(event, occupied), notifiedCount, hadParticipants);
+    }
+
+    private static EventType eventType(String name) {
+        try {
+            return EventType.valueOf(name);
+        } catch (IllegalArgumentException e) {
+            // Its own message names the Java type, and this text is the reply.
+            throw new LocalizedMessage.Rejected("error.bad.request");
+        }
     }
 
     @EvictCalendarCaches
