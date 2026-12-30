@@ -4,12 +4,24 @@ export type BioBlock =
 
 const IMAGE_MD_RE = /^!\[([^\]]*)\]\((.+)\)$/
 
+/** A bio that merely starts with "[" is not our format, and rendering it as such broke the page. */
+function isBioBlock(value: unknown): value is BioBlock {
+  if (typeof value !== 'object' || value === null) return false
+  const block = value as Record<string, unknown>
+  return (block.type === 'text' && typeof block.content === 'string')
+    || (block.type === 'image' && typeof block.url === 'string')
+}
+
 export function deserializeBio(bio: string): BioBlock[] {
   if (!bio.trim()) return []
 
   // JSON format (new)
   if (bio.trimStart().startsWith('[')) {
-    try { return JSON.parse(bio) } catch { /* ignore parse errors, fall through to legacy */ }
+    try {
+      const parsed = JSON.parse(bio) as unknown[]
+      const blocks = parsed.filter(isBioBlock)
+      if (blocks.length > 0 || parsed.length === 0) return blocks
+    } catch { /* ignore parse errors, fall through to legacy */ }
   }
 
   // Legacy: plain text / markdown — auto-migrate to blocks

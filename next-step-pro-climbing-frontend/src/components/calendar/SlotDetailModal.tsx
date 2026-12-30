@@ -21,6 +21,7 @@ import { DateInput } from "../ui/DateInput";
 import { TimeScrollPicker } from "../ui/TimeScrollPicker";
 import { InvitedUsersPicker } from "../ui/InvitedUsersPicker";
 import { InviteNotifySection } from "../ui/InviteNotifySection";
+import { SeatsInput } from "../ui/SeatsInput";
 import { useAuth } from "../../context/AuthContext";
 import { saveRedirectPath } from "../../utils/redirect";
 import { adminApi, reservationApi } from "../../api/client";
@@ -111,6 +112,7 @@ export function SlotDetailModal({
     setEditMode(false);
     setEditedInvited(null);
     setShowDeleteConfirm(false);
+    setConfirmCancel(false);
     setShowSuccess(false);
     setShowCompleteProfile(false);
   }
@@ -164,15 +166,16 @@ export function SlotDetailModal({
 
   const confirmOfferMutation = useMutation({
     mutationFn: (waitlistId: string) => reservationApi.confirmWaitlistOffer(waitlistId),
-    onSuccess: () => {
-      invalidateSlotBooking(queryClient);
-      onClose();
-    },
+    onSuccess: () => onClose(),
+    // Also when it fails: somebody else was faster, and the offer on screen is gone.
+    onSettled: () => invalidateSlotBooking(queryClient),
   });
 
   const { data: deleteConfirmParticipants } = useQuery({
     queryKey: ['admin', 'participants', slot?.id],
     queryFn: isAdmin && showDeleteConfirm && slot ? () => adminApi.getSlotParticipants(slot.id) : skipToken,
+    // One entry's people: the global keepPreviousData would show the previous one's until these load.
+    placeholderData: undefined,
   });
 
   // Fetched when the admin opens the edit form, or when the slot holds seats for somebody — the
@@ -186,6 +189,8 @@ export function SlotDetailModal({
     queryFn: isAdmin && slot && !slot.eventId && (editMode || (slot.reservedSeats ?? 0) > 0)
       ? () => adminApi.getSlotInvites(slot.id)
       : skipToken,
+    // ⚠️ And saving would write those people onto this slot, not just show them.
+    placeholderData: undefined,
   });
 
   const deleteSlotMutation = useMutation({
@@ -340,7 +345,7 @@ export function SlotDetailModal({
   };
 
   const handleLoginRedirect = () => {
-    saveRedirectPath(`/calendar?date=${slot.date}`);
+    saveRedirectPath(`/calendar?date=${slot.date}&slot=${slot.id}`);
     navigate("/login");
   };
 
@@ -656,12 +661,10 @@ export function SlotDetailModal({
                 {editForm.kind === 'REGULAR' && (
                   <div>
                     <label htmlFor="slot-detail-max-participants" className="block text-sm text-surface-400 mb-1">{ta('slots.maxParticipants')}</label>
-                    <input
+                    <SeatsInput
                       id="slot-detail-max-participants"
-                      type="number"
-                      min={0}
                       value={editForm.maxParticipants}
-                      onChange={(e) => setEditForm({ ...editForm, maxParticipants: parseInt(e.target.value) })}
+                      onChange={(maxParticipants) => setEditForm({ ...editForm, maxParticipants })}
                       className="w-full bg-surface-800 border border-surface-700 rounded-lg px-4 py-2 text-surface-100 text-sm"
                     />
                   </div>

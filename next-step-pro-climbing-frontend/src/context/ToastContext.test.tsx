@@ -43,6 +43,13 @@ describe('ToastProvider mutation-error fallback', () => {
     expect(alert?.textContent?.trim().length ?? 0).toBeGreaterThan(0)
   })
 
+  it('is announced by a screen reader', () => {
+    // A live region must exist BEFORE its text arrives, or nothing is read out.
+    const region = document.querySelector('[aria-live="polite"]')
+    emit('Slot has confirmed reservations')
+    expect(region).toHaveTextContent('Slot has confirmed reservations')
+  })
+
   it('names the dismiss button', () => {
     // An icon-only button: without a label a screen reader announces just "button".
     emit('Zapisano')

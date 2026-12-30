@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { DayView } from './DayView'
-import type { EventSummary } from '../../types'
+import type { EventSummary, TimeSlot } from '../../types'
 
 vi.mock('react-i18next', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-i18next')>()),
@@ -130,5 +130,32 @@ describe('DayView — adding an entry', () => {
     renderWithAdd(undefined)
 
     expect(screen.queryByRole('button', { name: 'addEntry.buttonTitle' })).not.toBeInTheDocument()
+  })
+})
+
+/* The server sends standalone slots only. Matching them to events by title put an ordinary slot on
+   the card of an event that happened to be called the same. */
+describe('DayView — a slot called the same as an event', () => {
+  it('should stay on its own, outside the card of the event', () => {
+    const slot: TimeSlot = {
+      id: 's1', startTime: '19:00:00', endTime: '21:00:00', maxParticipants: 4, currentParticipants: 0,
+      status: 'AVAILABLE', isUserRegistered: false, eventTitle: 'Kurs', isAvailabilityWindow: false,
+      isUnavailable: false, reservedSeats: 0, isReservedForUser: false,
+    }
+    render(
+      <MemoryRouter>
+        <DayView
+          date="2030-06-10"
+          slots={[slot]}
+          events={[absence({ title: 'Kurs', eventType: 'COURSE', maxParticipants: 4, enrollmentOpen: true })]}
+          onBack={vi.fn()}
+          onSlotClick={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+
+    const card = screen.getByRole('button', { name: 'Kurs' }).closest<HTMLElement>('.rounded-lg')!
+    expect(within(card).queryByText(/19:00/)).not.toBeInTheDocument()
+    expect(screen.getByText(/19:00/)).toBeInTheDocument()
   })
 })

@@ -47,6 +47,8 @@ export interface TrainingPrefill {
   // Null/undefined for an untimed ("all-day") source
   startTime?: string | null
   endTime?: string | null
+  // A task's ceiling; null on a training
+  targetCalories?: number | null
   // Duplicate carries the source's materials (url + decoded label)
   attachments?: AttachmentInput[]
 }
@@ -189,7 +191,7 @@ function TrainingForm({ onDirtyChange, training, initialDate, initialTime, prefi
   const [kind, setKind] = useState<TrainingKind>(training?.kind ?? prefill?.kind ?? 'TRAINING')
   const isTask = kind === 'TASK'
   const [calories, setCalories] = useState(
-    training?.targetCalories != null ? String(training.targetCalories) : '')
+    String(training?.targetCalories ?? prefill?.targetCalories ?? ''))
 
   /**
    * Everything the writer can change, snapshotted against the values this form opened with.

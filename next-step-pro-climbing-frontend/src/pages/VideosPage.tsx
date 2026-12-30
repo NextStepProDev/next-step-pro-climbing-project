@@ -35,9 +35,13 @@ export function VideosPage() {
     queryFn: videoApi.getAll,
   })
 
+  // On every branch: an empty or slow list is still this page to a search engine.
+  const head = <PageHead title={t('videos.title')} description={t('videos.metaDescription')} path="/filmy" multilingual />
+
   if (isLoading) {
     return (
       <div className="container mx-auto px-4 py-8">
+        {head}
         <h1 className="text-3xl font-bold text-surface-100 mb-8">{t('videos.title')}</h1>
         <CardSkeleton count={6} columns={3} />
       </div>
@@ -47,6 +51,7 @@ export function VideosPage() {
   if (error) {
     return (
       <div className="container mx-auto px-4 py-8">
+        {head}
         <QueryError error={error} />
       </div>
     )
@@ -55,6 +60,7 @@ export function VideosPage() {
   if (!videos || videos.length === 0) {
     return (
       <div className="container mx-auto px-4 py-8">
+        {head}
         <h1 className="text-3xl font-bold text-surface-100 mb-8">{t('videos.title')}</h1>
         <div className="text-center text-surface-400">{t('videos.noVideos')}</div>
       </div>
@@ -63,7 +69,7 @@ export function VideosPage() {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <PageHead title={t('videos.title')} description={t('videos.metaDescription')} path="/filmy" multilingual />
+      {head}
       <h1 className="text-3xl font-bold text-surface-100 mb-8">{t('videos.title')}</h1>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

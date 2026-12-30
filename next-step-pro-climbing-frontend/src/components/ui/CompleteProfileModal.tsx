@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useFocusTrap } from '../../utils/useFocusTrap'
 import { useTranslation } from 'react-i18next'
@@ -38,6 +38,13 @@ export function CompleteProfileModal({ onCompleted, onClose }: Props) {
       onCompleted()
     },
   })
+
+  // The entry's own modal below ignores Escape while this dialog is on top of it (see Modal).
+  useEffect(() => {
+    const onEscape = (e: KeyboardEvent) => { if (e.key === 'Escape' && !mutation.isPending) onClose() }
+    document.addEventListener('keydown', onEscape)
+    return () => document.removeEventListener('keydown', onEscape)
+  }, [onClose, mutation.isPending])
 
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">

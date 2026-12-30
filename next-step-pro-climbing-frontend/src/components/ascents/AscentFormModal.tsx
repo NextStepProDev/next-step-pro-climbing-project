@@ -401,7 +401,7 @@ function AscentForm({
 
         <div>
           <span className={LABEL_CLASS}>{t('form.stars')}</span>
-          <StarRating value={qualityStars} onChange={setQualityStars} />
+          <StarRating value={qualityStars} onChange={(stars) => { setQualityStars(stars); onTouched() }} />
         </div>
       </div>
 
@@ -410,7 +410,8 @@ function AscentForm({
         <RichTextEditor
           id="ascent-form-comment"
           value={comment}
-          onChange={setComment}
+          // The editor's buttons rewrite the text from code, which fires no change event.
+          onChange={(text) => { setComment(text); onTouched() }}
           rows={3}
           maxLength={2000}
           placeholder={t('form.commentPlaceholder')}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AdminVideosPanel } from './AdminVideosPanel'
@@ -25,13 +25,13 @@ vi.mock('../../api/client', () => ({
   adminVideoApi: {
     getAll: () => Promise.resolve([video]),
     update: (id: string, data: Partial<VideoAdmin>) => update(id, data),
-    create: vi.fn(), delete: vi.fn(), publish: vi.fn(), unpublish: vi.fn(), moveUp: vi.fn(), moveDown: vi.fn(),
+    create: vi.fn(), delete: vi.fn(), publish: () => Promise.resolve({ ...video, published: true }), unpublish: vi.fn(), moveUp: vi.fn(), moveDown: vi.fn(),
   },
 }))
 
-function renderPanel() {
+function renderPanel(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <AdminVideosPanel />
     </QueryClientProvider>,
   )
@@ -62,5 +62,18 @@ describe('AdminVideosPanel — the editor', () => {
     await user.click(screen.getByText('videos.saveDraft'))
 
     expect(update).toHaveBeenCalledWith('v1', expect.objectContaining({ excerpt: '' }))
+  })
+})
+
+describe('AdminVideosPanel — the public page', () => {
+  it('should refresh it after a film is published from the list', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(['videos'], [])
+    const user = userEvent.setup()
+    renderPanel(client)
+
+    await user.click(await screen.findByTitle('videos.publish'))
+
+    await waitFor(() => expect(client.getQueryState(['videos'])?.isInvalidated).toBe(true))
   })
 })

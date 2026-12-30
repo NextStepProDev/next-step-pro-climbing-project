@@ -206,6 +206,8 @@
     "title": "Dodaj nowy termin",
     "proposalMoved": "Klient proponował {{proposal}}. Utworzenie terminu nie wysyła mu nic — wyślij zaproszenie, inaczej nie dowie się o zmianie.",
     "submitAndSend": "Utwórz i wyślij zaproszenie",
+    "createdWithoutPayer": "Termin jest utworzony, ale nie udało się przypisać kontrahenta: {{reason}} Przypisz go w szczegółach terminu.",
+    "createdNotSent": "Termin jest utworzony, ale zaproszenie nie wyszło: {{reason}} Wyślij je w edycji terminu.",
     "slotTitle": "Tytuł (np. \"Trening na ściance\")",
     "slotTitlePlaceholder": "Tytuł terminu (widoczny dla klientów)",
     "absenceTitle": "Podpis (opcjonalny, widoczny dla klientów)",

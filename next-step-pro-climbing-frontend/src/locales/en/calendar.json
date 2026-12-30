@@ -205,6 +205,8 @@
     "title": "Add new time slot",
     "proposalMoved": "The client proposed {{proposal}}. Creating the slot sends them nothing — send the invitation, or they won't learn about the change.",
     "submitAndSend": "Create and send invitation",
+    "createdWithoutPayer": "The slot was created, but the contractor could not be assigned: {{reason}} Assign them in the slot details.",
+    "createdNotSent": "The slot was created, but the invitation was not sent: {{reason}} Send it from the slot's edit form.",
     "slotTitle": "Title (e.g. \"Climbing wall training\")",
     "slotTitlePlaceholder": "Slot title (visible to clients)",
     "absenceTitle": "Label (optional, visible to clients)",

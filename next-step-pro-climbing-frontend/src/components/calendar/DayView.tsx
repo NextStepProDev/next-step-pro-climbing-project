@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
 import { ArrowLeft, Building2, Clock, Calendar, CalendarPlus, Users, Plus, ExternalLink, X, Phone, Ban, NotebookPen } from "lucide-react";
@@ -236,40 +235,6 @@ export function DayView({
     return t('unavailable.message');
   };
 
-  const { eventSlotGroups, standaloneSlots } = useMemo(() => {
-    const grouped = new Map<string, TimeSlot[]>();
-    const standalone: TimeSlot[] = [];
-
-    for (const slot of slots) {
-      if (slot.eventTitle) {
-        const existing = grouped.get(slot.eventTitle);
-        if (existing) {
-          existing.push(slot);
-        } else {
-          grouped.set(slot.eventTitle, [slot]);
-        }
-      } else {
-        standalone.push(slot);
-      }
-    }
-
-    const eventTitles = new Set(events.map((e) => e.title));
-    for (const [title, groupSlots] of grouped) {
-      if (!eventTitles.has(title)) {
-        standalone.push(...groupSlots);
-        grouped.delete(title);
-      }
-    }
-
-    for (const [, groupSlots] of grouped) {
-      groupSlots.sort((a, b) => a.startTime.localeCompare(b.startTime));
-    }
-
-    standalone.sort((a, b) => a.startTime.localeCompare(b.startTime));
-
-    return { eventSlotGroups: grouped, standaloneSlots: standalone };
-  }, [slots, events]);
-
   const hasAnyContent = slots.length > 0 || events.length > 0;
 
   return (
@@ -319,7 +284,6 @@ export function DayView({
           <>
             {/* Event sections */}
             {events.map((event) => {
-              const eventSlots = eventSlotGroups.get(event.title);
               const { label, badgeClass } = formatAvailability(event);
               const color = getEventColorByIndex(event.id, event.eventType, event.currentParticipants >= event.maxParticipants);
 
@@ -385,93 +349,7 @@ export function DayView({
                 );
               }
 
-              /* Event WITH time slots */
-              if (eventSlots && eventSlots.length > 0) {
-                // Full for the viewer also when the remaining seats are held by other people's
-                // invitations or by a waitlist offer (consistent with EventSignupModal — then the waitlist, not booking).
-                const isFull = seatsFreeForViewer(event) <= 0;
-                return (
-                  <div
-                    key={event.id}
-                    className={clsx("rounded-lg border p-4", color.border, color.bg)}
-                  >
-                    <div className="mb-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <button
-                          onClick={() => onEventClick?.(event)}
-                          className={clsx("text-base font-semibold text-left hover:underline", color.text)}
-                        >
-                          {eventNoteMark(event.id)}{event.title}
-                        </button>
-                        {event.courseId && (
-                          <Link
-                            to={`/kursy/${event.courseId}`}
-                            state={{ returnTo: courseReturnTo }}
-                            className="flex items-center gap-1 text-xs text-primary-400 hover:text-primary-300 transition-colors shrink-0 mt-0.5"
-                          >
-                            <ExternalLink className="w-3 h-3" />
-                            {t('event.courseDetails')}
-                          </Link>
-                        )}
-                      </div>
-
-                      <p className="text-sm text-surface-400 mt-1">
-                        <span className={badgeClass}>{label}</span>
-                        {event.isMultiDay && (
-                          <span>
-                            {" "}
-                            ·{" "}
-                            {format(parseCalendarDate(event.startDate), "d", {
-                              locale,
-                            })}{" "}
-                            -{" "}
-                            {format(parseCalendarDate(event.endDate), "d MMMM", {
-                              locale,
-                            })}
-                          </span>
-                        )}
-                      </p>
-
-                      {isFull && event.enrollmentOpen && !event.isUserRegistered && (
-                        <button
-                          onClick={() => onEventClick?.(event)}
-                          className="mt-2 text-sm font-medium text-amber-400 hover:text-amber-300 transition-colors"
-                        >
-                          {t('day.waitlistHint')}
-                        </button>
-                      )}
-                      {event.isUserRegistered && (
-                        <div className="mt-2 flex items-center gap-3">
-                          <span className="text-sm font-medium text-primary-400">
-                            {t('signedUp')}
-                          </span>
-                          <button
-                            onClick={() => onCancelEvent?.(event.id)}
-                            className="flex items-center gap-1 text-xs text-rose-400 hover:text-rose-300 transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                            {t('event.cancel')}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="space-y-3">
-                      {eventSlots.map((slot) => (
-                        <SlotButton
-                          key={slot.id}
-                          slot={slot}
-                          onSlotClick={onSlotClick}
-                          hasNote={!!noteMarks?.slots.has(slot.id)}
-                          hasNoPayer={!!unassignedMarks?.slots.has(slot.id)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                );
-              }
-
-              /* Event WITHOUT slots on this day → show availability from EventSummary */
+              /* Its own days are not listed: the server sends standalone slots only. */
               {
                 // Full for the viewer also when the remaining seats are held by other people's
                 // invitations or by a waitlist offer (consistent with EventSignupModal — then the waitlist, not booking).
@@ -554,13 +432,13 @@ export function DayView({
             })}
 
             {/* Availability windows */}
-            {standaloneSlots.some(s => s.isAvailabilityWindow) && (
+            {slots.some(s => s.isAvailabilityWindow) && (
               <div>
                 <h3 className="text-base font-semibold text-teal-400 mb-3">
                   {t('day.availabilityWindows')}
                 </h3>
                 <div className="space-y-3">
-                  {standaloneSlots.filter(s => s.isAvailabilityWindow).map((slot) => (
+                  {slots.filter(s => s.isAvailabilityWindow).map((slot) => (
                     <SlotButton
                       key={slot.id}
                       slot={slot}
@@ -575,14 +453,14 @@ export function DayView({
             )}
 
             {/* Standalone bookable slots */}
-            {standaloneSlots.some(s => !s.isAvailabilityWindow) && (
+            {slots.some(s => !s.isAvailabilityWindow) && (
               <div>
                 <h3 className="text-base font-semibold text-primary-400 mb-3">
                   {t('day.training')}
                 </h3>
 
                 <div className="space-y-3">
-                  {standaloneSlots.filter(s => !s.isAvailabilityWindow).map((slot) => (
+                  {slots.filter(s => !s.isAvailabilityWindow).map((slot) => (
                     <SlotButton
                       key={slot.id}
                       slot={slot}

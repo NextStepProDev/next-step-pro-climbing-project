@@ -12,6 +12,7 @@ import { EventTypePicker } from '../../components/calendar/EventTypePicker'
 import { DayAgendaPreview } from '../../components/calendar/DayAgendaPreview'
 import { WaitlistEntryList } from './AdminReservationsPanel'
 import { getErrorMessage } from '../../utils/errors'
+import { useToast } from '../../context/ToastContext'
 import { useDirty } from '../../hooks/useDirty'
 import { useDraft } from '../../hooks/useDraft'
 import { DraftBanner } from '../../components/ui/DraftBanner'
@@ -26,6 +27,7 @@ import { QueryError } from '../../components/ui/QueryError'
 import { Button } from '../../components/ui/Button'
 import { DateInput } from '../../components/ui/DateInput'
 import { Modal } from '../../components/ui/Modal'
+import { SeatsInput } from '../../components/ui/SeatsInput'
 import { ModalCancelButton } from '../../components/ui/ModalCancelButton'
 import { RichTextEditor } from '../../components/ui/RichTextEditor'
 import { TimeScrollPicker } from '../../components/ui/TimeScrollPicker'
@@ -223,6 +225,7 @@ function EventCard({
   const { data: participantsData } = useQuery({
     queryKey: ['admin', 'events', event.id, 'participants'],
     queryFn: () => adminApi.getEventParticipants(event.id),
+    placeholderData: undefined,
     enabled: showParticipants || showDeleteConfirm,
   })
 
@@ -600,6 +603,7 @@ export function EditEventModal({
   const { data: invitesData } = useQuery({
     queryKey: ['admin', 'eventInvites', event?.id],
     queryFn: event && isOpen ? () => adminApi.getEventInvites(event.id) : skipToken,
+    placeholderData: undefined,
   })
   const baselineInvited = invitesData ?? []
   const invited = editedInvited ?? baselineInvited
@@ -814,13 +818,11 @@ export function EditEventModal({
 
         <div>
           <label htmlFor="admin-event-edit-max-participants" className="block text-sm text-surface-400 mb-1">{t('events.maxParticipantsLabel')}</label>
-          <input
+          <SeatsInput
             id="admin-event-edit-max-participants"
-            type="number"
-            min={0}
             disabled={form.eventType === 'UNAVAILABLE'}
             value={form.eventType === 'UNAVAILABLE' ? 0 : form.maxParticipants}
-            onChange={(e) => setForm({ ...form, maxParticipants: parseInt(e.target.value) })}
+            onChange={(maxParticipants) => setForm({ ...form, maxParticipants })}
             className="w-full bg-surface-800 border border-surface-700 rounded-lg px-4 py-2 text-surface-100 disabled:opacity-50"
           />
         </div>
@@ -924,18 +926,24 @@ export function CreateEventModal({
   const queryClient = useQueryClient()
 
   const showInviteSent = useInviteSentToast()
+  const { showToast } = useToast()
 
   const createMutation = useMutation({
-    // ⚠️ Sending in the mutationFn, not onSuccess — the same shape as "save and send" in the edit
-    // form: the order is guaranteed and a failed send surfaces on the one mutation.
+    // ⚠️ Once the event exists a failed send must not fail the mutation — see the slot twin
+    // (CreateSlotModal): the form stayed open and another click created a second event.
     mutationFn: async ({ payload, sendInvites }: { payload: CreateEventRequest; sendInvites: boolean }) => {
       const created = await adminApi.createEvent(payload)
-      const invites = sendInvites ? await adminApi.notifyEventInvites(created.id) : null
-      return { created, invites }
+      try {
+        const invites = sendInvites ? await adminApi.notifyEventInvites(created.id) : null
+        return { created, invites, notSent: null }
+      } catch (error) {
+        return { created, invites: null, notSent: getErrorMessage(error) }
+      }
     },
-    onSuccess: ({ created, invites }) => {
+    onSuccess: ({ created, invites, notSent }) => {
       eventDraft.clear()
       if (invites) showInviteSent(invites)
+      if (notSent) showToast(t('events.createdNotSent', { reason: notSent }), 'error')
       queryClient.invalidateQueries({ queryKey: ['admin', 'events'] })
       queryClient.invalidateQueries({ queryKey: ['admin', 'trainingRequests'] })
       queryClient.invalidateQueries({ queryKey: ['admin', 'notifications'] })
@@ -1136,13 +1144,11 @@ export function CreateEventModal({
 
         <div>
           <label htmlFor="admin-event-create-max-participants" className="block text-sm text-surface-400 mb-1">{t('events.maxParticipantsLabel')}</label>
-          <input
+          <SeatsInput
             id="admin-event-create-max-participants"
-            type="number"
-            min={0}
             disabled={form.eventType === 'UNAVAILABLE'}
             value={form.eventType === 'UNAVAILABLE' ? 0 : form.maxParticipants}
-            onChange={(e) => setForm({ ...form, maxParticipants: parseInt(e.target.value) })}
+            onChange={(maxParticipants) => setForm({ ...form, maxParticipants })}
             className="w-full bg-surface-800 border border-surface-700 rounded-lg px-4 py-2 text-surface-100 disabled:opacity-50"
           />
         </div>

@@ -107,7 +107,7 @@ export function TrainingRequestsSection({ requests }: { requests: TrainingReques
               <div className="mt-3 flex items-center gap-4">
                 {req.status === 'ACCEPTED' && linkDate && (
                   <Link
-                    to={`/calendar?date=${linkDate}${req.createdSlotId ? `&slot=${req.createdSlotId}` : ''}`}
+                    to={`/calendar?date=${linkDate}${req.createdSlotId ? `&slot=${req.createdSlotId}` : req.createdEventId ? `&event=${req.createdEventId}` : ''}`}
                     className="flex items-center gap-1 text-sm font-medium text-primary-400 hover:text-primary-300 transition-colors"
                   >
                     <ExternalLink className="w-4 h-4" />

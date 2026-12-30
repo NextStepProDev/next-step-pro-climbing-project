@@ -38,7 +38,8 @@ vi.mock('../../api/client', () => ({
 beforeEach(() => {
   uploadPhoto.mockReset()
   deleteAlbum.mockReset().mockResolvedValue(undefined)
-  URL.createObjectURL = vi.fn(() => 'blob:x')
+  let blobs = 0
+  URL.createObjectURL = vi.fn(() => `blob:${++blobs}`)
   URL.revokeObjectURL = vi.fn()
 })
 
@@ -58,6 +59,8 @@ describe('AdminGalleryPanel — a multi-photo upload that fails part-way', () =>
     await user.click(screen.getByRole('button', { name: /galleryAdmin\.upload/ }))
 
     expect(await screen.findByText('za duże')).toBeTruthy()
+    // The photo still waiting keeps its thumbnail; only the uploaded one is let go.
+    expect(vi.mocked(URL.revokeObjectURL).mock.calls).toEqual([['blob:1']])
     await user.click(screen.getByRole('button', { name: /galleryAdmin\.upload/ }))
     await waitFor(() => expect(uploadPhoto).toHaveBeenCalledTimes(3))
     expect(uploadPhoto.mock.calls.map(([f]) => f)).toEqual([first, second, second])

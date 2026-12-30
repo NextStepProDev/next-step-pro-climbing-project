@@ -180,7 +180,8 @@ export function MyReservationsPage() {
 
   const confirmOfferMutation = useMutation({
     mutationFn: reservationApi.confirmWaitlistOffer,
-    onSuccess: () => invalidateSlotBooking(queryClient),
+    // Settled, not success: an offer lost to somebody faster has to leave the list too.
+    onSettled: () => invalidateSlotBooking(queryClient),
   })
 
   const leaveWaitlistMutation = useMutation({
@@ -190,7 +191,7 @@ export function MyReservationsPage() {
 
   const confirmEventOfferMutation = useMutation({
     mutationFn: reservationApi.confirmEventWaitlistOffer,
-    onSuccess: () => invalidateEventBooking(queryClient),
+    onSettled: () => invalidateEventBooking(queryClient),
   })
 
   const leaveEventWaitlistMutation = useMutation({
@@ -441,13 +442,16 @@ export function MyReservationsPage() {
       </>
       )}
 
+      {/* Keyed like in CalendarPage: one entry's half-filled form or error never meets another's. */}
       <SlotDetailModal
+        key={selectedSlotId ?? 'slot-closed'}
         slot={slotDetail ?? null}
         isOpen={!!selectedSlotId}
         onClose={handleSlotModalClose}
       />
 
       <EventSignupModal
+        key={selectedEventId ?? 'event-closed'}
         event={eventSummary ?? null}
         isOpen={!!selectedEventId}
         onClose={handleEventModalClose}

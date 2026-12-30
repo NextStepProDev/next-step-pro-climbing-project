@@ -114,6 +114,15 @@ export function PrivateFileCard({ url, fileName, sizeBytes, className }: Private
   )
 }
 
+function saveAs(url: string, fileName: string) {
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = fileName
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+}
+
 /**
  * Fetches on click, not on render. A materials list can hold dozens of PDFs, and rendering the
  * list is not a request to download all of them.
@@ -127,12 +136,7 @@ export function PrivateDownloadButton({ url, fileName }: { url: string; fileName
   useEffect(() => {
     if (!objectUrl || saved.current) return
     saved.current = true
-    const anchor = document.createElement('a')
-    anchor.href = objectUrl
-    anchor.download = fileName
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
+    saveAs(objectUrl, fileName)
   }, [objectUrl, fileName])
 
   if (isError) {
@@ -146,7 +150,8 @@ export function PrivateDownloadButton({ url, fileName }: { url: string; fileName
   return (
     <button
       type="button"
-      onClick={() => setArmed(true)}
+      // The first press fetches and the effect above saves; later ones save what is already here.
+      onClick={() => { if (objectUrl) saveAs(objectUrl, fileName); else setArmed(true) }}
       disabled={isLoading}
       className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md border border-surface-600 text-surface-200 hover:bg-surface-700 disabled:opacity-60 transition-colors"
     >

@@ -462,6 +462,7 @@
     "addEvent": "Añadir evento",
     "proposalMoved": "El cliente propuso {{proposal}}. Crear el evento no le envía nada — envía la invitación o no se enterará del cambio.",
     "createAndSend": "Crear y enviar invitación",
+    "createdNotSent": "El evento se ha creado, pero la invitación no se envió: {{reason}} Envíala al editar el evento.",
     "noUpcoming": "No hay eventos próximos",
     "upcoming": "Próximos ({{count}})",
     "archive": "Archivo ({{count}})",
