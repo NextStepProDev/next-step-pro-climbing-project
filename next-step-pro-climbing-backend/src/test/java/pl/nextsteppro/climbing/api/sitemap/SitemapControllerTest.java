@@ -78,6 +78,7 @@ class SitemapControllerTest {
 
         String xml = body(response);
         assertDoesNotThrow(() -> parseXml(xml), "sitemap must be well-formed XML");
+        assertFalse(xml.contains("<lastmod>"), "a date nobody measured teaches Google to ignore it");
         assertTrue(xml.contains("<loc>" + BASE + "/</loc>"));
         assertTrue(xml.contains("<loc>" + BASE + "/calendar</loc>"));
         assertTrue(xml.contains("<loc>" + BASE + "/kursy</loc>"));

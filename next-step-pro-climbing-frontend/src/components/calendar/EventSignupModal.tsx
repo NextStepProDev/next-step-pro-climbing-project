@@ -52,9 +52,10 @@ interface EventSignupModalProps {
 export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalProps) {
   const { t } = useTranslation('calendar')
   const { t: tc } = useTranslation('common')
-  const { t: ta } = useTranslation('admin')
   const { t: tr } = useTranslation('reservations')
   const { isAuthenticated, isAdmin, user } = useAuth()
+  // Only an admin's controls use these texts; a visitor must not download the panel's.
+  const { t: ta } = useTranslation(isAdmin ? 'admin' : 'calendar')
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()

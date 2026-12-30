@@ -11,16 +11,18 @@ import type { NotifyInvitesResult } from '../types'
  * a failure in exactly the case where the system behaved correctly and deliberately.
  */
 export function useInviteSentToast() {
-  const { t } = useTranslation('admin')
+  // Named per call, not in useTranslation: visitors open the modals that hold this hook too, and
+  // asking for the namespace there would download the panel's texts for them.
+  const { t } = useTranslation()
   const { showToast } = useToast()
 
   return useCallback(
     (result: NotifyInvitesResult) => {
       const sent = result.notifiedCount > 0
-        ? t('inviteNotify.savedAndSent', { count: result.notifiedCount })
-        : t('inviteNotify.savedNothingSent')
+        ? t('inviteNotify.savedAndSent', { ns: 'admin', count: result.notifiedCount })
+        : t('inviteNotify.savedNothingSent', { ns: 'admin' })
       const skipped = result.skippedNotificationsOff > 0
-        ? ' ' + t('inviteNotify.skipped', { count: result.skippedNotificationsOff })
+        ? ' ' + t('inviteNotify.skipped', { ns: 'admin', count: result.skippedNotificationsOff })
         : ''
       showToast(sent + skipped)
     },

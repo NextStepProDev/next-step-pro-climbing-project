@@ -10,7 +10,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
  */
 async function freshI18n() {
   vi.resetModules()
-  return (await import('./i18n')).default
+  const module = await import('./i18n')
+  await module.i18nReady
+  return module.default
 }
 
 describe('detected language', () => {
@@ -34,5 +36,27 @@ describe('detected language', () => {
     localStorage.setItem('i18nextLng', 'de-DE')
     const i18n = await freshI18n()
     expect(i18n.language).toBe('en')
+  })
+})
+
+describe('downloaded texts', () => {
+  it('are the detected language only, without the parts visitors never open', async () => {
+    localStorage.setItem('i18nextLng', 'pl')
+    const i18n = await freshI18n()
+
+    expect(i18n.t('notFound', { ns: 'errors' })).not.toBe('notFound')
+    expect(Object.keys(i18n.store.data)).toEqual(['pl'])
+    expect(Object.keys(i18n.store.data.pl)).not.toContain('admin')
+  })
+
+  it('follow a language switch, with the parts already in use', async () => {
+    localStorage.setItem('i18nextLng', 'pl')
+    const i18n = await freshI18n()
+    await i18n.loadNamespaces('training')
+    await i18n.changeLanguage('es')
+
+    expect(i18n.hasResourceBundle('es', 'errors')).toBe(true)
+    expect(i18n.hasResourceBundle('es', 'training')).toBe(true)
+    expect(i18n.hasResourceBundle('es', 'admin')).toBe(false)
   })
 })

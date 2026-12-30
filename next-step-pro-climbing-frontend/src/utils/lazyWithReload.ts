@@ -24,19 +24,26 @@ const RELOAD_FLAG = 'chunk-reload-attempted'
 export function lazyWithReload<T extends ComponentType<any>>(
   factory: () => Promise<{ default: T }>,
 ): LazyExoticComponent<T> {
-  return lazy(async () => {
-    try {
-      const module = await factory()
-      sessionStorage.removeItem(RELOAD_FLAG)
-      return module
-    } catch (error) {
-      if (!sessionStorage.getItem(RELOAD_FLAG)) {
-        sessionStorage.setItem(RELOAD_FLAG, '1')
-        window.location.reload()
-        // Never resolve: keep the Suspense fallback up until the reload happens.
-        return new Promise<{ default: T }>(() => {})
-      }
-      throw error
+  return lazy(() => importWithReload(factory, RELOAD_FLAG))
+}
+
+/**
+ * The same recovery for any dynamic import. `flag` names what is being loaded: with one flag for
+ * everything, a page that loads would clear the mark left by texts that keep failing, and the two
+ * would reload each other forever.
+ */
+export async function importWithReload<T>(factory: () => Promise<T>, flag: string): Promise<T> {
+  try {
+    const module = await factory()
+    sessionStorage.removeItem(flag)
+    return module
+  } catch (error) {
+    if (!sessionStorage.getItem(flag)) {
+      sessionStorage.setItem(flag, '1')
+      window.location.reload()
+      // Never resolve: keep the Suspense fallback up until the reload happens.
+      return new Promise<T>(() => {})
     }
-  })
+    throw error
+  }
 }

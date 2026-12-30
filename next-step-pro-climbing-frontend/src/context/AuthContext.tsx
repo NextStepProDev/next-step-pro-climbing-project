@@ -5,6 +5,7 @@ import { authApi } from '../api/client'
 import { loginUser as apiLogin } from '../api/auth'
 import { saveTokens, clearTokens, hasTokens, isSignOutElsewhere, type AuthTokens } from '../utils/tokenStorage'
 import { ApiError } from '../utils/errors'
+import { loadSignedInTexts } from '../i18n'
 import { clearAllDrafts, pruneDrafts } from '../utils/draftStorage'
 import type { User } from '../types'
 
@@ -29,6 +30,13 @@ function endSessionOnlyIfRejected(error: unknown, forget: () => void): boolean {
   clearTokens()
   forget()
   return true
+}
+
+/** Who is signed in, once the texts of their screens are here too. */
+async function fetchCurrentUser(): Promise<User> {
+  const user = await authApi.getCurrentUser()
+  await loadSignedInTexts(user.isAdmin)
+  return user
 }
 
 interface AuthContextType {
@@ -80,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return
     }
     try {
-      const currentUser = await authApi.getCurrentUser()
+      const currentUser = await fetchCurrentUser()
       setUser(currentUser)
       setSessionUnknown(false)
       syncLanguage(currentUser.preferredLanguage)
@@ -98,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!hasTokens()) return
     let cancelled = false
-    authApi.getCurrentUser()
+    fetchCurrentUser()
       .then((currentUser) => {
         if (cancelled) return
         setUser(currentUser)
@@ -140,7 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const tokens = await apiLogin({ email, password })
     saveTokens(tokens)
-    const currentUser = await authApi.getCurrentUser()
+    const currentUser = await fetchCurrentUser()
     setUser(currentUser)
     setSessionUnknown(false)
     syncLanguage(currentUser.preferredLanguage)
@@ -148,7 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginWithTokens = useCallback(async (tokens: AuthTokens) => {
     saveTokens(tokens)
-    const currentUser = await authApi.getCurrentUser()
+    const currentUser = await fetchCurrentUser()
     setUser(currentUser)
     setSessionUnknown(false)
     syncLanguage(currentUser.preferredLanguage)

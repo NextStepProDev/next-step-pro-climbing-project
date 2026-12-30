@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import i18n from '../i18n'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import i18n, { i18nReady } from '../i18n'
 import { newsApi } from './client'
 
 /**
@@ -7,6 +7,7 @@ import { newsApi } from './client'
  * page as `../admin/users`, and the browser would resolve it to a different endpoint than the page asked for.
  */
 describe('an id that climbs out of its endpoint', () => {
+  beforeAll(() => i18nReady)
   afterEach(() => vi.restoreAllMocks())
 
   it.each(['../admin/users', '..', 'x/../../admin', '%2e%2e/admin', '..\\admin', '.'])('is not sent: %s', async id => {

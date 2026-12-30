@@ -2,6 +2,7 @@ package pl.nextsteppro.climbing.api.sitemap;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -14,8 +15,6 @@ import pl.nextsteppro.climbing.domain.instructor.InstructorType;
 import pl.nextsteppro.climbing.domain.news.NewsRepository;
 
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +32,9 @@ import java.util.concurrent.TimeUnit;
  * plus the bare URL as {@code x-default}: without a parameter the app picks the visitor's language.
  * CMS records (news, courses, team) are a separate row per language, so their alternates are the
  * other rows of the same translation group.
+ *
+ * <p>No {@code lastmod}: it used to say "today" on every page, which Google learns to distrust, and
+ * a row's own {@code updatedAt} misses edits made to its content blocks.
  */
 @RestController
 public class SitemapController {
@@ -59,48 +61,50 @@ public class SitemapController {
         this.baseUrl = baseUrl;
     }
 
+    // Open to anyone and outside the rate limit, so repeated requests must not reach the database.
+    // Nothing evicts it: crawlers are already told to keep their copy for hours.
+    @Cacheable("sitemap")
     @GetMapping(value = "/api/sitemap.xml", produces = MediaType.APPLICATION_XML_VALUE)
     public ResponseEntity<byte[]> sitemap() {
-        var today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE);
         var sb = new StringBuilder();
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         sb.append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"");
         sb.append(" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">\n");
 
-        addLanguageNeutral(sb, "/", "1.0", "weekly", today);
-        addLanguageNeutral(sb, "/calendar", "0.9", "daily", today);
-        addLanguageNeutral(sb, "/kursy", "0.8", "weekly", today);
-        addLanguageNeutral(sb, "/aktualnosci", "0.8", "daily", today);
-        addLanguageNeutral(sb, "/team/instruktorzy", "0.7", "monthly", today);
-        addLanguageNeutral(sb, "/team/zawodnicy", "0.7", "monthly", today);
-        addLanguageNeutral(sb, "/galeria", "0.6", "weekly", today);
-        addLanguageNeutral(sb, "/filmy", "0.6", "weekly", today);
-        addLanguageNeutral(sb, "/kontakt", "0.5", "monthly", today);
-        addLanguageNeutral(sb, "/faq", "0.4", "monthly", today);
+        addLanguageNeutral(sb, "/", "1.0", "weekly");
+        addLanguageNeutral(sb, "/calendar", "0.9", "daily");
+        addLanguageNeutral(sb, "/kursy", "0.8", "weekly");
+        addLanguageNeutral(sb, "/aktualnosci", "0.8", "daily");
+        addLanguageNeutral(sb, "/team/instruktorzy", "0.7", "monthly");
+        addLanguageNeutral(sb, "/team/zawodnicy", "0.7", "monthly");
+        addLanguageNeutral(sb, "/galeria", "0.6", "weekly");
+        addLanguageNeutral(sb, "/filmy", "0.6", "weekly");
+        addLanguageNeutral(sb, "/kontakt", "0.5", "monthly");
+        addLanguageNeutral(sb, "/faq", "0.4", "monthly");
 
         addTranslated(sb, newsRepository.findAll().stream()
                 .filter(n -> n.isPublished())
                 .map(n -> new Translated("/aktualnosci/" + n.getId(), n.getLanguage(), n.getTranslationGroupId()))
-                .toList(), "0.7", today);
+                .toList(), "0.7");
 
         addTranslated(sb, courseRepository.findAll().stream()
                 .filter(c -> c.isPublished())
                 .map(c -> new Translated("/kursy/" + c.getId(), c.getLanguage(), c.getTranslationGroupId()))
-                .toList(), "0.8", today);
+                .toList(), "0.8");
 
         // Albums have one name for every language, so they stay a single URL.
         albumRepository.findAllPublishedAlbumSummaries()
-                .forEach(a -> addUrl(sb, "/galeria/" + a.getId(), "0.5", "monthly", today, Map.of()));
+                .forEach(a -> addUrl(sb, "/galeria/" + a.getId(), "0.5", "monthly", Map.of()));
 
         var instructors = instructorRepository.findByActiveTrueOrderByDisplayOrderAscCreatedAtAsc();
         addTranslated(sb, instructors.stream()
                 .filter(i -> i.getMemberType() == InstructorType.INSTRUCTOR)
                 .map(i -> new Translated("/team/instruktorzy/" + i.getId(), i.getLanguage(), i.getTranslationGroupId()))
-                .toList(), "0.6", today);
+                .toList(), "0.6");
         addTranslated(sb, instructors.stream()
                 .filter(i -> i.getMemberType() == InstructorType.COMPETITOR)
                 .map(i -> new Translated("/team/zawodnicy/" + i.getId(), i.getLanguage(), i.getTranslationGroupId()))
-                .toList(), "0.6", today);
+                .toList(), "0.6");
 
         sb.append("</urlset>");
 
@@ -122,20 +126,20 @@ public class SitemapController {
         }
     }
 
-    private void addLanguageNeutral(StringBuilder sb, String path, String priority, String changefreq, String lastmod) {
+    private void addLanguageNeutral(StringBuilder sb, String path, String priority, String changefreq) {
         Map<String, String> alternates = new LinkedHashMap<>();
         for (String lang : LANGUAGES) {
             alternates.put(lang, withLanguage(path, lang));
         }
         alternates.put("x-default", path);
 
-        addUrl(sb, path, priority, changefreq, lastmod, alternates);
+        addUrl(sb, path, priority, changefreq, alternates);
         for (String lang : LANGUAGES) {
-            addUrl(sb, withLanguage(path, lang), priority, changefreq, lastmod, alternates);
+            addUrl(sb, withLanguage(path, lang), priority, changefreq, alternates);
         }
     }
 
-    private void addTranslated(StringBuilder sb, List<Translated> rows, String priority, String lastmod) {
+    private void addTranslated(StringBuilder sb, List<Translated> rows, String priority) {
         Map<Object, List<Translated>> groups = new LinkedHashMap<>();
         for (Translated row : rows) {
             // A row without a group (never in production: the column is NOT NULL) stands alone.
@@ -159,7 +163,7 @@ public class SitemapController {
                 alternates.put("x-default", alternates.get(X_DEFAULT_LANGUAGE));
             }
             for (Translated row : group) {
-                addUrl(sb, row.loc(), priority, "monthly", lastmod, alternates);
+                addUrl(sb, row.loc(), priority, "monthly", alternates);
             }
         }
     }
@@ -168,7 +172,7 @@ public class SitemapController {
         return path + "?language=" + language;
     }
 
-    private void addUrl(StringBuilder sb, String path, String priority, String changefreq, String lastmod,
+    private void addUrl(StringBuilder sb, String path, String priority, String changefreq,
                         Map<String, String> alternates) {
         sb.append("  <url>\n");
         sb.append("    <loc>").append(xml(baseUrl + path)).append("</loc>\n");
@@ -176,7 +180,6 @@ public class SitemapController {
             sb.append("    <xhtml:link rel=\"alternate\" hreflang=\"").append(alternate.getKey())
                     .append("\" href=\"").append(xml(baseUrl + alternate.getValue())).append("\"/>\n");
         }
-        sb.append("    <lastmod>").append(lastmod).append("</lastmod>\n");
         sb.append("    <changefreq>").append(changefreq).append("</changefreq>\n");
         sb.append("    <priority>").append(priority).append("</priority>\n");
         sb.append("  </url>\n");

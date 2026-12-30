@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { HeroLogo } from './HeroLogo'
+import { CHALK_FIRST_GAP_MS } from '../../utils/heroChalk'
 
 interface Env {
   wide: boolean
@@ -99,6 +100,26 @@ describe('HeroLogo', () => {
 
     expect(chalk(container)).not.toBeNull()
     expect(torch(container)).toBeNull()
+  })
+
+  it('should stop drawing between pinches and wake for the next one', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      stubEnv({ wide: true, motionOk: true, mouse: false })
+      render(<HeroLogo src="/logo.png" alt="logo" revealed />)
+      land()
+      const runFrame = (now: number) => (raf.mock.lastCall![0] as FrameRequestCallback)(now)
+
+      runFrame(16)
+      expect(raf, 'an empty canvas asks for no more frames').toHaveBeenCalledTimes(1)
+
+      vi.advanceTimersByTime(CHALK_FIRST_GAP_MS)
+      expect(raf, 'the pinch is due').toHaveBeenCalledTimes(2)
+      runFrame(2000)
+      expect(raf, 'chalk is falling').toHaveBeenCalledTimes(3)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('should mask the cursor light with the current logo file', () => {

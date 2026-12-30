@@ -1,6 +1,6 @@
 import { assert, test } from 'vitest'
 
-import i18n from './i18n'
+import i18n, { i18nReady, ON_DEMAND_NAMESPACES } from './i18n'
 
 // Every Polish translation, `<Trans>` texts included, comes out of i18next with
 // no one-letter word followed by an ordinary space (the post-processor in
@@ -12,7 +12,9 @@ function keys(value: unknown, prefix = ''): string[] {
 }
 
 test('no Polish translation leaves a one-letter word before an ordinary space', async () => {
+  await i18nReady
   await i18n.changeLanguage('pl')
+  await i18n.loadNamespaces([...ON_DEMAND_NAMESPACES])
   const orphans: string[] = []
   let checked = 0
   for (const ns of Object.keys(i18n.getDataByLanguage('pl') ?? {})) {
@@ -23,6 +25,8 @@ test('no Polish translation leaves a one-letter word before an ordinary space', 
       if (/(?<=^|[\s(„"'«[–—-])[aiouwz] /i.test(text)) orphans.push(`${ns}:${key}`)
     }
   }
+  // Every file, the ones loaded on demand included.
+  assert.lengthOf(Object.keys(i18n.getDataByLanguage('pl') ?? {}), 11)
   assert.isAbove(checked, 10)
   assert.deepEqual(orphans, [])
 })

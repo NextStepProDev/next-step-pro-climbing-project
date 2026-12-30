@@ -25,7 +25,8 @@ export function AdminActivityPanel() {
     queryFn: ({ pageParam }) => adminApi.getActivityLogs(pageParam, PAGE_SIZE),
     initialPageParam: 0,
     getNextPageParam: (last, all) => (last.length === PAGE_SIZE ? all.length : undefined),
-    refetchInterval: 30_000,
+    // A refresh refetches every page held, so once older ones are open it is left to the button.
+    refetchInterval: query => ((query.state.data?.pages.length ?? 0) > 1 ? false : 60_000),
   })
 
   // Pages are offsets, so a new entry on top pushes the last row of one page onto the next —
