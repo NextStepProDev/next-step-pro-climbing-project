@@ -1,4 +1,4 @@
-import './i18n'
+import { i18nReady } from './i18n'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
@@ -59,7 +59,7 @@ const queryClient = new QueryClient({
 // even identical ones, are a conflict Google may resolve by ignoring both.
 document.head.querySelectorAll('[data-prerendered]').forEach(tag => tag.remove())
 
-createRoot(document.getElementById('root')!).render(
+void i18nReady.then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
       <HelmetProvider>
@@ -79,4 +79,4 @@ createRoot(document.getElementById('root')!).render(
       </HelmetProvider>
     </ThemeProvider>
   </StrictMode>,
-)
+))

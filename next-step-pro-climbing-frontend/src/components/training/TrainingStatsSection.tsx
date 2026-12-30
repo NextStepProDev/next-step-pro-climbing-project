@@ -41,8 +41,8 @@ export function TrainingStatsSection({ api, scopeKey, isCoachView }: TrainingSta
   const statsQuery = useQuery({
     queryKey: ['trainingCalendar', 'stats', scopeKey],
     queryFn: api.getStats,
-    // Stats are live-derived server-side; reservation changes happen outside this screen
-    refetchInterval: 60_000,
+    // Changes made on this screen invalidate the stats; this only catches bookings made elsewhere
+    refetchInterval: 5 * 60_000,
     refetchIntervalInBackground: false,
     refetchOnMount: 'always',
   })

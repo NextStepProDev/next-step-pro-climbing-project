@@ -38,10 +38,7 @@ class NoBareNowTest {
      * Deliberate exceptions. Keep this list tiny and justified — an entry here is a decision,
      * and adding one should feel heavier than zoning the call properly.
      */
-    private static final Set<String> ALLOWED = Set.of(
-        // <lastmod> in the sitemap: cosmetic crawler metadata, never compared to a domain date.
-        "SitemapController.java"
-    );
+    private static final Set<String> ALLOWED = Set.of();
 
     @Test
     void shouldNeverCallNowWithoutAnExplicitZoneInMainSources() {

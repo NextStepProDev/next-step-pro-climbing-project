@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import i18n from '../i18n'
+import { describe, it, expect, afterEach, beforeAll, beforeEach, vi } from 'vitest'
+import i18n, { i18nReady } from '../i18n'
 import { loginUser } from './auth'
 import { authApi } from './client'
 import { saveTokens } from '../utils/tokenStorage'
@@ -16,6 +16,8 @@ function message(key: string): string {
   expect(i18n.exists(key, { ns: 'errors' }), key).toBe(true)
   return i18n.t(key, { ns: 'errors' })
 }
+
+beforeAll(() => i18nReady)
 
 const bare403 = () => new Response('Invalid CORS request', { status: 403 })
 

@@ -26,6 +26,8 @@ const TORCH_REACH_PX = 220
 // Plaque shadow at rest (cursor in the middle): the light falls from top left.
 const SHADOW_REST_X = 2
 const SHADOW_REST_Y = 4
+// Closer than this to its target, the shadow has stopped moving as far as an eye can tell.
+const SHADOW_SETTLED_PX = 0.01
 
 interface HeroLogoProps {
   src: string
@@ -79,7 +81,10 @@ export function HeroLogo({ src, alt, revealed }: HeroLogoProps) {
 
     let specks: ChalkSpeck[] = []
     let frameId = 0
+    let wakeId = 0
+    let onScreen = false
     let last = 0
+    let sleptAt = 0
     let sinceSpawn = 0
     let gap = CHALK_FIRST_GAP_MS
     let canvasKey = ''
@@ -91,6 +96,7 @@ export function HeroLogo({ src, alt, revealed }: HeroLogoProps) {
     const onPointerMove = (e: PointerEvent) => {
       pointerX = e.clientX
       pointerY = e.clientY
+      wake()
     }
 
     const frame = (now: number) => {
@@ -134,6 +140,7 @@ export function HeroLogo({ src, alt, revealed }: HeroLogoProps) {
         ctx.fill()
       }
 
+      let settled = true
       if (mouse) {
         const k = dt / (1000 / 60)
         const cx = window.innerWidth / 2
@@ -142,6 +149,7 @@ export function HeroLogo({ src, alt, revealed }: HeroLogoProps) {
         const targetY = pointerY < -1e3 ? SHADOW_REST_Y : SHADOW_REST_Y - ((pointerY - cy) / cy) * 2
         shadowX += (targetX - shadowX) * Math.min(1, 0.08 * k)
         shadowY += (targetY - shadowY) * Math.min(1, 0.08 * k)
+        settled = Math.hypot(targetX - shadowX, targetY - shadowY) < SHADOW_SETTLED_PX
         img.style.setProperty('--plaque-x', `${shadowX.toFixed(2)}px`)
         img.style.setProperty('--plaque-y', `${shadowY.toFixed(2)}px`)
 
@@ -159,31 +167,57 @@ export function HeroLogo({ src, alt, revealed }: HeroLogoProps) {
         }
       }
 
+      if (specks.length === 0 && settled) {
+        // Nothing moves until the next pinch: sleep instead of redrawing an empty canvas.
+        frameId = 0
+        wakeId = window.setTimeout(() => {
+          sinceSpawn = gap
+          wake()
+        }, gap - sinceSpawn)
+        sleptAt = now
+        return
+      }
       frameId = requestAnimationFrame(frame)
     }
 
-    const start = () => {
-      if (frameId) return
+    const wake = () => {
+      if (frameId || !onScreen) return
+      window.clearTimeout(wakeId)
+      if (sleptAt) {
+        // Woken early by the cursor: the time asleep still counts towards the next pinch.
+        sinceSpawn = Math.max(sinceSpawn, Math.min(gap, sinceSpawn + performance.now() - sleptAt))
+        sleptAt = 0
+      }
       last = 0
       frameId = requestAnimationFrame(frame)
     }
     const stop = () => {
+      onScreen = false
+      sleptAt = 0
+      window.clearTimeout(wakeId)
       cancelAnimationFrame(frameId)
       frameId = 0
     }
 
     // Scrolled away from the hero: no loop at all, not a loop drawing off screen.
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) start()
-      else stop()
+      if (entry?.isIntersecting) {
+        onScreen = true
+        wake()
+      } else stop()
     })
     observer.observe(wrap)
-    if (mouse) window.addEventListener('pointermove', onPointerMove, { passive: true })
+    if (mouse) {
+      window.addEventListener('pointermove', onPointerMove, { passive: true })
+      // The logo moves under a still cursor, and the light has to follow.
+      window.addEventListener('scroll', wake, { passive: true })
+    }
 
     return () => {
       stop()
       observer.disconnect()
       window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('scroll', wake)
       img.style.removeProperty('--plaque-x')
       img.style.removeProperty('--plaque-y')
       ctx.setTransform(1, 0, 0, 1, 0, 0)

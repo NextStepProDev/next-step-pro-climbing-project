@@ -40,6 +40,12 @@ export default defineConfig({
         // manualChunks. Order matters: more specific packages are matched before
         // the generic react/* fallthrough (e.g. react-i18next -> i18n, not vendor).
         manualChunks: (id) => {
+          // Everything a visitor reads in one language is one file; the rest stays split
+          // (ON_DEMAND_NAMESPACES in src/i18n.ts).
+          const locale = /\/src\/locales\/([a-z]{2})\/(\w+)\.json$/.exec(id)
+          if (locale) {
+            return ['admin', 'training', 'ascents'].includes(locale[2]) ? undefined : `texts-${locale[1]}`
+          }
           if (!id.includes('node_modules')) return
           if (id.includes('@tanstack')) return 'query'
           if (id.includes('i18next')) return 'i18n'

@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { i18nReady } from '../i18n'
 import { validatePassword } from './validation'
 
 const verdict = (password: string) => validatePassword(password, password)
+
+beforeAll(() => i18nReady)
 
 describe('validatePassword', () => {
   it('should accept a password of 10 to 72 bytes', () => {

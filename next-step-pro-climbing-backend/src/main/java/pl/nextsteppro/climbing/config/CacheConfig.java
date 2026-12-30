@@ -33,6 +33,7 @@ public class CacheConfig {
             // Public recent-ascents feed: one entry, hit by anonymous traffic on the news page.
             // Evicted on every logbook write, so the TTL is only a backstop.
             build("publicAscents",   1,  5),
+            build("sitemap",         1, 10),
             // Site settings: long TTL — hero image changes rarely
             build("siteSettings",   10, 30)
         ));

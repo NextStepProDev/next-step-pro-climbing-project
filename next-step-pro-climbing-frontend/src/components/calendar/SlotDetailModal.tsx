@@ -54,12 +54,13 @@ export function SlotDetailModal({
   onProposeInWindow,
 }: SlotDetailModalProps) {
   const { t } = useTranslation('calendar');
-  const { t: ta } = useTranslation('admin');
   const { t: tr } = useTranslation('reservations');
   const locale = useDateLocale();
   const editSaved = useEditSavedToast();
   const inviteSent = useInviteSentToast();
   const { isAuthenticated, isAdmin, user } = useAuth();
+  // Only an admin's controls use these texts; a visitor must not download the panel's.
+  const { t: ta } = useTranslation(isAdmin ? 'admin' : 'calendar');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [comment, setComment] = useState("");

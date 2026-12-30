@@ -2,6 +2,8 @@ package pl.nextsteppro.climbing.integration;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.http.ResponseEntity;
 import pl.nextsteppro.climbing.api.sitemap.SitemapController;
 import pl.nextsteppro.climbing.domain.course.CourseRepository;
@@ -13,9 +15,11 @@ import pl.nextsteppro.climbing.domain.instructor.InstructorType;
 import pl.nextsteppro.climbing.domain.news.NewsRepository;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -46,6 +50,28 @@ class SitemapIntegrationTest extends BaseIntegrationTest {
     private AlbumRepository albumRepository;
     @Autowired
     private InstructorRepository instructorRepository;
+
+    @Autowired
+    private SitemapController servedController;
+    @Autowired
+    private CacheManager cacheManager;
+
+    @Test
+    void shouldAnswerRepeatedRequestsFromMemory() {
+        // Given
+        Cache cache = Objects.requireNonNull(cacheManager.getCache("sitemap"));
+        cache.clear();
+        try {
+            // When
+            var first = servedController.sitemap();
+            var second = servedController.sitemap();
+
+            // Then
+            assertSame(first, second);
+        } finally {
+            cache.clear();
+        }
+    }
 
     @Test
     void shouldExcludeUnpublishedAlbumFromSitemap() {

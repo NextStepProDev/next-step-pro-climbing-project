@@ -17,15 +17,17 @@ import { useToast } from '../context/ToastContext'
  * not told.
  */
 export function useEditSavedToast() {
-  const { t } = useTranslation('admin')
+  // Named per call, not in useTranslation: visitors open the modals that hold this hook too, and
+  // asking for the namespace there would download the panel's texts for them.
+  const { t } = useTranslation()
   const { showToast } = useToast()
 
   return useCallback(
     (result: { notifiedCount: number; hadParticipants: boolean }) => {
       if (result.notifiedCount > 0) {
-        showToast(t('editSaved.notified', { count: result.notifiedCount }))
+        showToast(t('editSaved.notified', { ns: 'admin', count: result.notifiedCount }))
       } else {
-        showToast(t(result.hadParticipants ? 'editSaved.noneNotified' : 'editSaved.saved'))
+        showToast(t(result.hadParticipants ? 'editSaved.noneNotified' : 'editSaved.saved', { ns: 'admin' }))
       }
     },
     [showToast, t],
