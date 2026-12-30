@@ -7,6 +7,8 @@ import { toPlainText } from './renderRichText'
 // a 17:00 session in Poland was 17:00 where they happen to be standing.
 
 interface CalendarEvent {
+  /** `slot-<id>` or `event-<id>`, see `icsUid`. */
+  uid: string
   title: string
   date: string
   /** Last day of a multi-day event; absent for one day. */
@@ -102,9 +104,17 @@ export function buildGoogleCalendarUrl(event: CalendarEvent): string {
   return `https://calendar.google.com/calendar/render?${params.toString()}`
 }
 
+/**
+ * The entry's identity in a calendar app, the same text as the backend's `CalendarUtils.slotUid` /
+ * `eventUid`: downloading again after a change then updates the entry instead of adding a second one.
+ */
+export function icsUid(kind: 'slot' | 'event', id: string): string {
+  return `${kind}-${id}@nextsteppro.pl`
+}
+
 export function buildIcsContent(event: CalendarEvent): string {
-  const now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
-  const uid = `${Date.now()}@nextsteppro.pl`
+  const createdAt = new Date()
+  const now = createdAt.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 
   let dtStart: string
   let dtEnd: string
@@ -124,8 +134,10 @@ export function buildIcsContent(event: CalendarEvent): string {
     'PRODID:-//Next Step Pro Climbing//EN',
     ...(timed ? WARSAW_VTIMEZONE : []),
     'BEGIN:VEVENT',
-    `UID:${uid}`,
+    `UID:${event.uid}`,
     `DTSTAMP:${now}`,
+    // Which of two files about one entry is newer, in minutes since 1970 (as the backend writes it)
+    `SEQUENCE:${Math.floor(createdAt.getTime() / 60000)}`,
     dtStart,
     dtEnd,
     `SUMMARY:${escapeIcs(event.title)}`,

@@ -1,6 +1,7 @@
 package pl.nextsteppro.climbing.config;
 
 import org.springframework.context.annotation.Configuration;
+import org.springframework.format.FormatterRegistry;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -13,6 +14,11 @@ public class WebConfig implements WebMvcConfigurer {
 
     public WebConfig(CurrentUserIdArgumentResolver currentUserIdArgumentResolver) {
         this.currentUserIdArgumentResolver = currentUserIdArgumentResolver;
+    }
+
+    @Override
+    public void addFormatters(FormatterRegistry registry) {
+        ClientDates.register(registry);
     }
 
     @Override

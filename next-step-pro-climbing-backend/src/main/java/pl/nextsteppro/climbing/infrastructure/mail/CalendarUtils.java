@@ -78,7 +78,22 @@ final class CalendarUtils {
         return sb.toString();
     }
 
+    /**
+     * The entry's identity in a calendar app. The same for every file about one term, from any mail or
+     * the site ({@code calendarLinks.ts} builds the same text): a random one made the app add a second
+     * entry after each change and leave the old, wrong one in place.
+     */
+    static String slotUid(UUID slotId) {
+        return "slot-" + slotId + "@nextsteppro.pl";
+    }
+
+    /** Event twin of {@link #slotUid}. */
+    static String eventUid(UUID eventId) {
+        return "event-" + eventId + "@nextsteppro.pl";
+    }
+
     static byte[] buildIcsFile(
+            String uid,
             String title,
             LocalDate startDate,
             @Nullable LocalDate endDate,
@@ -98,9 +113,12 @@ final class CalendarUtils {
             sb.append(WARSAW_VTIMEZONE);
         }
         sb.append("BEGIN:VEVENT\r\n");
-        sb.append("UID:").append(UUID.randomUUID()).append("@nextsteppro.pl\r\n");
+        sb.append("UID:").append(uid).append("\r\n");
         // Required in every VEVENT (RFC 5545 §3.6.1); the browser-side export always had it.
-        sb.append("DTSTAMP:").append(DTSTAMP.format(Instant.now())).append("\r\n");
+        Instant now = Instant.now();
+        sb.append("DTSTAMP:").append(DTSTAMP.format(now)).append("\r\n");
+        // Which of two files about one entry is newer; minutes since 1970, so no counter has to be stored.
+        sb.append("SEQUENCE:").append(now.getEpochSecond() / 60).append("\r\n");
 
         if (timed) {
             sb.append("DTSTART;TZID=").append(TIMEZONE).append(":").append(startDate.format(DATE_BASIC)).append("T").append(startTime.format(TIME_BASIC)).append("\r\n");

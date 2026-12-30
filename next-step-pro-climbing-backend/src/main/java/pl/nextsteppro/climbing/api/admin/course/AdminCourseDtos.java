@@ -1,5 +1,6 @@
 package pl.nextsteppro.climbing.api.admin.course;
 
+import jakarta.validation.constraints.NotNull;
 import pl.nextsteppro.climbing.infrastructure.validation.HttpUrl;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -73,24 +74,24 @@ public class AdminCourseDtos {
     ) {}
 
     public record AddTextBlockRequest(
-            @NotBlank String content
+            @NotBlank @Size(max = 100000) String content
     ) {}
 
     public record UpdateTextBlockRequest(
-            @NotBlank String content
+            @NotBlank @Size(max = 100000) String content
     ) {}
 
     public record UpdateImageBlockRequest(
-            @Nullable String caption
+            @Nullable @Size(max = 1000) String caption
     ) {}
 
     public record AddImageBlockFromUrlRequest(
-            @HttpUrl String imageUrl,
-            @Nullable String caption
+            @NotBlank @Size(max = 2048) @HttpUrl String imageUrl,
+            @Nullable @Size(max = 1000) String caption
     ) {}
 
     public record SetThumbnailUrlRequest(
-            @HttpUrl String thumbnailUrl
+            @Size(max = 2048) @HttpUrl String thumbnailUrl
     ) {}
 
     public record MoveBlockRequest(
@@ -103,7 +104,7 @@ public class AdminCourseDtos {
     ) {}
 
     public record ReorderCoursesRequest(
-            List<UUID> orderedIds
+            @NotNull @Size(max = 1000) List<@NotNull UUID> orderedIds
     ) {}
 
     public record UploadBlockImageResponse(

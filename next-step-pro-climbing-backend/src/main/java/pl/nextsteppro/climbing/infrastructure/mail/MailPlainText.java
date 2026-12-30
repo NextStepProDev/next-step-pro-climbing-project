@@ -54,8 +54,9 @@ final class MailPlainText {
         text = BLOCK_BOUNDARY.matcher(text).replaceAll(PARAGRAPH);
         text = ANY_TAG.matcher(text).replaceAll("");
         // Newlines in the source are template indentation, not line breaks — HTML collapses them too.
-        text = text.replaceAll("\\s+", " ");
+        // Hard spaces become ordinary ones first: left as a run, thousands of them stalled the trim below.
         text = HtmlUtils.htmlUnescape(text).replace('\u00A0', ' ');
+        text = text.replaceAll("\\s+", " ");
         text = text.replace(PARAGRAPH, "\n\n").replace(BREAK, "\n");
         text = text.replaceAll("(?m)^[ \\t]+|[ \\t]+$", "");
         text = text.replaceAll("\n{3,}", "\n\n");

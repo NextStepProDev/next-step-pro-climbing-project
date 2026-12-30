@@ -170,14 +170,18 @@ public class AdminInstructorService {
         Instructor instructor = instructorRepository.findById(id)
                 .orElseThrow(() -> new LocalizedMessage.Rejected("error.not.found.instructor"));
 
-        if (instructor.getPhotoFilename() == null) {
+        // Two places can hold the photo: an own upload and the address of one picked from the gallery,
+        // which wins on the page. Both go, or "delete" would bring the older one back.
+        String filename = instructor.getPhotoFilename();
+        if (filename == null && instructor.getPhotoExternalUrl() == null) {
             throw new LocalizedMessage.Conflict("error.instructor.no.photo");
         }
 
-        if (!instructorRepository.existsByPhotoFilenameAndIdNot(instructor.getPhotoFilename(), id)) {
-            fileStorageService.delete(instructor.getPhotoFilename(), "instructors");
+        if (filename != null && !instructorRepository.existsByPhotoFilenameAndIdNot(filename, id)) {
+            fileStorageService.delete(filename, "instructors");
         }
         instructor.setPhotoFilename(null);
+        instructor.setPhotoExternalUrl(null);
         instructorRepository.save(instructor);
     }
 

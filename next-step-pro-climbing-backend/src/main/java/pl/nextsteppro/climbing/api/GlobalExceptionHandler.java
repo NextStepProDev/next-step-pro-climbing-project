@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -20,10 +21,12 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.util.DisconnectedClientHelper;
 import pl.nextsteppro.climbing.api.auth.EmailNotVerifiedException;
 import pl.nextsteppro.climbing.infrastructure.i18n.LocalizedMessage;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
@@ -254,6 +257,24 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * The caller accepts only a type we do not produce. Status alone: a JSON body is precisely what
+     * they said they cannot read, and trying to write one fails the same way again.
+     */
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<Void> handleNotAcceptable(HttpMediaTypeNotAcceptableException ex) {
+        log.warn("Not acceptable: {}", oneLine(ex.getMessage()));
+        return ResponseEntity.status(HttpStatus.NOT_ACCEPTABLE).build();
+    }
+
+    /** A constraint on a parameter itself (a list of ids, a path variable) rather than on a request record. */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> handleParameterValidation(HandlerMethodValidationException ex) {
+        log.warn("Parameter validation failed: {}", oneLine(ex.getMessage()));
+        return ResponseEntity.badRequest()
+            .body(new ErrorResponse("VALIDATION_ERROR", messageService.get("error.bad.request"), Instant.now()));
+    }
+
+    /**
      * A path that exists under a different verb. Answering 500 told a caller that the server
      * broke, when in fact it knows exactly what is wrong — and {@code Allow} names the fix.
      */
@@ -276,7 +297,13 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleGeneric(Exception ex) {
+    public @Nullable ResponseEntity<ErrorResponse> handleGeneric(Exception ex) {
+        // The visitor closed the tab or lost signal halfway through a photo. Nobody is left to
+        // answer, and an ERROR with a stack trace for each of those buries the real ones.
+        if (DisconnectedClientHelper.isClientDisconnectedException(ex)) {
+            log.debug("Client went away: {}", oneLine(ex.getMessage()));
+            return null;
+        }
         log.error("Unexpected error", ex);
         return ResponseEntity.internalServerError()
             .body(new ErrorResponse("INTERNAL_ERROR", messageService.get("error.internal"), Instant.now()));

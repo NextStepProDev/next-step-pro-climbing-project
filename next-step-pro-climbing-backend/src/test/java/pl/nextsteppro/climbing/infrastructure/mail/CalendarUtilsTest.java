@@ -44,7 +44,7 @@ class CalendarUtilsTest {
 
     @Test
     void shouldNotLetAnyMarkerReachTheIcsDescription() {
-        String ics = new String(CalendarUtils.buildIcsFile(
+        String ics = new String(CalendarUtils.buildIcsFile("event-1@x",
             "Kurs wspinaczki",
             LocalDate.of(2026, 9, 10), LocalDate.of(2026, 9, 10),
             LocalTime.of(17, 0), LocalTime.of(19, 0),
@@ -69,7 +69,7 @@ class CalendarUtilsTest {
     void shouldDefineTheZoneItsTimesReferToAndStampTheEvent() {
         // The night the clocks go back (25.10.2026): a strict reader needs the zone's rules to know
         // which 02:30 is meant, and without a VTIMEZONE it has none.
-        String ics = new String(CalendarUtils.buildIcsFile("Trening", LocalDate.of(2026, 10, 25), null,
+        String ics = new String(CalendarUtils.buildIcsFile("slot-1@x", "Trening", LocalDate.of(2026, 10, 25), null,
             LocalTime.of(18, 0), LocalTime.of(20, 0), null, null), StandardCharsets.UTF_8);
 
         assertTrue(ics.contains("BEGIN:VTIMEZONE\r\nTZID:Europe/Warsaw\r\n"));
@@ -81,7 +81,7 @@ class CalendarUtilsTest {
 
     @Test
     void shouldLeaveTheZoneOutOfAnAllDayEntry() {
-        String ics = new String(CalendarUtils.buildIcsFile("Kurs", LocalDate.of(2026, 10, 24), LocalDate.of(2026, 10, 25),
+        String ics = new String(CalendarUtils.buildIcsFile("event-1@x", "Kurs", LocalDate.of(2026, 10, 24), LocalDate.of(2026, 10, 25),
             null, null, null, null), StandardCharsets.UTF_8);
 
         assertFalse(ics.contains("VTIMEZONE"), "a floating date refers to no zone");
@@ -92,7 +92,7 @@ class CalendarUtilsTest {
     void shouldNotLetALoneCarriageReturnStartANewIcsProperty() {
         // \n was escaped, \r was not — and a bare CR ends a content line for many parsers, so a title
         // like "Trening\rATTENDEE:..." injected a property of its own into the calendar file.
-        String ics = new String(CalendarUtils.buildIcsFile("Trening\rATTENDEE:mailto:x@evil.example",
+        String ics = new String(CalendarUtils.buildIcsFile("slot-1@x", "Trening\rATTENDEE:mailto:x@evil.example",
             java.time.LocalDate.of(2026, 11, 3), null, java.time.LocalTime.of(18, 0), java.time.LocalTime.of(20, 0),
             "Skała\r\nLOCATION:inne", null), java.nio.charset.StandardCharsets.UTF_8);
 
@@ -101,5 +101,20 @@ class CalendarUtilsTest {
                 "every property must stay on its own line: " + line);
             org.junit.jupiter.api.Assertions.assertFalse(line.startsWith("ATTENDEE"), "no injected property");
         }
+    }
+
+    @Test
+    void shouldGiveEveryFileAboutOneTermTheSameIdentity() {
+        // Mirrored by calendarLinks.test.ts: a file from the site and one from a mail are one entry.
+        java.util.UUID id = java.util.UUID.fromString("00000000-0000-0000-0000-000000000001");
+        String uid = CalendarUtils.slotUid(id);
+        assertEquals("slot-00000000-0000-0000-0000-000000000001@nextsteppro.pl", uid);
+        assertEquals("event-00000000-0000-0000-0000-000000000001@nextsteppro.pl", CalendarUtils.eventUid(id));
+
+        String ics = new String(CalendarUtils.buildIcsFile(uid, "Trening", LocalDate.of(2027, 1, 5), null,
+            LocalTime.of(18, 0), LocalTime.of(20, 0), null, null), StandardCharsets.UTF_8);
+
+        assertTrue(ics.contains("\r\nUID:" + uid + "\r\n"), ics);
+        assertTrue(ics.matches("(?s).*\r\nSEQUENCE:\\d+\r\n.*"), "tells a calendar which version is newer");
     }
 }

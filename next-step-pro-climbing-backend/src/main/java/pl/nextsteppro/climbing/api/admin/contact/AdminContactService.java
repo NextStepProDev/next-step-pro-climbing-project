@@ -1,5 +1,6 @@
 package pl.nextsteppro.climbing.api.admin.contact;
 
+import pl.nextsteppro.climbing.api.Paging;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -61,7 +62,7 @@ public class AdminContactService {
 
     @Transactional(readOnly = true)
     public ConversationPageDto list(boolean unreadOnly, @Nullable String query, int page, int size) {
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 100));
+        Pageable pageable = Paging.of(page, size);
         Page<ContactConversation> rows = conversationRepository.findForStaff(unreadOnly, likePattern(query), pageable);
         List<UUID> ids = rows.getContent().stream().map(ContactConversation::getId).toList();
         Map<UUID, ContactMessage> latest = ids.isEmpty() ? Map.of()

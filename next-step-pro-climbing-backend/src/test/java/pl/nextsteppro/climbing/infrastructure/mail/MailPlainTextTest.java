@@ -123,4 +123,13 @@ class MailPlainTextTest {
         assertEquals("Treść\n", MailPlainText.fromHtml(
                 "<html><head><title>X</title><style>p{color:red}</style></head><!-- note --><body><p>Treść</p></body></html>"));
     }
+
+    @Test
+    @DisplayName("should not stall on a long run of hard spaces")
+    void shouldConvertThousandsOfHardSpacesQuickly() {
+        String html = "<p>x" + "\u00A0".repeat(40_000) + "y</p>";
+        String text = org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+            java.time.Duration.ofSeconds(2), () -> MailPlainText.fromHtml(html));
+        assertEquals("x y\n", text);
+    }
 }

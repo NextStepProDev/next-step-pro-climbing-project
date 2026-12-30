@@ -94,7 +94,7 @@ public class AdminCourseController {
 
     @Operation(summary = "Reorder courses")
     @PutMapping("/reorder")
-    public ResponseEntity<Void> reorder(@RequestBody ReorderCoursesRequest request) {
+    public ResponseEntity<Void> reorder(@Valid @RequestBody ReorderCoursesRequest request) {
         adminCourseService.reorderCourses(request.orderedIds());
         return ResponseEntity.noContent().build();
     }
@@ -213,7 +213,7 @@ public class AdminCourseController {
     @PutMapping("/blocks/{blockId}/image")
     public ResponseEntity<Void> updateImageBlock(
             @Parameter(description = "ID bloku") @PathVariable UUID blockId,
-            @RequestBody UpdateImageBlockRequest request) {
+            @Valid @RequestBody UpdateImageBlockRequest request) {
         adminCourseService.updateImageBlock(blockId, request);
         return ResponseEntity.noContent().build();
     }

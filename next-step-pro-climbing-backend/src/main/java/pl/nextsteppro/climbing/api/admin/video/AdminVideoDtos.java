@@ -28,15 +28,15 @@ public class AdminVideoDtos {
 
     public record CreateVideoRequest(
             @NotBlank @Size(max = 500) String title,
-            @Nullable String excerpt,
-            @Nullable String content,
+            @Nullable @Size(max = 1000) String excerpt,
+            @Nullable @Size(max = 100000) String content,
             @NotBlank @Size(max = 2048) @HttpUrl String youtubeUrl
     ) {}
 
     public record UpdateVideoRequest(
             @Nullable @Size(max = 500) String title,
-            @Nullable String excerpt,
-            @Nullable String content,
+            @Nullable @Size(max = 1000) String excerpt,
+            @Nullable @Size(max = 100000) String content,
             @Nullable @Size(max = 2048) @HttpUrl String youtubeUrl
     ) {}
 }

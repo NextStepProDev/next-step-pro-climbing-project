@@ -30,6 +30,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -139,8 +140,8 @@ class RescheduleRequestIntegrationTest extends BaseIntegrationTest {
         assertEquals(RescheduleRequestStatus.ACCEPTED, requestRepository.findById(requestId).orElseThrow().getStatus());
 
         assertEquals(1, notifiedOthers);
-        verify(rescheduleMailService).sendAccepted(argThat(u -> u.getId().equals(client.getId())), any(), isNull(),
-            argThat(t -> t.date().equals(day)), argThat(t -> t.date().equals(day.plusDays(2))));
+        verify(rescheduleMailService).sendAccepted(argThat(u -> u.getId().equals(client.getId())),
+            eq(slot.getId()), eq(false), any(), isNull(), argThat(t -> t.date().equals(day)), argThat(t -> t.date().equals(day.plusDays(2))));
         verify(mailService).sendAdminSlotModificationNotification(argThat(u -> u.getId().equals(other.getId())), any(), anyList(), any());
         verify(mailService, never()).sendAdminSlotModificationNotification(argThat(u -> u.getId().equals(client.getId())), any(), anyList(), any());
     }
@@ -156,7 +157,7 @@ class RescheduleRequestIntegrationTest extends BaseIntegrationTest {
         flushAndClear();
 
         assertThrows(IllegalStateException.class, () -> admin.accept(coach.getId(), requestId));
-        verify(rescheduleMailService, never()).sendAccepted(any(), any(), any(), any(), any());
+        verify(rescheduleMailService, never()).sendAccepted(any(), any(), anyBoolean(), any(), any(), any(), any());
     }
 
     @Test

@@ -62,7 +62,7 @@ public class MailService {
 
         String title = displayTitle != null ? displayTitle : "Next Step Pro Climbing";
         String googleUrl = CalendarUtils.buildGoogleCalendarUrl(title, slot.getDate(), null, slot.getStartTime(), slot.getEndTime(), null);
-        byte[] ics = CalendarUtils.buildIcsFile(title, slot.getDate(), null, slot.getStartTime(), slot.getEndTime(), null, null);
+        byte[] ics = CalendarUtils.buildIcsFile(CalendarUtils.slotUid(slot.getId()), title, slot.getDate(), null, slot.getStartTime(), slot.getEndTime(), null, null);
 
         String subject = msg.getForLang("email.reservation.subject", lang);
         String body = buildReservationConfirmationBody(lang, user, slot, reservation.getParticipants(), displayTitle, googleUrl);
@@ -99,7 +99,7 @@ public class MailService {
 
         String lang = user.getPreferredLanguage();
         String googleUrl = CalendarUtils.buildGoogleCalendarUrl(event.getTitle(), event.getStartDate(), event.getEndDate(), event.getStartTime(), event.getEndTime(), event.getLocation());
-        byte[] ics = CalendarUtils.buildIcsFile(event.getTitle(), event.getStartDate(), event.getEndDate(), event.getStartTime(), event.getEndTime(), event.getLocation(), event.getDescription());
+        byte[] ics = CalendarUtils.buildIcsFile(CalendarUtils.eventUid(event.getId()), event.getTitle(), event.getStartDate(), event.getEndDate(), event.getStartTime(), event.getEndTime(), event.getLocation(), event.getDescription());
 
         String subject = msg.getForLang("email.event.reservation.subject", lang);
         String body = buildEventReservationConfirmationBody(lang, user, event, participants, googleUrl);

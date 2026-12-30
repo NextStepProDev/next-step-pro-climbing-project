@@ -1,9 +1,9 @@
 package pl.nextsteppro.climbing.api.admin.trainingrequest;
 
+import pl.nextsteppro.climbing.api.Paging;
 import org.jspecify.annotations.Nullable;
 import pl.nextsteppro.climbing.domain.StoredText;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,7 +40,7 @@ public class AdminTrainingRequestService {
      */
     @Transactional(readOnly = true)
     public AdminTrainingRequestPageDto getPage(@Nullable TrainingRequestStatus status, int page, int size) {
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 100));
+        Pageable pageable = Paging.of(page, size);
         Page<TrainingRequest> result = status != null
             ? trainingRequestRepository.findPageByStatusWithDetails(status, pageable)
             : trainingRequestRepository.findPageWithDetails(pageable);

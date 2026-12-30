@@ -1,7 +1,7 @@
 package pl.nextsteppro.climbing.api.activitylog;
 
+import pl.nextsteppro.climbing.api.Paging;
 import org.jspecify.annotations.Nullable;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.nextsteppro.climbing.domain.activitylog.ActivityActionType;
@@ -208,7 +208,7 @@ public class ActivityLogService {
 
     @Transactional(readOnly = true)
     public List<ActivityLogDto> getRecentLogs(int page, int size) {
-        List<ActivityLog> logs = activityLogRepository.findRecentWithDetails(PageRequest.of(page, size));
+        List<ActivityLog> logs = activityLogRepository.findRecentWithDetails(Paging.of(page, size));
         return logs.stream().map(this::toDto).toList();
     }
 
@@ -219,7 +219,7 @@ public class ActivityLogService {
      */
     @Transactional(readOnly = true)
     public List<ActivityLogDto> getLogsForUser(UUID userId, int page, int size) {
-        List<ActivityLog> logs = activityLogRepository.findByUserIdWithDetails(userId, PageRequest.of(page, size));
+        List<ActivityLog> logs = activityLogRepository.findByUserIdWithDetails(userId, Paging.of(page, size));
         return logs.stream().map(this::toDto).toList();
     }
 

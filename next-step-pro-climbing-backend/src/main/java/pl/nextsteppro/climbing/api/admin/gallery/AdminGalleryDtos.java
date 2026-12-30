@@ -17,12 +17,12 @@ public class AdminGalleryDtos {
     // Album DTOs
     public record CreateAlbumRequest(
             @NotBlank @Size(max = 255) String name,
-            @Nullable String description
+            @Nullable @Size(max = 5000) String description
     ) {}
 
     public record UpdateAlbumRequest(
             @Nullable @Size(max = 255) String name,
-            @Nullable String description
+            @Nullable @Size(max = 5000) String description
     ) {}
 
     public record AlbumAdminDto(
@@ -41,7 +41,7 @@ public class AdminGalleryDtos {
     ) {}
 
     public record ReorderAlbumsRequest(
-            @NotNull List<UUID> orderedIds
+            @NotNull @Size(max = 1000) List<@NotNull UUID> orderedIds
     ) {}
 
     public record AlbumDetailAdminDto(
@@ -72,7 +72,7 @@ public class AdminGalleryDtos {
     ) {}
 
     public record UpdatePhotoRequest(
-            @Nullable String caption,
+            @Nullable @Size(max = 1000) String caption,
             @Nullable Integer displayOrder,
             @Nullable Float focalPointX,
             @Nullable Float focalPointY

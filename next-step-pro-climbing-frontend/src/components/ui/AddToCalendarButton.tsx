@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { buildGoogleCalendarUrl, downloadIcs } from '../../utils/calendarLinks'
 
 interface AddToCalendarButtonProps {
+  /** From `icsUid`. */
+  uid: string
   title: string
   date: string
   /** Last day of a multi-day event. */
@@ -23,6 +25,7 @@ export function AddToCalendarButton(props: AddToCalendarButtonProps) {
   useClickOutside(ref, () => setOpen(false), open)
 
   const event = {
+    uid: props.uid,
     title: props.title,
     date: props.date,
     endDate: props.endDate,

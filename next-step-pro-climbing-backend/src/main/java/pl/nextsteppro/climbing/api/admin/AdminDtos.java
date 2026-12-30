@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
@@ -20,13 +21,13 @@ record CreateTimeSlotRequest(
     @NotNull LocalTime startTime,
     @NotNull LocalTime endTime,
     @Min(0) @Max(100) int maxParticipants,
-    @Nullable String title,
+    @Nullable @Size(max = 200) String title,
     @Nullable UUID eventId,
     boolean isAvailabilityWindow,
     // Instructor absence — created closed: no seats, no invitations, no waitlist
     boolean isUnavailable,
     // Users for whom seats are held "by invitation"
-    @Nullable List<UUID> invitedUserIds,
+    @Nullable @Size(max = 100) List<@NotNull UUID> invitedUserIds,
     // Training request this slot is created from (→ status ACCEPTED + link)
     @Nullable UUID trainingRequestId
 ) {}
@@ -96,7 +97,7 @@ record GuestParticipantDto(
 record AddRegisteredParticipantRequest(
     @NotNull UUID userId,
     @Min(1) @Max(20) int participants,
-    @Nullable String comment
+    @Nullable @Size(max = 500) String comment
 ) {}
 
 record AssignGuestRequest(
@@ -104,7 +105,7 @@ record AssignGuestRequest(
 ) {}
 
 record AddGuestParticipantRequest(
-    @NotBlank String note,
+    @NotBlank @Size(max = 500) String note,
     @Min(1) @Max(20) int participants
 ) {}
 
@@ -161,12 +162,12 @@ record UpdateTimeSlotRequest(
     @Nullable LocalTime startTime,
     @Nullable LocalTime endTime,
     @Nullable @Min(0) @Max(100) Integer maxParticipants,
-    @Nullable String title,
+    @Nullable @Size(max = 200) String title,
     @Nullable Boolean isAvailabilityWindow,
     @Nullable Boolean isUnavailable,
     @Nullable Boolean sendNotifications,
     // null = leave invitations unchanged; a list (even empty) = set exactly this set of invitees
-    @Nullable List<UUID> invitedUserIds
+    @Nullable @Size(max = 100) List<@NotNull UUID> invitedUserIds
 ) {}
 
 record UpdateReservationParticipantsRequest(
@@ -176,9 +177,9 @@ record UpdateReservationParticipantsRequest(
 // Event DTOs
 
 record CreateEventRequest(
-    @NotBlank String title,
-    @Nullable String description,
-    @Nullable String location,
+    @NotBlank @Size(max = 255) String title,
+    @Nullable @Size(max = 20000) String description,
+    @Nullable @Size(max = 255) String location,
     @NotBlank String eventType,
     @NotNull LocalDate startDate,
     @NotNull LocalDate endDate,
@@ -186,7 +187,7 @@ record CreateEventRequest(
     @Nullable LocalTime startTime,
     @Nullable LocalTime endTime,
     @Nullable UUID courseId,
-    @Nullable List<UUID> invitedUserIds,
+    @Nullable @Size(max = 100) List<@NotNull UUID> invitedUserIds,
     // Training request this event is created from (→ status ACCEPTED + link)
     @Nullable UUID trainingRequestId
 ) {
@@ -208,20 +209,20 @@ record CreateEventRequest(
 }
 
 record UpdateEventRequest(
-    @Nullable String title,
-    @Nullable String description,
-    @Nullable String location,
+    @Nullable @Size(max = 255) String title,
+    @Nullable @Size(max = 20000) String description,
+    @Nullable @Size(max = 255) String location,
     @Nullable String eventType,
     @Nullable LocalDate startDate,
     @Nullable LocalDate endDate,
-    @Nullable Integer maxParticipants,
+    @Nullable @Min(0) @Max(100) Integer maxParticipants,
     @Nullable Boolean active,
     @Nullable LocalTime startTime,
     @Nullable LocalTime endTime,
     @Nullable UUID courseId,
     @Nullable Boolean removeCourse,
     // null = leave invitations unchanged; a list (even empty) = set exactly this set of invitees
-    @Nullable List<UUID> invitedUserIds
+    @Nullable @Size(max = 100) List<@NotNull UUID> invitedUserIds
 ) {}
 
 record EventAdminDto(
@@ -296,9 +297,9 @@ enum RecipientType { ALL, NEWSLETTER, SELECTED }
 
 record SendMailRequest(
     @NotNull RecipientType recipientType,
-    @Nullable List<UUID> userIds,
-    @NotBlank String subject,
-    @NotBlank String body
+    @Nullable List<@NotNull UUID> userIds,
+    @NotBlank @Size(max = 255) String subject,
+    @NotBlank @Size(max = 100000) String body
 ) {}
 
 record MailSendResponse(int recipientCount) {}

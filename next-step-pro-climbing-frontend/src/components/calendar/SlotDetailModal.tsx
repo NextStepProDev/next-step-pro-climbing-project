@@ -15,6 +15,7 @@ import { renderRichText } from "../../utils/renderRichText";
 import { invalidateSlotBooking } from "../../utils/bookingInvalidation";
 import { canManageSlotInvites, slotUpdateRequest, type UpdateTimeSlotRequest } from "../../utils/slotEdit";
 import { AddToCalendarButton } from "../ui/AddToCalendarButton";
+import { icsUid } from '../../utils/calendarLinks'
 import { CompleteProfileModal } from "../ui/CompleteProfileModal";
 import { DateInput } from "../ui/DateInput";
 import { TimeScrollPicker } from "../ui/TimeScrollPicker";
@@ -492,6 +493,7 @@ export function SlotDetailModal({
               </span>
             </div>
             <AddToCalendarButton
+              uid={icsUid('slot', slot.id)}
               title={slot.eventTitle || t('slot.title')}
               date={slot.date}
               startTime={slot.startTime}

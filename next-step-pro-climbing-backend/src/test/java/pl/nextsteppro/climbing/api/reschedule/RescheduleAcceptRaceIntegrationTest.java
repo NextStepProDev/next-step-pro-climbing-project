@@ -33,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -71,7 +72,7 @@ class RescheduleAcceptRaceIntegrationTest extends BaseIntegrationTest {
             booking, null, day.plusDays(2), null, LocalTime.of(18, 0), LocalTime.of(20, 0), null)).id();
 
         doAnswer(inv -> { Thread.sleep(1500); return null; })
-            .when(rescheduleMailService).sendAccepted(any(), any(), any(), any(), any());
+            .when(rescheduleMailService).sendAccepted(any(), any(), anyBoolean(), any(), any(), any(), any());
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         Callable<Boolean> accept = () -> {
@@ -89,7 +90,7 @@ class RescheduleAcceptRaceIntegrationTest extends BaseIntegrationTest {
         pool.shutdown();
 
         assertEquals(1, succeeded, "exactly one of the two answers may go through");
-        verify(rescheduleMailService, times(1)).sendAccepted(any(), any(), any(), any(), any());
+        verify(rescheduleMailService, times(1)).sendAccepted(any(), any(), anyBoolean(), any(), any(), any(), any());
     }
 
     /** Cancelling takes the term and then the request; accepting in the opposite order deadlocked. */
