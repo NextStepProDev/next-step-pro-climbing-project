@@ -464,6 +464,7 @@
     "addEvent": "Dodaj wydarzenie",
     "proposalMoved": "Klient proponował {{proposal}}. Utworzenie wydarzenia nie wysyła mu nic — wyślij zaproszenie, inaczej nie dowie się o zmianie.",
     "createAndSend": "Utwórz i wyślij zaproszenie",
+    "createdNotSent": "Wydarzenie jest utworzone, ale zaproszenie nie wyszło: {{reason}} Wyślij je w edycji wydarzenia.",
     "noUpcoming": "Brak nadchodzących wydarzeń",
     "upcoming": "Nadchodzące ({{count}})",
     "archive": "Archiwum ({{count}})",

@@ -480,6 +480,8 @@ describe('SettlementSection', () => {
       lines: [
         line({ payerId: 'user-1', name: 'Anna Kowalska' }),
         line({ payerId: 'user-2', name: 'Piotr Nowak' }),
+        // Cancelled: "everyone" means the people who came, as it does for splitting a sum.
+        line({ payerId: 'user-3', name: 'Odwołany', orphaned: true }),
       ],
     })
     const user = userEvent.setup()

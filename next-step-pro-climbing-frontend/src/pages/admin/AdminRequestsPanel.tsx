@@ -66,6 +66,12 @@ export function AdminRequestsPanel() {
     },
   })
 
+  const openStatusModal = (request: AdminTrainingRequest, action: 'CONTACTED' | 'REJECTED') => {
+    // Or it opens under the previous request's error.
+    updateStatusMutation.reset()
+    setStatusModal({ request, action })
+  }
+
   const invalidateAfterCreate = () => {
     queryClient.invalidateQueries({ queryKey: ['admin', 'trainingRequests'] })
     queryClient.invalidateQueries({ queryKey: ['admin', 'notifications'] })
@@ -154,8 +160,8 @@ export function AdminRequestsPanel() {
               hasConflict={conflictIds.has(req.id)}
               onCreateSlot={() => setCreateSlotFrom(req)}
               onCreateEvent={() => setCreateEventFrom(req)}
-              onContacted={() => setStatusModal({ request: req, action: 'CONTACTED' })}
-              onReject={() => setStatusModal({ request: req, action: 'REJECTED' })}
+              onContacted={() => openStatusModal(req, 'CONTACTED')}
+              onReject={() => openStatusModal(req, 'REJECTED')}
               onReopen={() => updateStatusMutation.mutate({ id: req.id, data: { status: 'PENDING' } })}
             />
           ))}
@@ -405,7 +411,7 @@ function RequestCard({
         <div className="mt-3 flex flex-wrap items-center gap-4">
           {req.status === 'ACCEPTED' && linkDate && (
             <Link
-              to={`/calendar?date=${linkDate}${req.createdSlotId ? `&slot=${req.createdSlotId}` : ''}`}
+              to={`/calendar?date=${linkDate}${req.createdSlotId ? `&slot=${req.createdSlotId}` : req.createdEventId ? `&event=${req.createdEventId}` : ''}`}
               className="flex items-center gap-1 text-sm font-medium text-primary-400 hover:text-primary-300 transition-colors"
             >
               <ExternalLink className="w-4 h-4" />

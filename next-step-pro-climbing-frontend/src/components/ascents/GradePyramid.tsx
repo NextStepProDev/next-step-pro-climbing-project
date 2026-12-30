@@ -52,7 +52,7 @@ export function GradePyramid({ rows, showHeading = true }: GradePyramidProps) {
                     key={style}
                     className={`h-full ${STYLE_COLOR[style]}`}
                     style={{ width: `${((row.byStyle[style] ?? 0) / row.total) * 100}%` }}
-                    title={`${row.gradeLabel} · ${style}: ${row.byStyle[style]}`}
+                    title={`${row.gradeLabel} · ${t(`style.${style}`)}: ${row.byStyle[style]}`}
                   />
                 ))}
               </div>

@@ -351,6 +351,7 @@ export function TrainingCalendarSection({ api, scopeKey, scopeLabel, isCoachView
       // Untimed source duplicates as untimed (null times → form defaults to all-day)
       startTime: tr.startTime ? tr.startTime.slice(0, 5) : null,
       endTime: tr.endTime ? tr.endTime.slice(0, 5) : null,
+      targetCalories: tr.targetCalories,
       attachments: toAttachmentInputs(tr),
     })
     setPrefillDate(format(addDays(parseCalendarDate(tr.date), 7), 'yyyy-MM-dd'))
@@ -927,6 +928,7 @@ export function TrainingCalendarSection({ api, scopeKey, scopeLabel, isCoachView
 
       {/* Full official-slot details in place — no trip to the main calendar needed */}
       <SlotDetailModal
+        key={officialSlotId ?? 'slot-closed'}
         slot={officialSlot ?? null}
         isOpen={!!officialSlotId}
         onClose={() => {

@@ -462,6 +462,7 @@
     "addEvent": "Add event",
     "proposalMoved": "The client proposed {{proposal}}. Creating the event sends them nothing — send the invitation, or they won't learn about the change.",
     "createAndSend": "Create and send invitation",
+    "createdNotSent": "The event was created, but the invitation was not sent: {{reason}} Send it from the event's edit form.",
     "noUpcoming": "No upcoming events",
     "upcoming": "Upcoming ({{count}})",
     "archive": "Archive ({{count}})",

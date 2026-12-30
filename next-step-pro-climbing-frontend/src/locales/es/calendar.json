@@ -206,6 +206,8 @@
     "title": "Añadir nueva franja horaria",
     "proposalMoved": "El cliente propuso {{proposal}}. Crear la franja no le envía nada — envía la invitación o no se enterará del cambio.",
     "submitAndSend": "Crear y enviar invitación",
+    "createdWithoutPayer": "La sesión se ha creado, pero no se pudo asignar el contratista: {{reason}} Asígnalo en los detalles de la sesión.",
+    "createdNotSent": "La sesión se ha creado, pero la invitación no se envió: {{reason}} Envíala al editar la sesión.",
     "slotTitle": "Título (ej. \"Entrenamiento en rocódromo\")",
     "slotTitlePlaceholder": "Título de la franja horaria (visible para los clientes)",
     "absenceTitle": "Etiqueta (opcional, visible para los clientes)",

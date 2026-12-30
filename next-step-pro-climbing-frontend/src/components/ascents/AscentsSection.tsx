@@ -367,7 +367,7 @@ export function AscentsSection({ api, scopeKey, scopeLabel, isCoachView }: Ascen
       {options && canWrite && (
         <AscentFormModal
           isOpen={formOpen}
-          onClose={() => { setFormOpen(false); setEditing(null); setActionError(null) }}
+          onClose={() => { setFormOpen(false); setEditing(null); setActionError(null); saveMutation.reset() }}
           onSubmit={(data) => saveMutation.mutate(data)}
           saving={saveMutation.isPending}
           error={saveMutation.isError ? getErrorMessage(saveMutation.error) : null}

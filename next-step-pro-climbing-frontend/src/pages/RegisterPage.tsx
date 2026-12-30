@@ -250,7 +250,7 @@ export function RegisterPage() {
               i18nKey="register.privacyNotice"
               ns="auth"
               components={{
-                1: <Link to="/polityka-prywatnosci" className="text-surface-400 hover:text-primary-400 underline transition-colors" />,
+                1: <Link to="/polityka-prywatnosci" target="_blank" className="text-surface-400 hover:text-primary-400 underline transition-colors" />,
               }}
             />
           </p>

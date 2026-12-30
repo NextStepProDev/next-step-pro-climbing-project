@@ -522,6 +522,8 @@ export function Navbar() {
               <div className="relative" ref={userMenuRef}>
                 <button
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
+                  aria-label={t('nav.userMenu')}
+                  aria-expanded={userMenuOpen}
                   className="flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-surface-800 transition-colors"
                 >
                   <Avatar src={user?.avatarUrl} name={user?.firstName} className="w-9 h-9" />

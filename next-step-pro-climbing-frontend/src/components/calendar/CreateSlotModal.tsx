@@ -5,10 +5,12 @@ import { differenceInCalendarDays, format } from 'date-fns'
 import { Link } from 'react-router-dom'
 import { adminApi, adminSettlementsApi, adminSiteApi } from '../../api/client'
 import { getErrorMessage } from '../../utils/errors'
+import { useToast } from '../../context/ToastContext'
 import { parseCalendarDate } from '../../utils/calendarDate'
 import { useDateLocale } from '../../utils/dateFnsLocale'
 import { Button } from '../ui/Button'
 import { Modal } from '../ui/Modal'
+import { SeatsInput } from '../ui/SeatsInput'
 import { DateInput } from '../ui/DateInput'
 import { TimeScrollPicker } from '../ui/TimeScrollPicker'
 import { InvitedUsersPicker } from '../ui/InvitedUsersPicker'
@@ -52,6 +54,8 @@ interface CreateOutcome {
   created: CreatedCalendarEntry
   /** Present only when the admin asked to mail the invitations together with creating the slot. */
   invites: NotifyInvitesResult | null
+  /** Why the step after creating (the payer, the invitations) did not go through. */
+  unfinished?: string
 }
 
 interface CreateSlotModalProps {
@@ -132,6 +136,7 @@ export function CreateSlotModal({
 
   const queryClient = useQueryClient()
   const showInviteSent = useInviteSentToast()
+  const { showToast } = useToast()
 
   const isContractor = kind === 'CONTRACTOR'
 
@@ -152,25 +157,26 @@ export function CreateSlotModal({
     mutationFn: async (request: CreateRequest): Promise<CreateOutcome> => {
       if (request.target === 'slot') {
         const slot = await adminApi.createTimeSlot(request.data)
-        // ⚠️ In the mutationFn, not onSuccess — the same shape as "save and send invitations": the
-        // order is guaranteed and both failures surface on one mutation. A slot that got created
-        // and then failed to be assigned is loud here, and lands in "sessions with no payer" if it
-        // is missed anyway.
-        if (request.payoutSourceId) {
-          await adminSettlementsApi.assignSource('slot', slot.id, request.payoutSourceId, null)
+        // ⚠️ From here on the slot EXISTS, so a failure below must not fail the mutation: the form
+        // would stay open over "Create", and a second click makes a second slot. It is reported
+        // instead, and what is missing gets finished on the slot itself.
+        const created: CreatedCalendarEntry = { target: 'slot', slot }
+        try {
+          if (request.payoutSourceId) {
+            await adminSettlementsApi.assignSource('slot', slot.id, request.payoutSourceId, null)
+          }
+          const invites = request.sendInvites ? await adminApi.notifySlotInvites(slot.id) : null
+          return { created, invites }
+        } catch (error) {
+          return { created, invites: null, unfinished: getErrorMessage(error) }
         }
-        const invites = request.sendInvites ? await adminApi.notifySlotInvites(slot.id) : null
-        return { created: { target: 'slot', slot }, invites }
       }
       return { created: { target: 'event', event: await adminApi.createEvent(request.data) }, invites: null }
     },
-    // ⚠️ Settled, not success: the case the nav dot exists for is a slot that WAS created and then
-    // failed to be assigned — that rejects this mutation, and the dot has to light up right then.
-    // (No onError on purpose: the global handler in main.tsx is what reports the failure.)
-    onSettled: () => {
+    // No onError on purpose: the global handler in main.tsx reports a create that failed.
+    onSuccess: ({ created, invites, unfinished }, request) => {
+      // The nav dot counts sessions with no payer, which a failed assignment has just made.
       void queryClient.invalidateQueries({ queryKey: ['admin', 'notifications'] })
-    },
-    onSuccess: ({ created, invites }, request) => {
       void queryClient.invalidateQueries({ queryKey: ['calendar'] })
       // A new entry can show up on the money screens before anybody prices anything: a contractor
       // session arrives already assigned, and a zero-seat slot created any other way arrives on the
@@ -183,6 +189,15 @@ export function CreateSlotModal({
         void queryClient.invalidateQueries({ queryKey: ['courseEvents'] })
       }
       if (invites) showInviteSent(invites)
+      if (unfinished) {
+        const reason = { reason: unfinished }
+        showToast(
+          request.target === 'slot' && request.payoutSourceId
+            ? t('createSlot.createdWithoutPayer', reason)
+            : t('createSlot.createdNotSent', reason),
+          'error',
+        )
+      }
       onCreated?.(created)
       onSuccess?.()
       onClose()
@@ -490,12 +505,10 @@ export function CreateSlotModal({
         {isRegular && (
           <div>
             <label htmlFor="create-slot-max-participants" className="block text-sm text-surface-400 mb-1">{t('createSlot.maxParticipants')}</label>
-            <input
+            <SeatsInput
               id="create-slot-max-participants"
-              type="number"
-              min={0}
               value={form.maxParticipants}
-              onChange={(e) => setForm({ ...form, maxParticipants: parseInt(e.target.value) })}
+              onChange={(maxParticipants) => setForm({ ...form, maxParticipants })}
               className="w-full bg-surface-800 border border-surface-700 rounded-lg px-4 py-2 text-surface-100"
             />
           </div>

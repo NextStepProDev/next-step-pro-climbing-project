@@ -63,6 +63,9 @@ export function AdminVideosPanel() {
     queryFn: adminVideoApi.getAll,
   })
 
+  // The videos page keeps its own list, for five minutes.
+  const refreshPublicPage = () => queryClient.invalidateQueries({ queryKey: ['videos'] })
+
   const createMutation = useMutation({
     mutationFn: adminVideoApi.create,
     onSuccess: (created) => {
@@ -86,6 +89,7 @@ export function AdminVideosPanel() {
     mutationFn: adminVideoApi.delete,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'videos'] })
+      refreshPublicPage()
       setDeleteConfirm({ open: false, video: null })
     },
   })
@@ -97,6 +101,7 @@ export function AdminVideosPanel() {
       queryClient.setQueryData<VideoAdmin[]>(['admin', 'videos'], (prev) =>
         prev?.map((v) => (v.id === updated.id ? updated : v)) ?? [updated]
       )
+      refreshPublicPage()
       if (editingVideo?.id === updated.id) {
         setEditingVideo(updated)
       }
@@ -107,6 +112,7 @@ export function AdminVideosPanel() {
     mutationFn: adminVideoApi.moveUp,
     onSuccess: (updated) => {
       queryClient.setQueryData(['admin', 'videos'], updated)
+      refreshPublicPage()
     },
   })
 
@@ -114,6 +120,7 @@ export function AdminVideosPanel() {
     mutationFn: adminVideoApi.moveDown,
     onSuccess: (updated) => {
       queryClient.setQueryData(['admin', 'videos'], updated)
+      refreshPublicPage()
     },
   })
 
@@ -153,7 +160,7 @@ export function AdminVideosPanel() {
         youtubeUrl: formYoutubeUrl || undefined,
       },
     })
-    queryClient.invalidateQueries({ queryKey: ['videos'] })
+    refreshPublicPage()
     return updated
   }
 
@@ -164,6 +171,8 @@ export function AdminVideosPanel() {
     try {
       await saveFormData()
       setSaveSuccess(true)
+    } catch {
+      // Already on screen: the global toast in main.tsx reports a failed mutation.
     } finally {
       setIsSaving(false)
     }
@@ -177,6 +186,8 @@ export function AdminVideosPanel() {
       await saveFormData()
       await publishMutation.mutateAsync({ id: editingVideo.id, publish: true })
       setSaveSuccess(true)
+    } catch {
+      // Already on screen: the global toast in main.tsx reports a failed mutation.
     } finally {
       setIsSaving(false)
     }

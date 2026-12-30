@@ -137,6 +137,7 @@ function MemberModal({
         ref={trapRef}
         role="dialog"
         aria-modal="true"
+        aria-label={`${member.firstName} ${member.lastName}`}
         className="relative z-10 w-full max-w-2xl"
         onClick={(e) => e.stopPropagation()}
       >

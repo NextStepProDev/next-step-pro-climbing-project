@@ -6,7 +6,7 @@ export const CONTACT = {
   email: 'nextsteppro.team@gmail.com',
   emailHref: 'mailto:nextsteppro.team@gmail.com',
   facebook: 'https://www.facebook.com/ClimbingTeamofPoland',
-  youtube: 'https://www.youtube.com/@PureEssentialFilms-hd1kh',
+  youtube: 'https://www.youtube.com/@ZeroGravityLab',
   instagram: 'https://www.instagram.com/next.step.pro.climbing/',
   eightA: 'https://www.8a.nu/user/mateusz-nawratek/sportclimbing',
   strava: 'https://www.strava.com/athletes/39878876',

@@ -16,6 +16,7 @@ import { MediaPickerModal } from '../../components/ui/MediaPickerModal'
 import { GalleryPickerModal } from '../../components/ui/GalleryPickerModal'
 import { BioBlockEditor } from '../../components/ui/BioBlockEditor'
 import { deserializeBio, serializeBio } from '../../components/ui/bioBlocks'
+import { getErrorMessage } from '../../utils/errors'
 import type { BioBlock } from '../../components/ui/bioBlocks'
 import { COURSE_CONTENT_LANGUAGES } from '../../constants/courseLanguages'
 
@@ -202,6 +203,37 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
     queryClient.invalidateQueries({ queryKey: ['instructors'] })
   }
 
+  /**
+   * After a photo or badge change the open editor takes over just those fields. ⚠️ Never clear
+   * `selectedMember` for it: the edit form hangs off it, and everything typed there went with it.
+   */
+  const refreshMedia = async (id: string) => {
+    invalidateAll()
+    const members = await queryClient.fetchQuery({
+      queryKey: ['admin', 'instructors'],
+      queryFn: adminInstructorApi.getAll,
+      staleTime: 0,
+    }).catch(() => null)
+    const fresh = members?.find((m) => m.id === id)
+    if (!fresh) return
+    const { photoUrl, badgeUrl, focalPointX, focalPointY } = fresh
+    setSelectedMember((current) =>
+      current?.id === id ? { ...current, photoUrl, badgeUrl, focalPointX, focalPointY } : current)
+    return fresh
+  }
+
+  /** The framing belongs to a photo, so a new photo brings its own. */
+  const refreshPhoto = async (id: string) => {
+    const fresh = await refreshMedia(id)
+    if (fresh) setFocalPoint({ x: fresh.focalPointX ?? 0.5, y: fresh.focalPointY ?? 0.5 })
+  }
+
+  const closePhotoModal = () => {
+    setUploadPhotoModalOpen(false)
+    setPhotoPreview(null)
+    setSelectedFile(null)
+  }
+
   const createMutation = useMutation({
     mutationFn: adminInstructorApi.create,
     onSuccess: () => {
@@ -246,34 +278,25 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
 
   const uploadPhotoMutation = useMutation({
     mutationFn: ({ id, file }: { id: string; file: File }) => adminInstructorApi.uploadPhoto(id, file),
-    onSuccess: () => {
-      invalidateAll()
-      setUploadPhotoModalOpen(false)
-      setSelectedMember(null)
-      setPhotoPreview(null)
-      setSelectedFile(null)
+    onSuccess: (_result, { id }) => {
+      closePhotoModal()
+      void refreshPhoto(id)
     },
   })
 
   const deletePhotoMutation = useMutation({
     mutationFn: adminInstructorApi.deletePhoto,
-    onSuccess: () => {
-      invalidateAll()
-    },
+    onSuccess: (_result, id) => { void refreshPhoto(id) },
   })
 
   const setBadgeMutation = useMutation({
     mutationFn: ({ id, badgeUrl }: { id: string; badgeUrl: string }) => adminInstructorApi.setBadge(id, badgeUrl),
-    onSuccess: () => {
-      invalidateAll()
-    },
+    onSuccess: (_result, { id }) => { void refreshMedia(id) },
   })
 
   const deleteBadgeMutation = useMutation({
     mutationFn: adminInstructorApi.deleteBadge,
-    onSuccess: () => {
-      invalidateAll()
-    },
+    onSuccess: (_result, id) => { void refreshMedia(id) },
   })
 
   const moveUpMutation = useMutation({
@@ -289,10 +312,9 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
   const setPhotoUrlMutation = useMutation({
     mutationFn: ({ id, photoUrl }: { id: string; photoUrl: string | null }) =>
       adminInstructorApi.setPhotoUrl(id, photoUrl),
-    onSuccess: () => {
-      invalidateAll()
-      setUploadPhotoModalOpen(false)
-      setSelectedMember(null)
+    onSuccess: (_result, { id }) => {
+      closePhotoModal()
+      void refreshPhoto(id)
     },
   })
 
@@ -598,7 +620,7 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
             <Button type="button" variant="ghost" onClick={handleCreateClose}>{t('teamAdmin.cancel')}</Button>
             <Button type="submit" loading={createMutation.isPending}>{t('teamAdmin.add')}</Button>
           </div>
-          {createMutation.error && <div className="text-rose-400 text-sm">{String(createMutation.error)}</div>}
+          {createMutation.error && <div className="text-rose-400 text-sm">{getErrorMessage(createMutation.error)}</div>}
         </form>
       </Modal>
 
@@ -633,7 +655,7 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
                   ))}
                 </div>
               )}
-              {duplicateMutation.error && <div className="text-rose-400 text-xs">{String(duplicateMutation.error)}</div>}
+              {duplicateMutation.error && <div className="text-rose-400 text-xs">{getErrorMessage(duplicateMutation.error)}</div>}
             </div>
 
             {/* Photo */}
@@ -687,7 +709,7 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
                   )}
                   <Button type="button" variant="ghost" size="sm"
                     onClick={() => { setBadgeTargetId(selectedMember.id); setBadgePickerOpen(true) }}>
-                    <Library className="w-3.5 h-3.5 mr-1" /> Wybierz z biblioteki
+                    <Library className="w-3.5 h-3.5 mr-1" /> {t('site.pickFromLibrary')}
                   </Button>
                   {selectedMember.badgeUrl && (
                     <Button type="button" variant="ghost" size="sm"
@@ -751,7 +773,7 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
               <Button type="button" variant="ghost" onClick={handleEditClose}>{t('teamAdmin.cancel')}</Button>
               <Button type="submit" loading={updateMutation.isPending} disabled={!isEditDirty()}>{t('teamAdmin.save')}</Button>
             </div>
-            {updateMutation.error && <div className="text-rose-400 text-sm">{String(updateMutation.error)}</div>}
+            {updateMutation.error && <div className="text-rose-400 text-sm">{getErrorMessage(updateMutation.error)}</div>}
           </form>
         </Modal>
       )}
@@ -759,7 +781,7 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
       {/* ── Upload Photo Modal ── */}
       {selectedMember && (
         <Modal isOpen={uploadPhotoModalOpen}
-          onClose={() => { setUploadPhotoModalOpen(false); setSelectedMember(null); setPhotoPreview(null); setSelectedFile(null) }}
+          onClose={closePhotoModal}
           title={t('teamAdmin.uploadPhotoTitle')}>
           <div className="space-y-4">
             <FileUpload onFileSelect={handleFileSelect}
@@ -773,13 +795,11 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
               </Button>
             </div>
             <div className="flex gap-2 justify-end">
-              <Button type="button" variant="ghost" onClick={() => {
-                setUploadPhotoModalOpen(false); setSelectedMember(null); setPhotoPreview(null); setSelectedFile(null)
-              }}>{t('teamAdmin.cancel')}</Button>
+              <Button type="button" variant="ghost" onClick={closePhotoModal}>{t('teamAdmin.cancel')}</Button>
               <Button onClick={() => { if (selectedMember && selectedFile) requestMediaAction({ type: 'uploadPhoto', id: selectedMember.id, file: selectedFile }) }}
                 disabled={!selectedFile} loading={uploadPhotoMutation.isPending}>{t('teamAdmin.upload')}</Button>
             </div>
-            {uploadPhotoMutation.error && <div className="text-rose-400 text-sm">{String(uploadPhotoMutation.error)}</div>}
+            {uploadPhotoMutation.error && <div className="text-rose-400 text-sm">{getErrorMessage(uploadPhotoMutation.error)}</div>}
           </div>
         </Modal>
       )}
@@ -849,7 +869,7 @@ export function AdminTeamMemberPanel({ memberType }: Props) {
         title={t('team.syncMediaModalTitle')}>
         <p className="text-sm text-surface-300 mb-4">{t('team.syncMediaModalMessage')}</p>
         {syncMediaMutation.isError && (
-          <p className="text-sm text-red-400 mb-4">{String(syncMediaMutation.error)}</p>
+          <p className="text-sm text-red-400 mb-4">{getErrorMessage(syncMediaMutation.error)}</p>
         )}
         <div className="flex gap-3 justify-end">
           <Button variant="ghost" size="sm"

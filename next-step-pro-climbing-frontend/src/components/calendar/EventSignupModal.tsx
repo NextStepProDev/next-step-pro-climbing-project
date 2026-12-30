@@ -91,6 +91,7 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
     setShowParticipants(false)
     setUserEditParticipants(null)
     setShowDeleteConfirm(false)
+    setConfirmSignOut(false)
     setShowEditEvent(false)
     setShowSuccess(false)
     setShowCompleteProfile(false)
@@ -111,6 +112,8 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
     queryKey: ['eventSummary', event?.id],
     queryFn: isOpen && event?.id && isAuthenticated ? () => calendarApi.getEventSummary(event.id) : skipToken,
     staleTime: 0,
+    // One event's details: the global keepPreviousData would show the previous one's until they load.
+    placeholderData: undefined,
   })
 
   const ev = freshEvent ?? event
@@ -161,15 +164,15 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
 
   const confirmOfferMutation = useMutation({
     mutationFn: (waitlistId: string) => reservationApi.confirmEventWaitlistOffer(waitlistId),
-    onSuccess: () => {
-      invalidateEventBooking(queryClient, event?.id)
-      onClose()
-    },
+    onSuccess: () => onClose(),
+    // Also when it fails: somebody else was faster, and the offer on screen is gone.
+    onSettled: () => invalidateEventBooking(queryClient, event?.id),
   })
 
   const { data: deleteConfirmParticipants } = useQuery({
     queryKey: ['admin', 'events', event?.id, 'participants'],
     queryFn: isAdmin && showDeleteConfirm && event ? () => adminApi.getEventParticipants(event.id) : skipToken,
+    placeholderData: undefined,
   })
 
   // Who the held seats are for — same key as the edit form in the events panel, so either side's
@@ -178,6 +181,7 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
   const { data: invitesData } = useQuery({
     queryKey: ['admin', 'eventInvites', event?.id],
     queryFn: isAdmin && event && (ev?.reservedSeats ?? 0) > 0 ? () => adminApi.getEventInvites(event.id) : skipToken,
+    placeholderData: undefined,
   })
 
   const deleteEventMutation = useMutation({
@@ -235,7 +239,7 @@ export function EventSignupModal({ event, isOpen, onClose }: EventSignupModalPro
   const confirmationDeadline = ev.confirmationDeadline
 
   const handleLoginRedirect = () => {
-    saveRedirectPath('/calendar')
+    saveRedirectPath(event ? `/calendar?event=${event.id}` : '/calendar')
     navigate('/login')
   }
 

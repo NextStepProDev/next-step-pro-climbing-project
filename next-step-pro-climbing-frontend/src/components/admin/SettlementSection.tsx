@@ -340,15 +340,15 @@ export function SettlementSection({ target, targetId, onDirtyChange }: Settlemen
   /**
    * Writes the same amount into every row that is not marked free — which is what pricing a course
    * actually is: one number, not one per head. A per-person discount is then re-typed on that one
-   * line. Free rows are skipped, or the toggle would be undone by the button beside it.
+   * line. Free rows are skipped, or the toggle would be undone by the button beside it, and so are
+   * people who cancelled: "everyone" is whoever came, as it is for splitting a sum.
    */
   const applyToAll = () => {
     const amount = parseAmount(bulkAmount)
     if (amount === null) return
     setDrafts((prev) => {
       const next = { ...prev }
-      for (const line of lines) {
-        if (isFree(line)) continue
+      for (const line of splittable) {
         const key = payerKey(line)
         next[key] = { ...(next[key] ?? saved[key]), amount: String(amount) }
       }

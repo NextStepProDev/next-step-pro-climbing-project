@@ -257,14 +257,14 @@ export function AdminGalleryPanel() {
     setPhotoPreviews(previews)
   }
 
-  // Cleanup: revoke blob URLs when component unmounts or previews change
+  // Let go of the previews that left the list, never of the ones still in it: after a half-failed
+  // upload the photos left to retry showed as broken images.
+  const livePreviews = useRef<string[]>([])
   useEffect(() => {
-    return () => {
-      photoPreviews.forEach(url => {
-        URL.revokeObjectURL(url)
-      })
-    }
+    livePreviews.current.filter(url => !photoPreviews.includes(url)).forEach(url => URL.revokeObjectURL(url))
+    livePreviews.current = photoPreviews
   }, [photoPreviews])
+  useEffect(() => () => livePreviews.current.forEach(url => URL.revokeObjectURL(url)), [])
 
   const lightboxPhotos = albumDetail?.photos ?? []
 

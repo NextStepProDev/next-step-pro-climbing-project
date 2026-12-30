@@ -29,7 +29,7 @@ export async function getCroppedBlob(imageSrc: string, crop: PixelCrop): Promise
   canvas.width = OUTPUT_SIZE
   canvas.height = OUTPUT_SIZE
   const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Brak kontekstu canvas')
+  if (!ctx) throw new Error(i18n.t('imageCropFailed', { ns: 'errors' }))
 
   // Background in case of transparency (JPEG has no alpha channel).
   ctx.fillStyle = '#1a1a1a'

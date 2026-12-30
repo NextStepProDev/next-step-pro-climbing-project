@@ -12,6 +12,7 @@ import { GalleryPickerModal } from '../../components/ui/GalleryPickerModal'
 import { FocalPointEditor } from '../../components/ui/FocalPointEditor'
 import type { AssetDto, LocationContentDto, LocationPresetDto, CalendarPromoContentDto, CalendarPromoPresetDto } from '../../types'
 import { CMS_IMAGE_ACCEPT } from '../../utils/imageUtils'
+import { getErrorMessage } from '../../utils/errors'
 
 interface FocalPoint { x: number; y: number }
 
@@ -147,7 +148,7 @@ function HeroImageSection({ variant }: { variant: 'desktop' | 'mobile' }) {
       setFocalOverride(null)
       invalidate()
     },
-    onError: (e: Error) => setSaveError(e.message),
+    onError: (e: Error) => setSaveError(getErrorMessage(e)),
   })
 
   const deleteMutation = useMutation({
@@ -576,7 +577,7 @@ function LocationSection() {
       invalidateAll()
       showToast(t('site.location.presetSavedToast'))
     },
-    onError: (e: Error) => setSaveError(e.message),
+    onError: (e: Error) => setSaveError(getErrorMessage(e)),
   })
 
   const deletePresetMutation = useMutation({
@@ -587,7 +588,7 @@ function LocationSection() {
       invalidateAll()
       showToast(t('site.location.presetDeletedToast'))
     },
-    onError: (e: Error) => { setPresetToDelete(null); setSaveError(e.message) },
+    onError: (e: Error) => { setPresetToDelete(null); setSaveError(getErrorMessage(e)) },
   })
 
   const setActiveMutation = useMutation({
@@ -598,7 +599,7 @@ function LocationSection() {
       queryClient.invalidateQueries({ queryKey: ['homeSettings'] })
       showToast(presetId ? t('site.location.appliedToast') : t('site.location.disabledToast'))
     },
-    onError: (e: Error) => setSaveError(e.message),
+    onError: (e: Error) => setSaveError(getErrorMessage(e)),
   })
 
   if (isLoading) {
@@ -900,7 +901,7 @@ function CalendarPromoSection() {
       invalidateAll()
       showToast(t('site.calendarPromo.presetSavedToast'))
     },
-    onError: (e: Error) => setSaveError(e.message),
+    onError: (e: Error) => setSaveError(getErrorMessage(e)),
   })
 
   const deletePresetMutation = useMutation({
@@ -911,7 +912,7 @@ function CalendarPromoSection() {
       invalidateAll()
       showToast(t('site.calendarPromo.presetDeletedToast'))
     },
-    onError: (e: Error) => { setPresetToDelete(null); setSaveError(e.message) },
+    onError: (e: Error) => { setPresetToDelete(null); setSaveError(getErrorMessage(e)) },
   })
 
   const setActiveMutation = useMutation({
@@ -922,7 +923,7 @@ function CalendarPromoSection() {
       queryClient.invalidateQueries({ queryKey: ['calendarPromo'] })
       showToast(presetId ? t('site.calendarPromo.appliedToast') : t('site.calendarPromo.disabledToast'))
     },
-    onError: (e: Error) => setSaveError(e.message),
+    onError: (e: Error) => setSaveError(getErrorMessage(e)),
   })
 
   if (isLoading) {

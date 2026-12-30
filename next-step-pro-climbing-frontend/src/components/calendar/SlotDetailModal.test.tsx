@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SlotDetailModal } from './SlotDetailModal'
 import { ToastProvider } from '../../context/ToastContext'
 import type { InvitedUser, TimeSlotDetail } from '../../types'
@@ -295,5 +295,37 @@ describe('SlotDetailModal — a seat on offer to the waitlist', () => {
 
     expect(screen.queryByText(/^slot\.spotsFree/)).toBeNull()
     expect(screen.getByText('slot.waitlist.join')).toBeTruthy()
+  })
+})
+
+/* The app keeps the previous answer on screen while the next one loads (main.tsx). For a list of
+   people that belongs to one slot this means slot A's invitees standing in for slot B's. */
+describe('SlotDetailModal — opened on another slot while its invitations load', () => {
+  const invitee: InvitedUser = {
+    userId: 'u-a', fullName: 'Ala z terminu A', email: 'ala@example.com', notifiedAt: null,
+  } as InvitedUser
+
+  it("should never save the previous slot's invitees onto this one", async () => {
+    updateTimeSlot.mockClear()
+    invitesPromise = Promise.resolve([invitee])
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, placeholderData: keepPreviousData } },
+    })
+    const tree = (s: TimeSlotDetail) => (
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <MemoryRouter>
+            <SlotDetailModal slot={s} isOpen onClose={vi.fn()} />
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(tree(slot({ reservedSeats: 1 })))
+    expect(await screen.findByText(/Ala z terminu A/)).toBeInTheDocument()
+
+    invitesPromise = new Promise(() => {})
+    rerender(tree(slot({ id: 'slot-2', title: 'Inny', reservedSeats: 1 })))
+
+    expect(screen.queryByText(/Ala z terminu A/)).not.toBeInTheDocument()
   })
 })

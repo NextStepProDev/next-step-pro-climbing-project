@@ -236,3 +236,23 @@ describe('TrainingFormModal — applying a template that carries a duration', ()
     expect(onSubmit.mock.calls[0][0].endTime).toBe('23:55')
   })
 })
+
+describe('TrainingFormModal — duplicating a task', () => {
+  it('should carry the calorie limit over', () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TrainingFormModal
+          isOpen
+          onClose={vi.fn()}
+          initialDate="2026-09-01"
+          prefill={{ kind: 'TASK', title: 'Dieta', targetCalories: 2200 }}
+          onSubmit={vi.fn()}
+          saving={false}
+          onUpload={vi.fn()}
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByDisplayValue('2200')).toBeInTheDocument()
+  })
+})

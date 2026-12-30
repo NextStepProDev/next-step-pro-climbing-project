@@ -43,13 +43,13 @@ const proposal = {
   trainingRequestId: 'request-1',
 }
 
-function renderModal(initial: Parameters<typeof CreateEventModal>[0]['initial'] = proposal) {
+function renderModal(initial: Parameters<typeof CreateEventModal>[0]['initial'] = proposal, onClose = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <ToastProvider>
-          <CreateEventModal isOpen onClose={vi.fn()} initial={initial} />
+          <CreateEventModal isOpen onClose={onClose} initial={initial} />
         </ToastProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -105,5 +105,21 @@ describe('CreateEventModal — answering a proposal at other hours', () => {
   it('should not offer the mail outside a proposal', () => {
     renderModal({ startDate: '2030-06-10', endDate: '2030-06-10', invited: [requester] })
     expect(screen.queryByRole('button', { name: 'events.createAndSend' })).not.toBeInTheDocument()
+  })
+})
+
+describe('CreateEventModal — the event was created but the invitation failed', () => {
+  it('should close and say so, instead of offering to create it again', async () => {
+    createEvent.mockReset().mockResolvedValue({ id: 'event-new' })
+    notifyEventInvites.mockReset().mockRejectedValue(new Error('brak sieci'))
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    renderModal(proposal, onClose)
+    fireEvent.change(document.querySelector('input[type="text"][required]')!, { target: { value: 'Trening' } })
+
+    await user.click(screen.getByRole('button', { name: 'events.createAndSend' }))
+
+    expect(await screen.findByText('events.createdNotSent:brak sieci')).toBeInTheDocument()
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

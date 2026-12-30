@@ -14,6 +14,7 @@ import { Button } from '../../components/ui/Button'
 import { DateInput } from '../../components/ui/DateInput'
 import { ModalCancelButton } from '../../components/ui/ModalCancelButton'
 import { Modal } from '../../components/ui/Modal'
+import { SeatsInput } from '../../components/ui/SeatsInput'
 import { TimeScrollPicker } from '../../components/ui/TimeScrollPicker'
 import { InvitedUsersPicker } from '../../components/ui/InvitedUsersPicker'
 import { InviteNotifySection } from '../../components/ui/InviteNotifySection'
@@ -567,6 +568,7 @@ function EditSlotModal({
   const { data: invitesData } = useQuery({
     queryKey: ['admin', 'slotInvites', slot?.id],
     queryFn: slot && isOpen ? () => adminApi.getSlotInvites(slot.id) : skipToken,
+    placeholderData: undefined,
   })
   const baselineInvited = invitesData ?? []
   const invited = editedInvited ?? baselineInvited
@@ -676,12 +678,10 @@ function EditSlotModal({
         {isRegular && (
           <div>
             <label htmlFor="admin-slot-max-participants" className="block text-sm text-surface-400 mb-1">{t('slots.maxParticipants')}</label>
-            <input
+            <SeatsInput
               id="admin-slot-max-participants"
-              type="number"
-              min={0}
               value={form.maxParticipants}
-              onChange={(e) => setForm({ ...form, maxParticipants: parseInt(e.target.value) })}
+              onChange={(maxParticipants) => setForm({ ...form, maxParticipants })}
               className="w-full bg-surface-800 border border-surface-700 rounded-lg px-4 py-2 text-surface-100"
             />
           </div>

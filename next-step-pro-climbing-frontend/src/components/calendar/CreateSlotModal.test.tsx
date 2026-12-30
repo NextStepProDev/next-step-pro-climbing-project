@@ -442,3 +442,63 @@ describe('CreateSlotModal — unsaved work', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 })
+
+/* The slot exists the moment the first request answers. Calling the whole thing failed because the
+   second one did invites another click on "Create" — and that click made a second slot. */
+describe('CreateSlotModal — the slot was created but the next step failed', () => {
+  beforeEach(() => {
+    createTimeSlot.mockReset().mockResolvedValue({ id: 'slot-new', maxParticipants: 1 })
+    listSources.mockResolvedValue([{ id: 'source-1', name: 'SP nr 5', archived: false }])
+  })
+
+  it('should close, hand the slot over and say that the payer is missing', async () => {
+    assignSource.mockRejectedValueOnce(new Error('brak sieci'))
+    const onClose = vi.fn()
+    const onCreated = vi.fn()
+    const user = userEvent.setup()
+    renderModal({ onClose, onCreated })
+
+    await user.click(screen.getByRole('radio', { name: 'slotKind.CONTRACTOR' }))
+    await user.selectOptions(await screen.findByLabelText('createSlot.contractor'), 'source-1')
+    await submit(user)
+
+    expect(await screen.findByText('createSlot.createdWithoutPayer:brak sieci')).toBeInTheDocument()
+    expect(onCreated).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('should close and say that the invitation did not go out', async () => {
+    notifySlotInvites.mockRejectedValueOnce(new Error('brak sieci'))
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    renderModal({
+      onClose,
+      initial: {
+        startTime: '17:00', endTime: '19:00', maxParticipants: 1, trainingRequestId: 'request-1',
+        invited: [{ userId: 'user-1', fullName: 'Ala Nowak', email: 'ala@example.com' }],
+      },
+    })
+
+    await user.click(screen.getByRole('button', { name: 'createSlot.submitAndSend' }))
+
+    expect(await screen.findByText('createSlot.createdNotSent:brak sieci')).toBeInTheDocument()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('CreateSlotModal — an emptied seats field', () => {
+  it('should never send "no number" as the seat count', async () => {
+    createTimeSlot.mockReset().mockResolvedValue({ id: 'slot-new', maxParticipants: 1 })
+    const user = userEvent.setup()
+    renderModal()
+
+    const seats = screen.getByLabelText('createSlot.maxParticipants')
+    await user.clear(seats)
+    expect(seats).toHaveValue(null)
+    await submit(user)
+
+    await waitFor(() => expect(createTimeSlot).toHaveBeenCalledTimes(1))
+    expect(createTimeSlot.mock.calls[0][0]).toMatchObject({ maxParticipants: 1 })
+    expect(seats).toHaveValue(1)
+  })
+})

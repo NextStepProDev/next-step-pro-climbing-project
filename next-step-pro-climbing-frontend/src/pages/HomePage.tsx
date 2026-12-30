@@ -30,6 +30,7 @@ import { CurrentLocationSection } from "../components/ui/CurrentLocationSection"
 import { useLocationContent } from "../hooks/useLocationContent";
 import { useInView } from "../hooks/useInView";
 import { siteSettingsApi } from "../api/client";
+import { CONTACT } from "../constants/contact";
 import logoBlack from "../assets/logo/logo-black.png";
 import heroDefault from "../assets/hero-default.jpg";
 import heroDefaultMobile from "../assets/hero-default-mobile.jpg";
@@ -170,13 +171,14 @@ export function HomePage() {
           logo: 'https://nextsteppro.pl/logo/logo-white.png',
           contactPoint: {
             '@type': 'ContactPoint',
-            telephone: '+34-622-257-683',
+            telephone: CONTACT.phone,
             contactType: 'customer service',
             availableLanguage: ['Polish', 'English', 'Spanish'],
           },
           sameAs: [
-            'https://www.facebook.com/ClimbingTeamofPoland',
-            'https://www.youtube.com/@ZeroGravityLab',
+            CONTACT.facebook,
+            CONTACT.youtube,
+            CONTACT.instagram,
           ],
         })}</script>
       </Helmet>
