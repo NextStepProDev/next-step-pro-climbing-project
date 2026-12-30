@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
 import pl.nextsteppro.climbing.config.EvictCalendarCaches;
 import pl.nextsteppro.climbing.domain.event.Event;
@@ -94,7 +95,7 @@ public class EventWaitlistService {
         }
 
         User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+            .orElseThrow(NotFound.user());
 
         List<TimeSlot> slots = timeSlotRepository.findByEventId(eventId);
         boolean alreadyRegistered = slots.stream()

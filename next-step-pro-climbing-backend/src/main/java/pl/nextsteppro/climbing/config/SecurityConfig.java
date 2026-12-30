@@ -87,7 +87,6 @@ public class SecurityConfig {
                 String[] publicReadPaths = {
                     // Public calendar endpoints
                     "/api/calendar/**",
-                    "/api/events/**",
                     // Public instructor, gallery and news endpoints
                     "/api/instructors/**",
                     "/api/gallery/**",

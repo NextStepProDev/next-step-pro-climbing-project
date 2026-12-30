@@ -2,6 +2,7 @@ package pl.nextsteppro.climbing.api.trainingcalendar;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.domain.personaltraining.PersonalTraining;
 import pl.nextsteppro.climbing.domain.personaltraining.PersonalTrainingRepository;
 import pl.nextsteppro.climbing.domain.user.User;
@@ -159,6 +160,6 @@ public class AthleteAccess {
 
     User requireUser(UUID userId) {
         return userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+            .orElseThrow(NotFound.user());
     }
 }

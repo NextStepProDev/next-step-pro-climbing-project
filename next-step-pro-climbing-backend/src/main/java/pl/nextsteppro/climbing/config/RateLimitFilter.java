@@ -139,8 +139,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         new Rule("contactsend", CONTACT_SEND_LIMIT, path -> under(path, "/api/contact-messages")),
         new Rule("conversation", CONVERSATION_LIMIT, path -> under(path, "/api/conversation")),
         new Rule("publicfile", PUBLIC_FILE_LIMIT, path -> under(path, "/api/files")),
-        new Rule("calendar", CALENDAR_LIMIT, path -> under(path, "/api/calendar")
-            || under(path, "/api/events")),
+        new Rule("calendar", CALENDAR_LIMIT, path -> under(path, "/api/calendar")),
         new Rule("content", CONTENT_LIMIT, path -> under(path, "/api/news")
             || under(path, "/api/courses")
             || under(path, "/api/gallery")

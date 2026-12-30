@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.config.EvictCalendarCaches;
 import pl.nextsteppro.climbing.domain.BookingTimeValidator;
 import pl.nextsteppro.climbing.domain.event.Event;
@@ -339,7 +340,7 @@ public class AdminParticipantService {
     public void updateEventReservationParticipants(UUID eventId, UUID userId, int newParticipants) {
         // Locked like the slot twin — a raise read against an unlocked capacity can overshoot.
         Event event = eventRepository.findByIdForUpdate(eventId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));
+            .orElseThrow(NotFound.event());
         List<TimeSlot> slots = timeSlotRepository.findByEventId(eventId);
         if (slots.isEmpty()) throw new IllegalStateException(msg.get("error.event.no.slots"));
 
@@ -562,12 +563,12 @@ public class AdminParticipantService {
 
     private Event requireEvent(UUID eventId) {
         return eventRepository.findById(eventId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));
+            .orElseThrow(NotFound.event());
     }
 
     private TimeSlot requireSlot(UUID slotId) {
         return timeSlotRepository.findById(slotId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.slot")));
+            .orElseThrow(NotFound.slot());
     }
 
     /**
@@ -578,13 +579,13 @@ public class AdminParticipantService {
      */
     private TimeSlot requireSlotForUpdate(UUID slotId) {
         return timeSlotRepository.findByIdForUpdate(slotId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.slot")));
+            .orElseThrow(NotFound.slot());
     }
 
     /** Event twin of {@link #requireSlotForUpdate} — the lock event booking takes. */
     private Event requireEventForUpdate(UUID eventId) {
         return eventRepository.findByIdForUpdate(eventId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));
+            .orElseThrow(NotFound.event());
     }
 
     /**
@@ -612,7 +613,7 @@ public class AdminParticipantService {
 
     private User requireUser(UUID userId) {
         return userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+            .orElseThrow(NotFound.user());
     }
 
 }

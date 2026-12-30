@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.api.auth.AuthDtos.AuthTokensResponse;
 import pl.nextsteppro.climbing.api.auth.PasswordAttempts;
 import pl.nextsteppro.climbing.api.auth.SessionTokens;
@@ -71,8 +72,7 @@ public class UserService {
 
     @Transactional
     public User uploadAvatar(UUID userId, MultipartFile file) throws IOException {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+        User user = getProfile(userId);
         String oldFilename = user.getAvatarFilename();
         String filename = fileStorageService.store(file, AccountErasure.AVATAR_FOLDER);
         user.setAvatarFilename(filename);
@@ -85,8 +85,7 @@ public class UserService {
 
     @Transactional
     public User deleteAvatar(UUID userId) {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+        User user = getProfile(userId);
         String oldFilename = user.getAvatarFilename();
         if (oldFilename != null) {
             user.setAvatarFilename(null);
@@ -99,12 +98,11 @@ public class UserService {
     @Transactional(readOnly = true)
     public User getProfile(UUID userId) {
         return userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+            .orElseThrow(NotFound.user());
     }
 
     public User updateProfile(UUID userId, String firstName, String lastName, String phone, String nickname) {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+        User user = getProfile(userId);
 
         if (firstName != null) user.setFirstName(firstName);
         if (lastName != null) user.setLastName(lastName);
@@ -132,8 +130,7 @@ public class UserService {
      */
     @Transactional(propagation = Propagation.SUPPORTS)
     public AuthTokensResponse changePassword(UUID userId, String currentPassword, String newPassword) {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+        User user = getProfile(userId);
 
         if (!user.hasPassword()) {
             throw new IllegalStateException(msg.get("user.no.password"));
@@ -203,16 +200,14 @@ public class UserService {
     }
 
     public void updateNotificationPreference(UUID userId, boolean enabled) {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+        User user = getProfile(userId);
 
         user.setEmailNotificationsEnabled(enabled);
         userRepository.save(user);
     }
 
     public void updateChatReplyMail(UUID userId, boolean enabled) {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+        User user = getProfile(userId);
 
         user.setChatReplyMail(enabled);
         userRepository.save(user);
@@ -226,24 +221,21 @@ public class UserService {
      */
     @CacheEvict(value = "publicAscents", allEntries = true)
     public void updateAscentsVisibility(UUID userId, boolean publicVisible) {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+        User user = getProfile(userId);
 
         user.setAscentsPublic(publicVisible);
         userRepository.save(user);
     }
 
     public void updateLanguagePreference(UUID userId, String language) {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+        User user = getProfile(userId);
 
         user.setPreferredLanguage(language);
         userRepository.save(user);
     }
 
     public void updateNewsletterSubscription(UUID userId, boolean subscribed) {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+        User user = getProfile(userId);
 
         user.setNewsletterSubscribed(subscribed);
         user.setNewsletterChoiceMade(true);

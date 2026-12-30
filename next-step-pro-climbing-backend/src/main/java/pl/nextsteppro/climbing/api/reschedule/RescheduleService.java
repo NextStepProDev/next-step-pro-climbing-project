@@ -3,6 +3,7 @@ package pl.nextsteppro.climbing.api.reschedule;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
 import pl.nextsteppro.climbing.domain.BookingTimeValidator;
 import pl.nextsteppro.climbing.domain.event.Event;
@@ -70,7 +71,7 @@ public class RescheduleService {
             throw new IllegalArgumentException(msg.get("reschedule.target.required"));
         }
         User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+            .orElseThrow(NotFound.user());
 
         RescheduleRequest created;
         String title;
@@ -173,7 +174,7 @@ public class RescheduleService {
 
     private Event requireOwnEvent(UUID eventId, UUID userId) {
         Event event = eventRepository.findById(eventId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));
+            .orElseThrow(NotFound.event());
         if (!reservationRepository.findConfirmedUserIdsByEventId(eventId).contains(userId)) {
             throw new IllegalStateException(msg.get("reschedule.not.yours"));
         }

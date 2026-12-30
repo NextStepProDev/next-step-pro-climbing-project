@@ -40,16 +40,14 @@ public class OpenApiConfig {
                     - **Admin panel** - managing slots and events
 
                     ## Authentication
-                    The API uses OAuth2 (Google/Apple) for user authentication.
-                    Calendar endpoints are public, the rest require login.
+                    Signing in, with a password or through Google, gives an access token sent as
+                    `Authorization: Bearer`. Calendar and content endpoints are public.
                     """)
                 .contact(new Contact()
                     .name("Next Step Pro Climbing")
-                    .email("admin@nextsteppro.pl")
                     .url("https://nextsteppro.pl"))
                 .license(new License()
-                    .name("Proprietary")
-                    .url("https://nextsteppro.pl/terms")))
+                    .name("Proprietary")))
             .servers(List.of(
                 new Server()
                     .url(baseUrl)
@@ -65,11 +63,10 @@ public class OpenApiConfig {
                 new Tag().name("Admin - Events").description("Event management (admin only)"),
                 new Tag().name("Admin - Users").description("User management (admin only)")))
             .components(new Components()
-                .addSecuritySchemes("cookieAuth", new SecurityScheme()
-                    .type(SecurityScheme.Type.APIKEY)
-                    .in(SecurityScheme.In.COOKIE)
-                    .name("JSESSIONID")
-                    .description("Session cookie after OAuth2 login")))
-            .addSecurityItem(new SecurityRequirement().addList("cookieAuth"));
+                .addSecuritySchemes("bearerAuth", new SecurityScheme()
+                    .type(SecurityScheme.Type.HTTP)
+                    .scheme("bearer")
+                    .bearerFormat("JWT")))
+            .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));
     }
 }

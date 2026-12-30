@@ -14,6 +14,7 @@ import { DayView } from "../components/calendar/DayView";
 import { ContactModal } from "../components/contact/ContactModal";
 import { SlotDetailModal } from "../components/calendar/SlotDetailModal";
 import { EventSignupModal } from "../components/calendar/EventSignupModal";
+import { CONTACT } from "../constants/contact";
 import { CreateSlotModal } from "../components/calendar/CreateSlotModal";
 import { AddEntryModal } from "../components/calendar/AddEntryModal";
 import { EventListItem } from "../components/calendar/EventListItem";
@@ -1072,11 +1073,11 @@ export function CalendarPage() {
             </button>
           )}
           <a
-            href="tel:+48535246673"
+            href={CONTACT.phoneHref}
             className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-500 text-white text-sm font-medium transition-colors"
           >
             <Phone className="w-4 h-4" />
-            +48 535 246 673
+            {CONTACT.phone}
           </a>
           {/* Opens the contact form with the selected day, if any — never an invented one */}
           <button

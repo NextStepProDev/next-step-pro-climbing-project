@@ -2,6 +2,7 @@ package pl.nextsteppro.climbing.api.admin;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.api.activitylog.ActivityLogService;
 import pl.nextsteppro.climbing.api.reservation.EventWaitlistService;
 import pl.nextsteppro.climbing.api.reservation.SeatBooking;
@@ -89,7 +90,7 @@ public class GuestAssignmentService {
     public void assignSlotGuest(UUID adminId, UUID slotId, UUID guestId, UUID userId) {
         // The same lock booking takes; a second click waits here and then finds the guest gone.
         TimeSlot slot = timeSlotRepository.findByIdForUpdate(slotId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.slot")));
+            .orElseThrow(NotFound.slot());
         if (slot.belongsToEvent()) {
             throw new IllegalStateException(msg.get("reservation.slot.belongs.to.event"));
         }
@@ -123,7 +124,7 @@ public class GuestAssignmentService {
     @EvictCalendarCaches
     public void assignEventGuest(UUID adminId, UUID eventId, UUID guestId, UUID userId) {
         Event event = eventRepository.findByIdForUpdate(eventId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));
+            .orElseThrow(NotFound.event());
         GuestReservation guest = requireGuest(guestId);
         if (!belongsToEvent(guest, eventId)) {
             throw new IllegalArgumentException(msg.get("error.guest.not.on.target"));
@@ -173,17 +174,15 @@ public class GuestAssignmentService {
 
     private User requireAssignableUser(UUID userId) {
         User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+            .orElseThrow(NotFound.user());
         // The same rule as adding a participant: an unconfirmed account is deleted after 7 days,
         // and the guest's money would then end up under an anonymous erased payer.
-        if (!user.isEmailVerified()) {
-            throw new IllegalArgumentException(msg.get("admin.user.unverified", user.getFullName()));
-        }
+        VerifiedAccounts.require(user, msg);
         return user;
     }
 
     private User requireAdmin(UUID adminId) {
         return userRepository.findById(adminId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+            .orElseThrow(NotFound.user());
     }
 }

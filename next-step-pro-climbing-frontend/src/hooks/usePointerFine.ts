@@ -1,17 +1,7 @@
-import { useSyncExternalStore } from 'react'
+import { useMediaQuery } from './useMediaQuery'
 
 // A mouse or a trackpad: something that can hover, and can hit a small target on purpose.
 const POINTER_FINE_QUERY = '(hover: hover) and (pointer: fine)'
-
-function subscribe(onChange: () => void): () => void {
-  const mq = window.matchMedia(POINTER_FINE_QUERY)
-  mq.addEventListener('change', onChange)
-  return () => mq.removeEventListener('change', onChange)
-}
-
-function isPointerFine(): boolean {
-  return window.matchMedia(POINTER_FINE_QUERY).matches
-}
 
 /**
  * True where a precise, hovering pointer is driving the page.
@@ -29,5 +19,5 @@ function isPointerFine(): boolean {
  * safe side: no micro-buttons, and the card still carries copy and cut.
  */
 export function usePointerFine(): boolean {
-  return useSyncExternalStore(subscribe, isPointerFine, () => false)
+  return useMediaQuery(POINTER_FINE_QUERY)
 }
