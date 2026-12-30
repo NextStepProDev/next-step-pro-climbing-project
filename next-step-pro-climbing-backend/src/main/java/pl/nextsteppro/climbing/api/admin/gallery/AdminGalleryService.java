@@ -2,8 +2,6 @@ package pl.nextsteppro.climbing.api.admin.gallery;
 
 import pl.nextsteppro.climbing.infrastructure.storage.FileUrlReferences;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +17,7 @@ import pl.nextsteppro.climbing.domain.news.NewsContentBlockRepository;
 import pl.nextsteppro.climbing.infrastructure.storage.FileStorageService;
 import pl.nextsteppro.climbing.infrastructure.storage.FileUrls;
 import pl.nextsteppro.climbing.infrastructure.i18n.LocalizedMessage;
+import pl.nextsteppro.climbing.infrastructure.storage.StoredFiles;
 
 import java.io.IOException;
 import java.time.Instant;
@@ -32,8 +31,6 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class AdminGalleryService {
-
-    private static final Logger logger = LoggerFactory.getLogger(AdminGalleryService.class);
 
     private final AlbumRepository albumRepository;
     private final PhotoRepository photoRepository;
@@ -157,15 +154,7 @@ public class AdminGalleryService {
                 .orElseThrow(() -> new LocalizedMessage.Rejected("error.not.found.album"));
 
         List<Photo> photos = photoRepository.findByAlbumId(albumId);
-        Set<String> inUse = fileUrlReferences.referencedIn("gallery");
-        for (Photo photo : photos) {
-            if (inUse.contains(photo.getFilename())) continue; // shown elsewhere by URL — keep the bytes
-            try {
-                fileStorageService.delete(photo.getFilename(), "gallery");
-            } catch (IOException e) {
-                logger.warn("Failed to delete photo file: {} - {}", photo.getFilename(), e.getMessage());
-            }
-        }
+        deleteFilesNothingElseShows(photos);
 
         photoRepository.deleteAll(photos);
 
@@ -180,16 +169,7 @@ public class AdminGalleryService {
 
         // Delete all photo files first (before CASCADE delete removes DB records)
         List<Photo> photos = photoRepository.findByAlbumId(id);
-        Set<String> inUse = fileUrlReferences.referencedIn("gallery");
-        for (Photo photo : photos) {
-            if (inUse.contains(photo.getFilename())) continue; // shown elsewhere by URL — keep the bytes
-            try {
-                fileStorageService.delete(photo.getFilename(), "gallery");
-            } catch (IOException e) {
-                // Log but continue
-                logger.warn("Failed to delete photo file: {} - {}", photo.getFilename(), e.getMessage());
-            }
-        }
+        deleteFilesNothingElseShows(photos);
 
         // Delete photo records explicitly before album (avoids TransientPropertyValueException)
         photoRepository.deleteAll(photos);
@@ -268,6 +248,16 @@ public class AdminGalleryService {
     }
 
     // Helper methods
+    /** A photo picked elsewhere by its URL keeps its bytes; the gallery entry goes either way. */
+    private void deleteFilesNothingElseShows(List<Photo> photos) {
+        Set<String> inUse = fileUrlReferences.referencedIn("gallery");
+        for (Photo photo : photos) {
+            if (!inUse.contains(photo.getFilename())) {
+                StoredFiles.deleteQuietly(fileStorageService, photo.getFilename(), "gallery", "gallery photo");
+            }
+        }
+    }
+
     private AlbumAdminDto toAlbumAdminDto(AlbumSummaryProjection projection) {
         return new AlbumAdminDto(
                 projection.getId(),

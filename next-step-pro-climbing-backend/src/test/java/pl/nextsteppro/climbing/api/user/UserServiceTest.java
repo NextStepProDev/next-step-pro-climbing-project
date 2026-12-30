@@ -130,7 +130,7 @@ class UserServiceTest {
             IllegalArgumentException.class,
             () -> userService.getProfile(unknownId)
         );
-        verify(msg).get("error.not.found.user");
+        assertEquals("error.not.found.user", exception.getMessage());
     }
 
     // ========== UPDATE PROFILE TESTS ==========

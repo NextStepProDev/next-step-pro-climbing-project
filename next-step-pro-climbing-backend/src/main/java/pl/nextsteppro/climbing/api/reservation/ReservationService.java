@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.config.EvictCalendarCaches;
 import pl.nextsteppro.climbing.domain.BookingTimeValidator;
 import pl.nextsteppro.climbing.domain.event.Event;
@@ -93,7 +94,7 @@ public class ReservationService {
         }
 
         TimeSlot slot = timeSlotRepository.findByIdForUpdate(slotId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.slot")));
+            .orElseThrow(NotFound.slot());
 
         if (BookingTimeValidator.isPast(slot.getDate(), slot.getStartTime())) {
             throw new IllegalArgumentException(msg.get("reservation.slot.past"));
@@ -105,7 +106,7 @@ public class ReservationService {
         }
 
         User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+            .orElseThrow(NotFound.user());
 
         if (slot.isBlocked()) {
             throw new IllegalStateException(msg.get("admin.slot.blocked"));
@@ -218,9 +219,6 @@ public class ReservationService {
 
         // If anyone is waiting on the waitlist, notify everyone at once
         waitlistService.notifyAll(slot.getId());
-        if (slot.belongsToEvent()) {
-            eventWaitlistService.notifyAll(slot.getEvent().getId());
-        }
     }
 
     @Transactional(readOnly = true)
@@ -420,7 +418,7 @@ public class ReservationService {
         }
 
         User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+            .orElseThrow(NotFound.user());
 
         List<TimeSlot> allSlots = timeSlotRepository.findByEventId(eventId);
 
@@ -479,7 +477,7 @@ public class ReservationService {
     public void cancelEventReservation(UUID eventId, UUID userId) {
         // Locked before the bookings are read, so a double click finds them already cancelled.
         Event event = eventRepository.findByIdForUpdate(eventId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));
+            .orElseThrow(NotFound.event());
 
         List<TimeSlot> slots = timeSlotRepository.findByEventId(eventId);
         if (slots.isEmpty()) {
@@ -507,7 +505,7 @@ public class ReservationService {
         rescheduleRequestRepository.withdrawPendingForEvent(userId, eventId);
 
         User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+            .orElseThrow(NotFound.user());
 
         mailService.sendEventCancellationConfirmation(user, event);
         mailService.sendUserEventCancellationAdminNotification(user, event);
@@ -557,7 +555,7 @@ public class ReservationService {
         reservationRepository.save(reservation);
 
         User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+            .orElseThrow(NotFound.user());
         mailService.sendReservationUpdateConfirmation(user, slot, oldParticipants, participants);
         activityLogService.logReservationUpdated(user, slot, participants);
 
@@ -565,9 +563,6 @@ public class ReservationService {
         // and with the admin-side counterpart in AdminParticipantService.updateReservationParticipants).
         if (participants < oldParticipants) {
             waitlistService.notifyAll(slot.getId());
-            if (slot.belongsToEvent()) {
-                eventWaitlistService.notifyAll(slot.getEvent().getId());
-            }
         }
 
         return new ReservationResultDto(reservation.getId(), true, msg.get("reservation.updated"));
@@ -613,7 +608,7 @@ public class ReservationService {
         }
 
         User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+            .orElseThrow(NotFound.user());
         mailService.sendEventReservationUpdateConfirmation(user, event, currentUserParticipants, participants);
         activityLogService.logEventReservationUpdated(user, event, participants);
 

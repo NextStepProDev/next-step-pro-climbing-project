@@ -2,6 +2,7 @@ package pl.nextsteppro.climbing.api.admin;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.api.reservation.EventWaitlistService;
 import pl.nextsteppro.climbing.api.reservation.Occupancy;
 import pl.nextsteppro.climbing.api.reservation.WaitlistService;
@@ -224,7 +225,7 @@ public class AdminInviteService {
         for (UUID uid : desired) {
             if (!existingUserIds.contains(uid)) {
                 User user = userRepository.findById(uid)
-                    .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+                    .orElseThrow(NotFound.user());
                 // Only the newly added are checked. The front always submits the full invitee list,
                 // so validating all of them would turn a slot carrying an invitation issued before
                 // this guard existed into a slot nobody can edit — the same trap the invitation
@@ -267,7 +268,7 @@ public class AdminInviteService {
         for (UUID uid : desired) {
             if (!existingUserIds.contains(uid)) {
                 User user = userRepository.findById(uid)
-                    .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+                    .orElseThrow(NotFound.user());
                 // Newly added only — see the note in syncSlotInvites.
                 VerifiedAccounts.require(user, msg);
                 reservedSeatRepository.save(new ReservedSeat(event, user));
@@ -285,11 +286,11 @@ public class AdminInviteService {
 
     private TimeSlot requireSlot(UUID slotId) {
         return timeSlotRepository.findById(slotId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.slot")));
+            .orElseThrow(NotFound.slot());
     }
 
     private Event requireEvent(UUID eventId) {
         return eventRepository.findById(eventId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));
+            .orElseThrow(NotFound.event());
     }
 }

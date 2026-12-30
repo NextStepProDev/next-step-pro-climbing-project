@@ -1,5 +1,6 @@
 package pl.nextsteppro.climbing.api.admin;
 
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.domain.StoredText;
 import pl.nextsteppro.climbing.infrastructure.i18n.LocalizedMessage;
 import org.jspecify.annotations.Nullable;
@@ -908,12 +909,12 @@ public class AdminService {
     }
     private Event requireEvent(UUID eventId) {
         return eventRepository.findById(eventId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));
+            .orElseThrow(NotFound.event());
     }
 
     private TimeSlot requireSlot(UUID slotId) {
         return timeSlotRepository.findById(slotId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.slot")));
+            .orElseThrow(NotFound.slot());
     }
 
     /**
@@ -924,18 +925,18 @@ public class AdminService {
      */
     private TimeSlot requireSlotForUpdate(UUID slotId) {
         return timeSlotRepository.findByIdForUpdate(slotId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.slot")));
+            .orElseThrow(NotFound.slot());
     }
 
     /** Event twin of {@link #requireSlotForUpdate} — the lock event booking takes. */
     private Event requireEventForUpdate(UUID eventId) {
         return eventRepository.findByIdForUpdate(eventId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));
+            .orElseThrow(NotFound.event());
     }
 
     private User requireUser(UUID userId) {
         return userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+            .orElseThrow(NotFound.user());
     }
 
     private EventAdminDto toEventAdminDto(Event event) {

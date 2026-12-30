@@ -3,6 +3,7 @@ package pl.nextsteppro.climbing.api.admin;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.domain.event.Event;
 import pl.nextsteppro.climbing.domain.event.EventRepository;
 import pl.nextsteppro.climbing.domain.teamseen.TeamSeenMarkerRepository;
@@ -14,7 +15,6 @@ import pl.nextsteppro.climbing.domain.waitlist.EventWaitlistRepository;
 import pl.nextsteppro.climbing.domain.waitlist.Waitlist;
 import pl.nextsteppro.climbing.domain.waitlist.WaitlistRepository;
 import pl.nextsteppro.climbing.domain.waitlist.WaitlistStatus;
-import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -40,20 +40,17 @@ public class AdminWaitlistQueryService {
     private final TeamSeenMarkerRepository teamSeenMarkers;
     private final WaitlistRepository waitlistRepository;
     private final EventWaitlistRepository eventWaitlistRepository;
-    private final MessageService msg;
 
     public AdminWaitlistQueryService(TimeSlotRepository timeSlotRepository,
                                      EventRepository eventRepository,
                                      TeamSeenMarkerRepository teamSeenMarkers,
                                      WaitlistRepository waitlistRepository,
-                                     EventWaitlistRepository eventWaitlistRepository,
-                                     MessageService msg) {
+                                     EventWaitlistRepository eventWaitlistRepository) {
         this.timeSlotRepository = timeSlotRepository;
         this.eventRepository = eventRepository;
         this.teamSeenMarkers = teamSeenMarkers;
         this.waitlistRepository = waitlistRepository;
         this.eventWaitlistRepository = eventWaitlistRepository;
-        this.msg = msg;
     }
 
     @Transactional(readOnly = true)
@@ -154,11 +151,11 @@ public class AdminWaitlistQueryService {
 
     private TimeSlot requireSlot(UUID slotId) {
         return timeSlotRepository.findById(slotId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.slot")));
+            .orElseThrow(NotFound.slot());
     }
 
     private Event requireEvent(UUID eventId) {
         return eventRepository.findById(eventId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.event")));
+            .orElseThrow(NotFound.event());
     }
 }

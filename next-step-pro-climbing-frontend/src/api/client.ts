@@ -414,6 +414,30 @@ async function uploadApi<T>(endpoint: string, formData: FormData): Promise<T> {
   return fetchApi<T>(endpoint, { method: 'POST', body: formData })
 }
 
+/** A picture from the admin panel: checked and compressed first. Fields left empty are not sent. */
+async function uploadImage<T>(
+  endpoint: string,
+  file: File,
+  fields: Record<string, string | number | undefined> = {},
+): Promise<T> {
+  const error = validateImageFile(file)
+  if (error) throw new Error(error)
+  const formData = new FormData()
+  formData.append('file', await compressImage(file))
+  for (const [name, value] of Object.entries(fields)) {
+    if (value != null && value !== '') formData.append(name, String(value))
+  }
+  return uploadApi<T>(endpoint, formData)
+}
+
+/** A chat or training message with files; the text is optional. */
+function messageForm(body: string | null, files: File[]): FormData {
+  const formData = new FormData()
+  files.forEach(file => formData.append('files', file, file.name))
+  if (body) formData.append('body', body)
+  return formData
+}
+
 // Auth
 export const authApi = {
   getCurrentUser: () => fetchApi<User>('/user/me'),
@@ -624,9 +648,7 @@ export const contactApi = {
    * stays out of the upload rate-limit bucket. Returns the message so the chat can show it at once.
    */
   sendWithFiles: (body: string | null, language: string, files: File[]) => {
-    const formData = new FormData()
-    files.forEach(file => formData.append('files', file, file.name))
-    if (body) formData.append('body', body)
+    const formData = messageForm(body, files)
     formData.append('language', language)
     return fetchApi<ConversationMessage>('/conversation/messages/attachments', { method: 'POST', body: formData })
   },
@@ -709,9 +731,7 @@ export const trainingCalendarApi = {
 
   /** Multipart sibling of addComment: text optional, 1-3 files. */
   addCommentWithFiles: (target: CommentTarget, body: string | null, files: File[]) => {
-    const formData = new FormData()
-    files.forEach(file => formData.append('files', file, file.name))
-    if (body) formData.append('body', body)
+    const formData = messageForm(body, files)
     return fetchApi<TrainingCommentItem>(
       `${commentPath('/training-calendar', target)}/attachments`,
       { method: 'POST', body: formData },
@@ -874,9 +894,7 @@ export const adminTrainingCalendarApi = {
     }),
 
   addCommentWithFiles: (target: CommentTarget, body: string | null, files: File[]) => {
-    const formData = new FormData()
-    files.forEach(file => formData.append('files', file, file.name))
-    if (body) formData.append('body', body)
+    const formData = messageForm(body, files)
     return fetchApi<TrainingCommentItem>(
       `${commentPath('/admin/training-calendar', target)}/attachments`,
       { method: 'POST', body: formData },
@@ -1293,9 +1311,7 @@ export const adminContactApi = {
 
   /** A reply with photos or PDFs (multipart). Refused for a guest: they are reached by mail alone. */
   replyWithFiles: (conversationId: string, body: string | null, files: File[]) => {
-    const formData = new FormData()
-    files.forEach(file => formData.append('files', file, file.name))
-    if (body) formData.append('body', body)
+    const formData = messageForm(body, files)
     return fetchApi<ContactReplyResult>(`/admin/contact/conversations/${conversationId}/replies/attachments`, {
       method: 'POST',
       body: formData,
@@ -1534,12 +1550,7 @@ export const adminInstructorApi = {
   delete: (id: string) =>
     fetchApi<void>(`/admin/instructors/${id}`, { method: 'DELETE' }),
   uploadPhoto: async (id: string, file: File) => {
-    const error = validateImageFile(file)
-    if (error) throw new Error(error)
-    const compressed = await compressImage(file)
-    const formData = new FormData()
-    formData.append('file', compressed)
-    await uploadApi<void>(`/admin/instructors/${id}/photo`, formData)
+    await uploadImage<void>(`/admin/instructors/${id}/photo`, file)
   },
   deletePhoto: (id: string) =>
     fetchApi<void>(`/admin/instructors/${id}/photo`, { method: 'DELETE' }),
@@ -1603,15 +1614,7 @@ export const adminGalleryApi = {
 
   // Photos
   uploadPhoto: async (albumId: string, file: File, caption?: string) => {
-    const error = validateImageFile(file)
-    if (error) throw new Error(error)
-    const compressed = await compressImage(file)
-    const formData = new FormData()
-    formData.append('file', compressed)
-    if (caption) {
-      formData.append('caption', caption)
-    }
-    return uploadApi<UploadPhotoResponse>(`/admin/gallery/albums/${albumId}/photos`, formData)
+    return uploadImage<UploadPhotoResponse>(`/admin/gallery/albums/${albumId}/photos`, file, { caption })
   },
   updatePhoto: (photoId: string, data: UpdatePhotoRequest) =>
     fetchApi<void>(`/admin/gallery/photos/${photoId}`, {
@@ -1676,12 +1679,7 @@ export const adminNewsApi = {
     fetchApi<void>(`/admin/news/${id}`, { method: 'DELETE' }),
 
   uploadThumbnail: async (id: string, file: File): Promise<NewsDetailAdmin> => {
-    const error = validateImageFile(file)
-    if (error) throw new Error(error)
-    const compressed = await compressImage(file)
-    const formData = new FormData()
-    formData.append('file', compressed)
-    return uploadApi<NewsDetailAdmin>(`/admin/news/${id}/thumbnail`, formData)
+    return uploadImage<NewsDetailAdmin>(`/admin/news/${id}/thumbnail`, file)
   },
 
   deleteThumbnail: (id: string) =>
@@ -1700,13 +1698,7 @@ export const adminNewsApi = {
     }),
 
   addImageBlock: async (newsId: string, file: File, caption?: string): Promise<UploadBlockImageResponse> => {
-    const error = validateImageFile(file)
-    if (error) throw new Error(error)
-    const compressed = await compressImage(file)
-    const formData = new FormData()
-    formData.append('file', compressed)
-    if (caption) formData.append('caption', caption)
-    return uploadApi<UploadBlockImageResponse>(`/admin/news/${newsId}/blocks/image`, formData)
+    return uploadImage<UploadBlockImageResponse>(`/admin/news/${newsId}/blocks/image`, file, { caption })
   },
 
   updateTextBlock: (blockId: string, data: UpdateTextBlockRequest) =>
@@ -1823,12 +1815,7 @@ export const adminCoursesApi = {
     }),
 
   uploadThumbnail: async (id: string, file: File): Promise<CourseDetailAdmin> => {
-    const error = validateImageFile(file)
-    if (error) throw new Error(error)
-    const compressed = await compressImage(file)
-    const formData = new FormData()
-    formData.append('file', compressed)
-    return uploadApi<CourseDetailAdmin>(`/admin/courses/${id}/thumbnail`, formData)
+    return uploadImage<CourseDetailAdmin>(`/admin/courses/${id}/thumbnail`, file)
   },
 
   deleteThumbnail: (id: string) =>
@@ -1847,13 +1834,7 @@ export const adminCoursesApi = {
     }),
 
   addImageBlock: async (courseId: string, file: File, caption?: string): Promise<UploadBlockImageResponse> => {
-    const error = validateImageFile(file)
-    if (error) throw new Error(error)
-    const compressed = await compressImage(file)
-    const formData = new FormData()
-    formData.append('file', compressed)
-    if (caption) formData.append('caption', caption)
-    return uploadApi<UploadBlockImageResponse>(`/admin/courses/${courseId}/blocks/image`, formData)
+    return uploadImage<UploadBlockImageResponse>(`/admin/courses/${courseId}/blocks/image`, file, { caption })
   },
 
   updateTextBlock: (blockId: string, data: UpdateTextBlockRequest) =>
@@ -1905,12 +1886,7 @@ export const adminAssetsApi = {
   list: () => fetchApi<AssetDto[]>('/admin/assets'),
 
   upload: async (file: File): Promise<AssetDto> => {
-    const error = validateImageFile(file)
-    if (error) throw new Error(error)
-    const compressed = await compressImage(file)
-    const formData = new FormData()
-    formData.append('file', compressed)
-    return uploadApi<AssetDto>(`/admin/assets`, formData)
+    return uploadImage<AssetDto>(`/admin/assets`, file)
   },
 
   delete: (id: string) =>
@@ -1961,14 +1937,7 @@ export const adminSiteApi = {
   getHero: () => fetchApi<HeroImageDto>('/admin/settings/hero'),
 
   uploadHeroImage: async (file: File, focalPointX?: number, focalPointY?: number): Promise<HeroImageDto> => {
-    const error = validateImageFile(file)
-    if (error) throw new Error(error)
-    const compressed = await compressImage(file)
-    const formData = new FormData()
-    formData.append('file', compressed)
-    if (focalPointX != null) formData.append('focalPointX', String(focalPointX))
-    if (focalPointY != null) formData.append('focalPointY', String(focalPointY))
-    return uploadApi<HeroImageDto>(`/admin/settings/hero`, formData)
+    return uploadImage<HeroImageDto>(`/admin/settings/hero`, file, { focalPointX, focalPointY })
   },
 
   setHeroImageUrl: (url: string, focalPointX?: number, focalPointY?: number) =>
@@ -1990,14 +1959,7 @@ export const adminSiteApi = {
   getHeroMobile: () => fetchApi<HeroImageDto>('/admin/settings/hero-mobile'),
 
   uploadHeroMobileImage: async (file: File, focalPointX?: number, focalPointY?: number): Promise<HeroImageDto> => {
-    const error = validateImageFile(file)
-    if (error) throw new Error(error)
-    const compressed = await compressImage(file)
-    const formData = new FormData()
-    formData.append('file', compressed)
-    if (focalPointX != null) formData.append('focalPointX', String(focalPointX))
-    if (focalPointY != null) formData.append('focalPointY', String(focalPointY))
-    return uploadApi<HeroImageDto>(`/admin/settings/hero-mobile`, formData)
+    return uploadImage<HeroImageDto>(`/admin/settings/hero-mobile`, file, { focalPointX, focalPointY })
   },
 
   setHeroMobileImageUrl: (url: string, focalPointX?: number, focalPointY?: number) =>

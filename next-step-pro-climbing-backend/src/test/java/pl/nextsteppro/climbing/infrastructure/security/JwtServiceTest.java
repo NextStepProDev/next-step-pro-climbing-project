@@ -351,6 +351,12 @@ class JwtServiceTest {
         assertEquals(hash1, hash2, "Same input should produce same hash");
     }
 
+    /** Every session and mailed link is stored under this hash: another spelling would end them all. */
+    @Test
+    void shouldHashToTheKnownSha256Value() {
+        assertEquals("4c5dc9b7708905f77f5e5d16316b5dfb425e68cb326dcd55a860e90a7707031e", jwtService.hashToken("test-token"));
+    }
+
     @Test
     void shouldProduceDifferentHashForDifferentInput() {
         // When

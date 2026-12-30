@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.domain.climbingascent.AreaUsageRow;
 import pl.nextsteppro.climbing.domain.climbingascent.AscentDiscipline;
 import pl.nextsteppro.climbing.domain.climbingascent.AscentStyle;
@@ -128,7 +129,7 @@ public class AscentService {
     @CacheEvict(value = PublicAscentService.CACHE, allEntries = true)
     public AscentDto createMyAscent(UUID userId, SaveAscentRequest request) {
         User owner = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+                .orElseThrow(NotFound.user());
         validate(request, request.terrainOrRock());
         Stream.of(request.area(), request.crag(), request.routeName()).forEach(AscentService::requireNoLink);
 

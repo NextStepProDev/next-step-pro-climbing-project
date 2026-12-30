@@ -82,12 +82,6 @@ public class Payout {
         return anyDayOfMonth.withDayOfMonth(1);
     }
 
-    public void update(LocalDate periodMonth, BigDecimal amount, LocalDate receivedOn) {
-        this.periodMonth = periodMonth;
-        this.amount = amount;
-        this.receivedOn = receivedOn;
-    }
-
     public UUID getId() {
         return id;
     }

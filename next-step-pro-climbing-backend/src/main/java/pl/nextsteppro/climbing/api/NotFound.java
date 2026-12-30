@@ -24,4 +24,12 @@ public final class NotFound {
     public static Supplier<LocalizedMessage.Rejected> user() {
         return () -> new LocalizedMessage.Rejected("error.not.found.user");
     }
+
+    public static Supplier<LocalizedMessage.Rejected> slot() {
+        return () -> new LocalizedMessage.Rejected("error.not.found.slot");
+    }
+
+    public static Supplier<LocalizedMessage.Rejected> event() {
+        return () -> new LocalizedMessage.Rejected("error.not.found.event");
+    }
 }

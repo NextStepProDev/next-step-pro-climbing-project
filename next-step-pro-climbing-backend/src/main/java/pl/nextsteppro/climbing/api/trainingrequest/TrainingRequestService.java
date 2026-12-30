@@ -3,6 +3,7 @@ package pl.nextsteppro.climbing.api.trainingrequest;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.domain.BookingTimeValidator;
 import pl.nextsteppro.climbing.domain.course.Course;
 import pl.nextsteppro.climbing.domain.course.CourseRepository;
@@ -60,7 +61,7 @@ public class TrainingRequestService {
         }
 
         User user = userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalArgumentException(msg.get("error.not.found.user")));
+            .orElseThrow(NotFound.user());
 
         TrainingRequest tr = new TrainingRequest(
             user, request.requestedDate(), request.startTime(), request.endTime(), request.participants());

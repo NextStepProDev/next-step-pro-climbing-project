@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.domain.BookingTimeValidator;
 import pl.nextsteppro.climbing.domain.personaltraining.AthleteActivityCount;
 import pl.nextsteppro.climbing.domain.personaltraining.AthleteLastActivity;
 import pl.nextsteppro.climbing.domain.personaltraining.PersonalTraining;
@@ -195,16 +196,7 @@ public class TrainingCalendarService {
         // Every reservation has a slot (NOT NULL) — an event booking hangs on one per day, so a
         // multi-day course asks for one rating per day, as the stats count it.
         TimeSlot slot = reservation.getTimeSlot();
-        // One reading of the clock, split into its two halves. Asking twice put the date and the
-        // time a microsecond apart, and a request crossing midnight between the two calls compared
-        // yesterday's date against 00:00 — telling an athlete that the session they finished an
-        // hour ago has not happened yet.
-        LocalDateTime nowWarsaw = nowWarsaw();
-        LocalDate today = nowWarsaw.toLocalDate();
-        LocalTime now = nowWarsaw.toLocalTime();
-        boolean past = slot.getDate().isBefore(today)
-            || (slot.getDate().equals(today) && !slot.getEndTime().isAfter(now));
-        if (!past) {
+        if (!BookingTimeValidator.isPast(slot.getDate(), slot.getEndTime())) {
             throw new IllegalStateException(msg.get("training.reservation.rpe.future"));
         }
         String note = ReservationRpe.sanitizeNote(request.note());
@@ -649,8 +641,7 @@ public class TrainingCalendarService {
         TimeSlot slot = r.getTimeSlot();
         Event event = slot.getEvent();
         // Ratable once the booking is over (same past-predicate as the stats/rate guard)
-        boolean past = slot.getDate().isBefore(nowWarsaw.toLocalDate())
-            || (slot.getDate().equals(nowWarsaw.toLocalDate()) && !slot.getEndTime().isAfter(nowWarsaw.toLocalTime()));
+        boolean past = BookingTimeValidator.isPast(slot.getDate(), slot.getEndTime(), nowWarsaw);
         // One conversation per event, so every day of a course carries the same dot — the thread is
         // the same one whichever day it is opened from.
         boolean unread = event != null

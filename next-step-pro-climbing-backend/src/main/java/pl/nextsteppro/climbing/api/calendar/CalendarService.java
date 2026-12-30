@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.nextsteppro.climbing.api.NotFound;
 import pl.nextsteppro.climbing.api.reservation.Occupancy;
 import pl.nextsteppro.climbing.api.reservation.WaitlistHold;
 import pl.nextsteppro.climbing.domain.BookingTimeValidator;
@@ -219,7 +220,7 @@ public class CalendarService {
 
     public EventSummaryDto getEventSummary(UUID eventId, @Nullable UUID userId) {
         Event event = eventRepository.findById(eventId)
-            .orElseThrow(() -> new LocalizedMessage.Rejected("error.not.found.event"));
+            .orElseThrow(NotFound.event());
 
         EventData eventData = computeEventData(List.of(event), userId);
         int currentParticipants = eventData.participantsMap().getOrDefault(event.getId(), 0);
@@ -308,7 +309,7 @@ public class CalendarService {
 
     public TimeSlotDetailDto getSlotDetails(UUID slotId, @Nullable UUID userId) {
         TimeSlot slot = timeSlotRepository.findById(slotId)
-            .orElseThrow(() -> new LocalizedMessage.Rejected("error.not.found.slot"));
+            .orElseThrow(NotFound.slot());
         if (slot.belongsToEvent() && isHiddenFrom(slot.getEvent(), userId)) {
             throw new LocalizedMessage.Rejected("error.not.found.slot");
         }
@@ -609,11 +610,8 @@ public class CalendarService {
 
         Map<UUID, Integer> participantsMap = new HashMap<>();
         for (TimeSlot slot : allEventSlots) {
-            if (slot.belongsToEvent()) {
-                UUID eventId = slot.getEvent().getId();
-                int confirmed = countMap.getOrDefault(slot.getId(), 0);
-                participantsMap.merge(eventId, confirmed, Math::max);
-            }
+            int confirmed = countMap.getOrDefault(slot.getId(), 0);
+            participantsMap.merge(slot.getEvent().getId(), confirmed, Math::max);
         }
         // Add guests registered directly on the event (not on a slot)
         guestReservationRepository.sumParticipantsByEventIds(eventIds)
@@ -624,7 +622,7 @@ public class CalendarService {
             Set<UUID> userConfirmedSlotIds = new HashSet<>(
                 reservationRepository.findUserConfirmedSlotIds(userId, allEventSlotIds));
             for (TimeSlot slot : allEventSlots) {
-                if (slot.belongsToEvent() && userConfirmedSlotIds.contains(slot.getId())) {
+                if (userConfirmedSlotIds.contains(slot.getId())) {
                     userRegisteredEventIds.add(slot.getEvent().getId());
                 }
             }
