@@ -179,7 +179,7 @@ class ContactMessagesIntegrationTest extends BaseIntegrationTest {
     @Test
     void shouldRefuseAGuestsLinkOrTooQuickAMessageButNotASignedInPersons() {
         var withLink = assertThrows(LocalizedMessage.Rejected.class,
-            () -> contactService.send(null, uniqueIp(), guest("Ola", uniqueEmail(), "Zobacz https://spam.example")));
+            () -> contactService.send(null, uniqueIp(), guest("Ola", uniqueEmail(), "Zobacz spam.com")));
         assertEquals("contact.body.link", withLink.messageKey());
 
         for (Long filledMs : new Long[] {null, ContactService.MIN_FILL_MS - 1}) {
