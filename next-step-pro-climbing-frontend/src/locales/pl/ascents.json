@@ -44,6 +44,8 @@
     "title": "Pokazać Twoje przejścia publicznie?",
     "where": "Trafią na listę „Ostatnie przejścia” w Aktualnościach, którą widzi każdy, także bez konta.",
     "what": "Widać na niej imię i nazwisko, drogę, wycenę, styl, rejon i datę.",
+    "coach": "Jeśli się zgodzisz, trener zobaczy cały Twój dziennik, razem z komentarzami.",
+    "coachAthlete": "Trener widzi Twój dziennik niezależnie od tego wyboru.",
     "accept": "Tak, mam skończone 16 lat",
     "decline": "Nie, zapisz tylko w dzienniku",
     "keepHidden": "Nie, zostaw ukryte",

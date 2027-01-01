@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AscentsSection } from './AscentsSection'
 import type { AscentAdapter } from './ascentAdapter'
-import type { Ascent, AscentLog, AscentOptions, AscentStats } from '../../types'
+import type { Ascent, AscentLog, AscentOptions, AscentStats, User } from '../../types'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'pl' } }),
@@ -31,7 +31,7 @@ vi.mock('../../api/client', () => ({
 }))
 
 // The section reads the current user only for the state of the public list
-let currentUser = { ascentsPublic: true, ascentsVisibilityChosen: true }
+let currentUser: Partial<User> = { ascentsPublic: true, ascentsVisibilityChosen: true }
 const refreshUser = vi.fn()
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({ user: currentUser, refreshUser }),
@@ -238,6 +238,19 @@ describe('AscentsSection — the question at the first ascent', () => {
     expect(updateAscentsVisibility).toHaveBeenCalledExactlyOnceWith(visible, visible)
     expect(refreshUser).toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  // The same yes opens the whole logbook to the coach, who reads a designated athlete's regardless
+  it.each([
+    [false, 'visibilityPrompt.coach', 'visibilityPrompt.coachAthlete'],
+    [true, 'visibilityPrompt.coachAthlete', 'visibilityPrompt.coach'],
+  ])('says what the coach will see (athlete: %s)', async (isAthlete, shown, absent) => {
+    currentUser = { ...currentUser, isAthlete }
+    renderSection(api)
+    await fillAndSave()
+
+    expect(screen.getByText(shown)).toBeInTheDocument()
+    expect(screen.queryByText(absent)).not.toBeInTheDocument()
   })
 
   it('goes back to the filled-in form when left without an answer', async () => {
