@@ -7,7 +7,8 @@ import { AscentFilters } from './AscentFilters'
 import { AscentFormModal } from './AscentFormModal'
 import { AscentStatsPanel } from './AscentStatsPanel'
 import { AscentTable } from './AscentTable'
-import { ascentApi } from '../../api/client'
+import { AscentVisibilityPrompt } from './AscentVisibilityPrompt'
+import { ascentApi, authApi } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
 import { Button } from '../ui/Button'
 import { ConfirmModal } from '../ui/ConfirmModal'
@@ -47,8 +48,8 @@ interface AscentsSectionProps {
 export function AscentsSection({ api, scopeKey, scopeLabel, isCoachView }: AscentsSectionProps) {
   const { t } = useTranslation('ascents')
   const queryClient = useQueryClient()
-  const { user } = useAuth()
-  const isPublic = user?.ascentsPublic ?? true
+  const { user, refreshUser } = useAuth()
+  const isPublic = user?.ascentsPublic ?? false
   // Hiding the logbook does not hide it from the coach who runs this athlete's calendar — that
   // relationship outranks the switch (see `User.isLogbookVisibleToCoach`). Saying "hidden from
   // the coach's panel" to somebody it is not hidden from would be the one lie this banner exists
@@ -68,6 +69,8 @@ export function AscentsSection({ api, scopeKey, scopeLabel, isCoachView }: Ascen
   const [deleting, setDeleting] = useState<Ascent | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+  // A filled-in first ascent waiting for the answer to "show it publicly?"
+  const [awaitingChoice, setAwaitingChoice] = useState<SaveAscent | null>(null)
 
   const logKey = ['ascents', 'log', scopeKey, terrain, year] as const
   const logQuery = useQuery({
@@ -112,9 +115,15 @@ export function AscentsSection({ api, scopeKey, scopeLabel, isCoachView }: Ascen
   }
 
   const saveMutation = useMutation({
-    mutationFn: (data: SaveAscent) => {
+    mutationFn: async ({ data, showPublicly }: { data: SaveAscent; showPublicly?: boolean }) => {
       const mutations = api.mutations
       if (!mutations) throw new Error('read-only')
+      // The answer first: it can be sent twice safely, the ascent cannot. Should the ascent then
+      // fail, the form is still there and saving again no longer asks.
+      if (showPublicly !== undefined) {
+        await authApi.updateAscentsVisibility(showPublicly, showPublicly)
+        void refreshUser()
+      }
       return editing ? mutations.update(editing.id, data) : mutations.create(data)
     },
     onSuccess: () => {
@@ -125,6 +134,18 @@ export function AscentsSection({ api, scopeKey, scopeLabel, isCoachView }: Ascen
     },
     onError: (error) => setActionError(getErrorMessage(error)),
   })
+
+  const handleSubmit = (data: SaveAscent) => {
+    // Asked once per account, and only about something new: correcting an old entry publishes nothing
+    if (!editing && user?.ascentsVisibilityChosen === false) setAwaitingChoice(data)
+    else saveMutation.mutate({ data })
+  }
+
+  const answerVisibility = (showPublicly: boolean) => {
+    if (!awaitingChoice) return
+    setAwaitingChoice(null)
+    saveMutation.mutate({ data: awaitingChoice, showPublicly })
+  }
 
   const deleteMutation = useMutation({
     mutationFn: (ascentId: string) => {
@@ -285,8 +306,8 @@ export function AscentsSection({ api, scopeKey, scopeLabel, isCoachView }: Ascen
         <p className="text-sm text-rose-400/90" role="alert">{actionError}</p>
       )}
 
-      {/* The other half of an opt-out: it only works if people know it exists. Shown on the
-          athlete's own logbook, never on the coach's view of somebody else's. */}
+      {/* Which state the logbook is in, and where to change it. Shown on the athlete's own
+          logbook, never on the coach's view of somebody else's. */}
       {!isCoachView && canWrite && (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-surface-500">
           {isPublic ? (
@@ -368,7 +389,7 @@ export function AscentsSection({ api, scopeKey, scopeLabel, isCoachView }: Ascen
         <AscentFormModal
           isOpen={formOpen}
           onClose={() => { setFormOpen(false); setEditing(null); setActionError(null); saveMutation.reset() }}
-          onSubmit={(data) => saveMutation.mutate(data)}
+          onSubmit={handleSubmit}
           saving={saveMutation.isPending}
           error={saveMutation.isError ? getErrorMessage(saveMutation.error) : null}
           options={options}
@@ -377,6 +398,14 @@ export function AscentsSection({ api, scopeKey, scopeLabel, isCoachView }: Ascen
           editing={editing}
         />
       )}
+
+      <AscentVisibilityPrompt
+        context="firstAscent"
+        isOpen={awaitingChoice !== null}
+        onClose={() => setAwaitingChoice(null)}
+        onAccept={() => answerVisibility(true)}
+        onDecline={() => answerVisibility(false)}
+      />
 
       <ConfirmModal
         isOpen={deleting !== null}

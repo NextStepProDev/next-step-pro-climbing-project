@@ -40,6 +40,15 @@
     "settingLabel": "Udostępniaj moje przejścia",
     "settingHint": "Włączone: Twoje przejścia trafiają na listę „Ostatnie przejścia” w Aktualnościach — widoczne są imię i nazwisko, droga, wycena, styl, rejon i data — a trener widzi Twój dziennik w panelu. Wyłączenie zdejmuje je z obu miejsc naraz. Komentarze, liczba prób i oceny nigdy nie są publikowane. Jeśli trener prowadzi Twój kalendarz treningowy, widzi Twój dziennik niezależnie od tego ustawienia."
   },
+  "visibilityPrompt": {
+    "title": "Pokazać Twoje przejścia publicznie?",
+    "where": "Trafią na listę „Ostatnie przejścia” w Aktualnościach, którą widzi każdy, także bez konta.",
+    "what": "Widać na niej imię i nazwisko, drogę, wycenę, styl, rejon i datę.",
+    "accept": "Tak, mam skończone 16 lat",
+    "decline": "Nie, zapisz tylko w dzienniku",
+    "keepHidden": "Nie, zostaw ukryte",
+    "changeLater": "Zmienisz to w każdej chwili w Ustawieniach."
+  },
   "title": "Dziennik przejść",
   "add": "Dodaj przejście",
   "edit": "Edytuj",

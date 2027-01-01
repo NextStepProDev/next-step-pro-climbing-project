@@ -229,6 +229,7 @@ public class UserDataExportService {
             user.isNewsletterSubscribed(),
             user.getNewsletterSubscribedAt(),
             user.isAscentsPublic(),
+            user.getAscentsAgeConfirmedAt(),
             user.isAthlete(),
             user.getTrainingConsentAt(),
             user.getCreatedAt(),

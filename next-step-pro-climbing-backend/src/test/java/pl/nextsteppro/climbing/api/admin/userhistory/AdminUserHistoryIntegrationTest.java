@@ -117,11 +117,13 @@ class AdminUserHistoryIntegrationTest extends BaseIntegrationTest {
     @Test
     @DisplayName("shouldLeaveTrainingCountNullWhenUserIsNotAnAthlete")
     void shouldLeaveTrainingCountNullWhenUserIsNotAnAthlete() {
+        user.setAscentsPublic(true);
+        user = userRepository.save(user);
         UserDetailDto detail = service.getUserDetail(user.getId()).orElseThrow();
 
         assertFalse(detail.athlete());
         // Null, not 0: the calendar is unreadable for the admin here, and "nothing to show" must
-        // not render as a genuine zero. The logbook is a separate boundary — visible by default.
+        // not render as a genuine zero. The logbook is a separate boundary — this person chose to share it.
         assertNull(detail.counts().trainingsCompleted());
         assertTrue(detail.ascentsReadable());
         assertEquals(0L, detail.counts().ascents());

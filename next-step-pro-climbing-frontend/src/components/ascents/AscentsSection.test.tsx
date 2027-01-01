@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -24,13 +24,17 @@ const OPTIONS: AscentOptions = {
   },
 }
 
+const updateAscentsVisibility = vi.fn()
 vi.mock('../../api/client', () => ({
   ascentApi: { getOptions: vi.fn(async () => OPTIONS) },
+  authApi: { updateAscentsVisibility: (...a: unknown[]) => updateAscentsVisibility(...a) },
 }))
 
-// The section reads the current user only to say whether the logbook is public
+// The section reads the current user only for the state of the public list
+let currentUser = { ascentsPublic: true, ascentsVisibilityChosen: true }
+const refreshUser = vi.fn()
 vi.mock('../../context/AuthContext', () => ({
-  useAuth: () => ({ user: { ascentsPublic: true } }),
+  useAuth: () => ({ user: currentUser, refreshUser }),
 }))
 
 const ENTRY: Ascent = {
@@ -193,5 +197,88 @@ describe('AscentsSection', () => {
 
     renderSection(writableApi)
     await waitFor(() => expect(screen.getByRole('button', { name: /export.xlsx/ })).toBeInTheDocument())
+  })
+})
+
+// V116: a name reaches the public list only after its owner says so, asked at the first ascent
+describe('AscentsSection — the question at the first ascent', () => {
+  const create = vi.fn()
+  const update = vi.fn()
+  const api: AscentAdapter = { ...readOnlyApi, mutations: { create, update, remove: vi.fn() } }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    create.mockResolvedValue(ENTRY)
+    update.mockResolvedValue(ENTRY)
+    updateAscentsVisibility.mockResolvedValue(undefined)
+    refreshUser.mockResolvedValue(undefined)
+    currentUser = { ascentsPublic: false, ascentsVisibilityChosen: false }
+  })
+
+  async function fillAndSave() {
+    await userEvent.click(await screen.findByRole('button', { name: 'add' }))
+    await userEvent.selectOptions(screen.getByLabelText('form.grade'), 'FR_7A')
+    await userEvent.type(screen.getByLabelText('form.area'), 'Jura')
+    await userEvent.type(screen.getByLabelText('form.crag'), 'Kołoczek')
+    await userEvent.type(screen.getByLabelText('form.route'), 'Pierwsza')
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+  }
+
+  it.each([
+    ['visibilityPrompt.accept', true],
+    ['visibilityPrompt.decline', false],
+  ])('saves the ascent whichever way it is answered (%s)', async (button, visible) => {
+    renderSection(api)
+    await fillAndSave()
+    expect(create).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: button }))
+
+    await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ routeName: 'Pierwsza' })))
+    expect(updateAscentsVisibility).toHaveBeenCalledExactlyOnceWith(visible, visible)
+    expect(refreshUser).toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('goes back to the filled-in form when left without an answer', async () => {
+    renderSection(api)
+    await fillAndSave()
+
+    await userEvent.keyboard('{Escape}')
+
+    expect(screen.queryByText('visibilityPrompt.title')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('form.route')).toHaveValue('Pierwsza')
+    expect(create).not.toHaveBeenCalled()
+    expect(updateAscentsVisibility).not.toHaveBeenCalled()
+  })
+
+  // Saving anyway would leave the person believing they are on the list
+  it('keeps the form and the ascent unsaved when the answer could not be stored', async () => {
+    updateAscentsVisibility.mockRejectedValue(new Error('offline'))
+    renderSection(api)
+    await fillAndSave()
+    await userEvent.click(screen.getByRole('button', { name: 'visibilityPrompt.accept' }))
+
+    await waitFor(() => expect(updateAscentsVisibility).toHaveBeenCalled())
+    expect(screen.getByLabelText('form.route')).toHaveValue('Pierwsza')
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('does not ask somebody who has already answered', async () => {
+    currentUser = { ascentsPublic: false, ascentsVisibilityChosen: true }
+    renderSection(api)
+    await fillAndSave()
+
+    await waitFor(() => expect(create).toHaveBeenCalled())
+    expect(updateAscentsVisibility).not.toHaveBeenCalled()
+  })
+
+  it('does not ask when an existing entry is corrected', async () => {
+    renderSection(api)
+    await userEvent.click(await screen.findByRole('button', { name: /^edit/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    await waitFor(() => expect(update).toHaveBeenCalled())
+    expect(updateAscentsVisibility).not.toHaveBeenCalled()
   })
 })

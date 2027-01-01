@@ -4,8 +4,8 @@ import { useLocation } from 'react-router-dom'
 import { useThemeLogo } from '../hooks/useThemeLogo'
 import { CONTACT } from '../constants/contact'
 
-const LAST_UPDATED_PL = '28 grudnia 2026'
-const LAST_UPDATED_EN = '28 December 2026'
+const LAST_UPDATED_PL = '1 stycznia 2027'
+const LAST_UPDATED_EN = '1 January 2027'
 
 export function PrivacyPolicyPage() {
   const { i18n } = useTranslation()
@@ -264,7 +264,7 @@ function PrivacyPolicyPl({ logo }: { logo: string }) {
             />
             <LegalBasis
               purpose="Publiczna lista „Ostatnie przejścia” w Aktualnościach (imię i nazwisko wraz z przejściem)"
-              basis="Art. 6 ust. 1 lit. f RODO — uzasadniony interes administratora (pokazanie aktywności społeczności szkoły). Masz prawo sprzeciwu wobec tego przetwarzania: realizuje je przełącznik w ustawieniach konta, który natychmiast usuwa wszystkie Twoje wpisy z listy (patrz sekcja 5)"
+              basis="Art. 6 ust. 1 lit. a RODO — Twoja zgoda, o którą pytamy przy pierwszym przejściu. Wycofasz ją w każdej chwili przełącznikiem w ustawieniach konta, który natychmiast usuwa wszystkie Twoje wpisy z listy (patrz sekcja 5; tam też podstawa dla osób, które były na liście, zanim zaczęliśmy pytać)"
             />
           </div>
           <p className="text-surface-400 text-sm mt-6 leading-relaxed">
@@ -373,11 +373,18 @@ function PrivacyPolicyPl({ logo }: { logo: string }) {
             </p>
           </SubSection>
 
-          <SubSection title="Podstawa prawna i Twój sprzeciw">
+          <SubSection title="Twoja zgoda i wiek">
             <p className="text-surface-400 text-sm leading-relaxed">
-              Publikacja opiera się na uzasadnionym interesie administratora (art. 6 ust. 1 lit. f RODO) —
-              pokazaniu aktywności społeczności szkoły. Zgodnie z art. 21 RODO masz prawo wnieść sprzeciw wobec
-              takiego przetwarzania i nie musisz go uzasadniać.
+              O publikacji decydujesz Ty (art. 6 ust. 1 lit. a RODO). Przy zapisywaniu pierwszego przejścia pytamy,
+              czy pokazywać Twoje przejścia publicznie. Dopóki nie odpowiesz, nic nie publikujemy, a odmowa niczego
+              w dzienniku nie ogranicza. Zgodzić się może tylko osoba, która ma skończone 16 lat: zapisujemy datę
+              tego potwierdzenia i przechowujemy ją tak długo, jak konto.
+            </p>
+            <p className="text-surface-400 text-sm leading-relaxed mt-3">
+              To pytanie zadajemy od stycznia 2027. Osoby, które prowadziły dziennik wcześniej i nie wyłączyły
+              publikacji, zostają na liście na podstawie uzasadnionego interesu administratora (art. 6 ust. 1 lit. f RODO), czyli pokazania
+              aktywności społeczności szkoły. Jeśli Cię to dotyczy, masz prawo sprzeciwu (art. 21 RODO) i nie musisz
+              go uzasadniać: wystarczy wyłączyć przełącznik opisany niżej.
             </p>
           </SubSection>
 
@@ -835,7 +842,7 @@ function PrivacyPolicyEn({ logo }: { logo: string }) {
             />
             <LegalBasis
               purpose="The public “Recent ascents” list on the News page (full name alongside the ascent)"
-              basis="Art. 6(1)(f) GDPR — legitimate interest of the controller (showing the activity of the school's community). You have the right to object to this processing: the switch in your account settings implements it and removes all of your entries from the list immediately (see section 5)"
+              basis="Art. 6(1)(a) GDPR — your consent, which we ask for at your first ascent. You may withdraw it at any time with the switch in your account settings, which removes all of your entries from the list immediately (see section 5, which also gives the basis for people who were on the list before we started asking)"
             />
           </div>
           <p className="text-surface-400 text-sm mt-6 leading-relaxed">
@@ -944,11 +951,18 @@ function PrivacyPolicyEn({ logo }: { logo: string }) {
             </p>
           </SubSection>
 
-          <SubSection title="Legal basis and your objection">
+          <SubSection title="Your consent and your age">
             <p className="text-surface-400 text-sm leading-relaxed">
-              The publication rests on the controller's legitimate interest (Art. 6(1)(f) GDPR) — showing the
-              activity of the school's community. Under Art. 21 GDPR you have the right to object to this
-              processing, and you do not have to give a reason.
+              Publication is your decision (Art. 6(1)(a) GDPR). When you save your first ascent we ask whether to
+              show your ascents publicly. Until you answer we publish nothing, and saying no limits nothing in your
+              logbook. Only a person who is at least 16 can agree: we record the date of that statement and keep it
+              for as long as the account exists.
+            </p>
+            <p className="text-surface-400 text-sm leading-relaxed mt-3">
+              We have asked this question since January 2027. People who kept a logbook earlier and did not switch
+              publication off stay on the list under the controller's legitimate interest (Art. 6(1)(f) GDPR), which is showing the
+              activity of the school's community. If this applies to you, you have the right to object (Art. 21
+              GDPR) without giving a reason: just turn off the switch described below.
             </p>
           </SubSection>
 

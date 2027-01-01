@@ -461,11 +461,14 @@ export const authApi = {
       method: 'DELETE',
       body: JSON.stringify({ password }),
     }),
-  /** Adds or removes the climber from the public recent-ascents list (GDPR art. 21 objection). */
-  updateAscentsVisibility: (publicVisible: boolean) =>
+  /**
+   * Adds or removes the climber from the public recent-ascents list. `ageConfirmed` only when they
+   * have just stated they are at least 16; the server remembers it.
+   */
+  updateAscentsVisibility: (publicVisible: boolean, ageConfirmed: boolean) =>
     fetchApi<void>('/user/me/ascents-visibility', {
       method: 'PUT',
-      body: JSON.stringify({ publicVisible }),
+      body: JSON.stringify({ publicVisible, ageConfirmed }),
     }),
 
   updateNotifications: (enabled: boolean) =>
@@ -825,7 +828,7 @@ export const ascentApi = {
     fetchApi<AscentOptions>('/ascents/options'),
 
   /**
-   * Public — no login needed. Fifteen newest ascents across everyone who has not opted out,
+   * Public — no login needed. Fifteen newest ascents across everyone who chose to be listed,
    * ordered by the date CLIMBED rather than by when the entry was typed in.
    */
   getRecentPublic: () =>
