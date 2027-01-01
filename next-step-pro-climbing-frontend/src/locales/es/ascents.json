@@ -40,6 +40,15 @@
     "settingLabel": "Compartir mis ascensiones",
     "settingHint": "Activado: tus ascensiones aparecen en la lista “Ascensiones recientes” de Novedades — con tu nombre y apellidos, vía, grado, estilo, zona y fecha — y tu entrenador puede ver tu cuaderno en el panel. Al desactivarlo desaparecen de ambos sitios a la vez. Los comentarios, los intentos y las valoraciones nunca se publican. Si tu entrenador lleva tu calendario de entrenamiento, ve tu cuaderno independientemente de este ajuste."
   },
+  "visibilityPrompt": {
+    "title": "¿Mostrar tus ascensiones públicamente?",
+    "where": "Aparecerán en la lista “Ascensiones recientes” de Novedades, que puede ver cualquiera, incluso sin cuenta.",
+    "what": "Se ven tu nombre y apellidos, la vía, el grado, el estilo, la zona y la fecha.",
+    "accept": "Sí, tengo al menos 16 años",
+    "decline": "No, guardar solo en mi cuaderno",
+    "keepHidden": "No, dejarlas ocultas",
+    "changeLater": "Puedes cambiarlo cuando quieras en Ajustes."
+  },
   "title": "Cuaderno de ascensiones",
   "add": "Registrar ascensión",
   "edit": "Editar",

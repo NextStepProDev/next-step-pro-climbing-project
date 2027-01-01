@@ -17,6 +17,7 @@ import pl.nextsteppro.climbing.domain.newsletter.NewsletterConsentLogRepository;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRepository;
 import pl.nextsteppro.climbing.domain.user.UserRole;
+import pl.nextsteppro.climbing.infrastructure.i18n.LocalizedMessage;
 import pl.nextsteppro.climbing.infrastructure.i18n.MessageService;
 import pl.nextsteppro.climbing.infrastructure.mail.AuthMailService;
 import pl.nextsteppro.climbing.infrastructure.security.PasswordPolicyValidator;
@@ -166,7 +167,7 @@ public class UserService {
     @EvictCalendarCaches
     // The ascents go with the account (ON DELETE CASCADE), but the public feed is cached for
     // five minutes — without this the name of somebody who just erased their account keeps
-    // being served. Same reasoning as the opt-out switch: "you disappear within five minutes"
+    // being served. Same reasoning as the visibility switch: "you disappear within five minutes"
     // is not an answer to a request for removal.
     @CacheEvict(value = "publicAscents", allEntries = true)
     @Transactional(propagation = Propagation.SUPPORTS)
@@ -218,10 +219,20 @@ public class UserService {
      *
      * <p>Evicts that list's cache: somebody switching visibility off has asked to disappear, and
      * "in up to five minutes" is not an answer to that request.
+     *
+     * <p>Going public requires the statement that they are at least 16, given once. The check
+     * refuses the CHANGE, not the state: climbers listed before V116 never made it and stay listed.
      */
     @CacheEvict(value = "publicAscents", allEntries = true)
-    public void updateAscentsVisibility(UUID userId, boolean publicVisible) {
+    public void updateAscentsVisibility(UUID userId, boolean publicVisible, boolean ageConfirmed) {
         User user = getProfile(userId);
+
+        if (publicVisible && ageConfirmed) {
+            user.confirmAgeForPublicAscents(Instant.now());
+        }
+        if (publicVisible && !user.isAscentsPublic() && user.getAscentsAgeConfirmedAt() == null) {
+            throw new LocalizedMessage.Rejected("ascent.public.age.required");
+        }
 
         user.setAscentsPublic(publicVisible);
         userRepository.save(user);

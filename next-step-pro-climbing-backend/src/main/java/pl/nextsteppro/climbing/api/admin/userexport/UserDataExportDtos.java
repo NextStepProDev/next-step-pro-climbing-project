@@ -90,6 +90,7 @@ record ExportAccountDto(
     boolean newsletterSubscribed,
     @Nullable Instant newsletterSubscribedAt,
     boolean ascentsPublic,
+    @Nullable Instant ascentsAgeConfirmedAt,
     boolean athlete,
     @Nullable Instant trainingConsentAt,
     Instant createdAt,

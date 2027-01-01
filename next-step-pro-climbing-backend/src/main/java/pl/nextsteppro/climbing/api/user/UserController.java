@@ -153,10 +153,11 @@ public class UserController {
 
     @Operation(summary = "Public visibility of my ascents",
         description = "Switches this climber in or out of the public recent-ascents list on the "
-            + "news page. Opt-out: everyone is listed by default, and turning it off removes every "
-            + "entry at once — this is the GDPR art. 21 objection, not a decoration.")
+            + "news page. Nobody is listed until they choose it, and the first time requires the "
+            + "statement that they are at least 16. Turning it off removes every entry at once.")
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "Preference updated"),
+        @ApiResponse(responseCode = "400", description = "Going public without having stated the age"),
         @ApiResponse(responseCode = "401", description = "User not authenticated")
     })
     @PutMapping("/me/ascents-visibility")
@@ -164,7 +165,8 @@ public class UserController {
             @Parameter(hidden = true) @CurrentUserId UUID userId,
             @Valid @RequestBody UpdateAscentsVisibilityRequest request) {
 
-        userService.updateAscentsVisibility(userId, request.publicVisible());
+        userService.updateAscentsVisibility(userId, request.publicVisible(),
+            Boolean.TRUE.equals(request.ageConfirmed()));
         return ResponseEntity.noContent().build();
     }
 
@@ -331,6 +333,8 @@ public class UserController {
             user.isEmailNotificationsEnabled(),
             user.isChatReplyMail(),
             user.isAscentsPublic(),
+            user.isAscentsVisibilityChosen(),
+            user.getAscentsAgeConfirmedAt() != null,
             user.getPreferredLanguage(),
             user.isNewsletterSubscribed(),
             user.isNewsletterChoiceMade(),
@@ -355,7 +359,9 @@ record UserProfileDto(
     @Schema(description = "Whether the athlete gave explicit consent to training-calendar data processing (drives the one-time consent screen)") boolean trainingConsentGiven,
     @Schema(description = "Whether email notifications are enabled") boolean emailNotificationsEnabled,
     @Schema(description = "Whether a team answer in the chat mails right away (opt-in, V113; only while email notifications are on)") boolean chatReplyMail,
-    @Schema(description = "Whether this climber's ascents appear on the public recent-ascents list (opt-out, default true)") boolean ascentsPublic,
+    @Schema(description = "Whether this climber's ascents appear on the public recent-ascents list (off until they choose it)") boolean ascentsPublic,
+    @Schema(description = "Whether the climber has chosen it either way; while false, a new ascent asks first") boolean ascentsVisibilityChosen,
+    @Schema(description = "Whether the climber has stated they are at least 16, which going public requires") boolean ascentsAgeConfirmed,
     @Schema(description = "Preferred language (pl, en, es)") String preferredLanguage,
     @Schema(description = "Whether subscribed to the newsletter") boolean newsletterSubscribed,
     @Schema(description = "Whether the user has made a newsletter choice") boolean newsletterChoiceMade,
@@ -410,7 +416,9 @@ record UpdateNotificationsRequest(
 
 @Schema(description = "Public visibility of this climber's ascents")
 record UpdateAscentsVisibilityRequest(
-    @Schema(description = "true = appear on the public recent-ascents list") boolean publicVisible
+    @Schema(description = "true = appear on the public recent-ascents list") boolean publicVisible,
+    @Schema(description = "The climber states they are at least 16. Needed once, the first time they go public")
+    @org.jspecify.annotations.Nullable Boolean ageConfirmed
 ) {}
 
 @Schema(description = "Language change")

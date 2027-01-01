@@ -10,6 +10,7 @@ import { getErrorMessage } from '../utils/errors'
 import { AVATAR_ACCEPT, avatarSource } from '../utils/avatarSource'
 import { validatePassword, validatePhone, validateName } from '../utils/validation'
 import { Camera, Moon, Sun, Monitor, Trash2, LogOut } from 'lucide-react'
+import { AscentVisibilityPrompt } from '../components/ascents/AscentVisibilityPrompt'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
 import { ConfirmModal } from '../components/ui/ConfirmModal'
@@ -49,7 +50,8 @@ export function SettingsPage() {
         onUpdated={refreshUser}
       />
       <AscentVisibilitySection
-        publicVisible={user?.ascentsPublic ?? true}
+        publicVisible={user?.ascentsPublic ?? false}
+        ageConfirmed={user?.ascentsAgeConfirmed ?? false}
         onUpdated={refreshUser}
       />
       <NewsletterSection
@@ -544,22 +546,26 @@ function NotificationsSection({
 }
 
 /**
- * The public-visibility switch. Everyone is listed by default, so this is the way out — and the
- * hint spells out exactly what gets published, because the point of an opt-out is that nobody is
- * surprised by what they find on the site.
+ * The public-visibility switch: the way out for a listed climber, and the way in for one who said
+ * no to the question at their first ascent. Going public the first time asks the same question,
+ * because the server needs the statement that they are at least 16.
  */
 function AscentVisibilitySection({
   publicVisible,
+  ageConfirmed,
   onUpdated,
 }: {
   publicVisible: boolean
+  ageConfirmed: boolean
   onUpdated: () => Promise<void>
 }) {
   const { t } = useTranslation('ascents')
   const { t: tSettings } = useTranslation('settings')
   const { showToast } = useToast()
+  const [asking, setAsking] = useState(false)
   const mutation = useMutation({
-    mutationFn: (next: boolean) => authApi.updateAscentsVisibility(next),
+    mutationFn: ({ visible, statesAge }: { visible: boolean; statesAge: boolean }) =>
+      authApi.updateAscentsVisibility(visible, statesAge),
     onSuccess: async () => {
       await onUpdated()
       showToast(tSettings('notifications.success'))
@@ -574,7 +580,20 @@ function AscentVisibilitySection({
         hint={t('privacy.settingHint')}
         checked={publicVisible}
         disabled={mutation.isPending}
-        onChange={(value) => mutation.mutate(value)}
+        onChange={(visible) => {
+          if (visible && !ageConfirmed) setAsking(true)
+          else mutation.mutate({ visible, statesAge: false })
+        }}
+      />
+      <AscentVisibilityPrompt
+        context="settings"
+        isOpen={asking}
+        onClose={() => setAsking(false)}
+        onDecline={() => setAsking(false)}
+        onAccept={() => {
+          setAsking(false)
+          mutation.mutate({ visible: true, statesAge: true })
+        }}
       />
       {mutation.isError && (
         <p className="text-sm text-rose-400/80 mt-2">

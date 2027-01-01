@@ -82,13 +82,22 @@ public class User {
     /**
      * Whether this climber's ascents appear on the public "recent ascents" list, by name.
      *
-     * <p>Opt-OUT (default true): the list is meant to be alive from day one. Publishing a name is
-     * processing personal data, so this flag is the GDPR art. 21 objection — one switch removes
-     * every entry at once. Per-entry hiding is deliberately not offered: visibility belongs to
-     * the author, and a hidden row that still counts in the statistics needs explaining.
+     * <p>Off until they choose it themselves (V116; before that everybody was listed by default).
+     * One switch then removes every entry at once. Per-entry hiding is deliberately not offered:
+     * visibility belongs to the author, and a hidden row that still counts in the statistics needs
+     * explaining.
      */
     @Column(name = "ascents_public", nullable = false)
-    private boolean ascentsPublic = true;
+    private boolean ascentsPublic = false;
+
+    /** Whether they have answered that question at all. While false, a new ascent asks it. */
+    @Column(name = "ascents_visibility_chosen", nullable = false)
+    private boolean ascentsVisibilityChosen = false;
+
+    /** When they stated they are at least 16, which publishing requires. Null = never stated. */
+    @Column(name = "ascents_age_confirmed_at")
+    @Nullable
+    private Instant ascentsAgeConfirmedAt;
 
     @Column(name = "newsletter_subscribed", nullable = false)
     private boolean newsletterSubscribed = false;
@@ -355,12 +364,29 @@ public class User {
         return newsletterSubscribed;
     }
 
+    /** Both flags: an account created by a rolled-back release carries "public" nobody chose (V116). */
     public boolean isAscentsPublic() {
-        return ascentsPublic;
+        return ascentsPublic && ascentsVisibilityChosen;
     }
 
+    /** Any call is an answer, so it also settles the question a first ascent would ask. */
     public void setAscentsPublic(boolean ascentsPublic) {
         this.ascentsPublic = ascentsPublic;
+        this.ascentsVisibilityChosen = true;
+    }
+
+    public boolean isAscentsVisibilityChosen() {
+        return ascentsVisibilityChosen;
+    }
+
+    @Nullable
+    public Instant getAscentsAgeConfirmedAt() {
+        return ascentsAgeConfirmedAt;
+    }
+
+    /** Keeps the first statement: that is the date worth being able to show. */
+    public void confirmAgeForPublicAscents(Instant at) {
+        if (ascentsAgeConfirmedAt == null) ascentsAgeConfirmedAt = at;
     }
 
     /**
@@ -372,7 +398,7 @@ public class User {
      * unconditionally: being coached 1:1 already is a decision somebody made, and the visibility
      * switch is aimed at the public list of strangers — letting it cut the coach off would break a
      * working relationship as a side effect of a setting pointed elsewhere. <b>Everyone else</b>
-     * qualifies exactly while {@link #isAscentsPublic()} is on, so the opt-out that takes somebody
+     * qualifies exactly while {@link #isAscentsPublic()} is on, so the switch that takes somebody
      * off the public list takes them off the admin's screen too.
      */
     public boolean isLogbookVisibleToCoach() {

@@ -20,8 +20,12 @@ vi.mock('../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'dark', se
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ showToast: vi.fn() }) }))
 
 const updateChatReplyMail = vi.fn()
+const updateAscentsVisibility = vi.fn()
 vi.mock('../api/client', () => ({
-  authApi: { updateChatReplyMail: (...a: unknown[]) => updateChatReplyMail(...a) },
+  authApi: {
+    updateChatReplyMail: (...a: unknown[]) => updateChatReplyMail(...a),
+    updateAscentsVisibility: (...a: unknown[]) => updateAscentsVisibility(...a),
+  },
 }))
 
 function renderPage() {
@@ -70,5 +74,52 @@ describe('SettingsPage — mail on a chat reply (V113)', () => {
     renderPage()
 
     expect(chatSwitch()).toBeNull()
+  })
+})
+
+describe('SettingsPage — sharing ascents (V116)', () => {
+  const ascentSwitch = () => screen.getByRole('switch', { name: 'privacy.settingLabel' })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    updateAscentsVisibility.mockResolvedValue(undefined)
+    refreshUser.mockResolvedValue(undefined)
+    currentUser = { id: 'u-1', ascentsPublic: false, ascentsAgeConfirmed: false }
+  })
+
+  it('asks for the age before going public the first time', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(ascentSwitch())
+    expect(updateAscentsVisibility).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'visibilityPrompt.accept' }))
+
+    await waitFor(() => expect(updateAscentsVisibility).toHaveBeenCalledWith(true, true))
+  })
+
+  it('leaves everything as it was when the answer is no', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(ascentSwitch())
+    await user.click(screen.getByRole('button', { name: 'visibilityPrompt.keepHidden' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(ascentSwitch()).not.toBeChecked()
+    expect(updateAscentsVisibility).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['on again once the age is known', { ascentsPublic: false, ascentsAgeConfirmed: true }, true],
+    ['off, which needs no age', { ascentsPublic: true, ascentsAgeConfirmed: false }, false],
+  ])('switches straight %s', async (_name, state, visible) => {
+    currentUser = { id: 'u-1', ...state }
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(ascentSwitch())
+
+    await waitFor(() => expect(updateAscentsVisibility).toHaveBeenCalledWith(visible, false))
   })
 })

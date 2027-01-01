@@ -17,8 +17,10 @@ import org.springframework.cache.CacheManager;
 import pl.nextsteppro.climbing.api.user.UserService;
 import pl.nextsteppro.climbing.domain.user.User;
 import pl.nextsteppro.climbing.domain.user.UserRole;
+import pl.nextsteppro.climbing.infrastructure.i18n.LocalizedMessage;
 import pl.nextsteppro.climbing.integration.BaseIntegrationTest;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -64,6 +66,9 @@ class AscentIntegrationTest extends BaseIntegrationTest {
         athlete.setAthlete(true);
         // Athlete-side endpoints sit behind the GDPR art. 9 consent gate (V76)
         athlete.grantTrainingConsent();
+        // Most of this class is about the public list, so the climber has already chosen it (V116)
+        athlete.setAscentsPublic(true);
+        athlete.confirmAgeForPublicAscents(Instant.now());
         athlete = userRepository.save(athlete);
     }
 
@@ -331,12 +336,13 @@ class AscentIntegrationTest extends BaseIntegrationTest {
         assertEquals("Wielkie Ciśnienie", log.entries().getFirst().routeName());
     }
 
-    /** Visibility is opt-out, so a plain account is readable without anybody doing anything. */
+    /** The same choice that puts a plain climber on the public list opens their logbook to the coach. */
     @Test
-    @DisplayName("the coach reads a plain user's logbook while it is left visible")
+    @DisplayName("the coach reads a plain user's logbook once they chose to share it")
     void shouldLetTheCoachReadAPlainUsersVisibleLogbook() {
         User plain = new User("plain2@example.com", "Zwykły", "Użytkownik", "+48444444444", "pass");
         plain.setEmailVerified(true);
+        plain.setAscentsPublic(true);
         User saved = userRepository.save(plain);
         ascentService.createMyAscent(saved.getId(),
             sportRequest("Jawna Droga", ClimbingGrade.FR_6C, AscentStyle.RP));
@@ -665,8 +671,8 @@ class AscentIntegrationTest extends BaseIntegrationTest {
         logOn(today().minusDays(1), "Nie wraca");
         ascentService.setPublicVisibility(publicAscentService.getRecent().getFirst().id(), true);
 
-        userService.updateAscentsVisibility(athlete.getId(), false);
-        userService.updateAscentsVisibility(athlete.getId(), true);
+        userService.updateAscentsVisibility(athlete.getId(), false, false);
+        userService.updateAscentsVisibility(athlete.getId(), true, false);
 
         assertTrue(publicAscentService.getRecent().isEmpty());
     }
@@ -707,9 +713,68 @@ class AscentIntegrationTest extends BaseIntegrationTest {
         // Through the service, not the repository: that is the path the settings screen takes,
         // and it is what drops the cached list — "you disappear in up to five minutes" is not
         // an answer to somebody asking to be removed
-        userService.updateAscentsVisibility(athlete.getId(), false);
+        userService.updateAscentsVisibility(athlete.getId(), false, false);
 
         assertTrue(publicAscentService.getRecent().isEmpty());
+    }
+
+    /** V116: a name reaches the public page only after its owner said so, whatever the client sent. */
+    @Test
+    void shouldKeepAClimberOffTheListUntilTheyChooseIt() {
+        User fresh = userRepository.save(new User("nowy@example.com", "Nowy", "Wspinacz", "+48111222444", "nowy"));
+        ascentService.createMyAscent(fresh.getId(), sportRequest("Pierwsza", ClimbingGrade.FR_6A, AscentStyle.RP));
+
+        assertFalse(fresh.isAscentsVisibilityChosen());
+        assertTrue(publicAscentService.getRecent().isEmpty());
+
+        userService.updateAscentsVisibility(fresh.getId(), true, true);
+
+        assertTrue(fresh.isAscentsVisibilityChosen());
+        assertNotNull(fresh.getAscentsAgeConfirmedAt());
+        assertEquals(1, publicAscentService.getRecent().size());
+    }
+
+    /** What the previous release writes for a new account, i.e. the state left behind by a rollback. */
+    @Test
+    void shouldTreatPublicThatNobodyChoseAsPrivate() {
+        User fresh = userRepository.saveAndFlush(
+            new User("nowy@example.com", "Nowy", "Wspinacz", "+48111222444", "nowy"));
+        ascentService.createMyAscent(fresh.getId(), sportRequest("Pierwsza", ClimbingGrade.FR_6A, AscentStyle.RP));
+        ascentRepository.flush();
+        jdbc.update("UPDATE users SET ascents_public = true WHERE id = ?", fresh.getId());
+
+        assertTrue(publicAscentService.getRecent().isEmpty());
+    }
+
+    @Test
+    void shouldRefuseToPublishWithoutTheStatementOfAge() {
+        User fresh = userRepository.save(new User("nowy@example.com", "Nowy", "Wspinacz", "+48111222444", "nowy"));
+
+        var refusal = assertThrows(LocalizedMessage.Rejected.class,
+            () -> userService.updateAscentsVisibility(fresh.getId(), true, false));
+
+        assertEquals("ascent.public.age.required", refusal.messageKey());
+        assertFalse(fresh.isAscentsPublic());
+        assertFalse(fresh.isAscentsVisibilityChosen());
+        // Staying private asks for no age, and is an answer too
+        userService.updateAscentsVisibility(fresh.getId(), false, false);
+        assertTrue(fresh.isAscentsVisibilityChosen());
+        assertNull(fresh.getAscentsAgeConfirmedAt());
+    }
+
+    /** Listed before V116, so without the statement: re-sending "on" works, coming back asks. */
+    @Test
+    void shouldAskAClimberListedEarlierOnlyWhenTheyComeBackToTheList() {
+        User earlier = new User("dawny@example.com", "Dawny", "Wspinacz", "+48111222555", "dawny");
+        earlier.setAscentsPublic(true);
+        User saved = userRepository.save(earlier);
+
+        userService.updateAscentsVisibility(saved.getId(), true, false);
+        assertTrue(saved.isAscentsPublic());
+
+        userService.updateAscentsVisibility(saved.getId(), false, false);
+        assertThrows(LocalizedMessage.Rejected.class,
+            () -> userService.updateAscentsVisibility(saved.getId(), true, false));
     }
 
     /**
@@ -722,6 +787,7 @@ class AscentIntegrationTest extends BaseIntegrationTest {
     void shouldDropDeletedAccountsFromTheFeedImmediately() {
         User leaving = new User("odchodzi@example.com", "Jan", "Odchodzący", "+48111222333", "jan");
         leaving.setEmailVerified(true);
+        leaving.setAscentsPublic(true);
         leaving = userRepository.saveAndFlush(leaving);
 
         ascentService.createMyAscent(leaving.getId(),

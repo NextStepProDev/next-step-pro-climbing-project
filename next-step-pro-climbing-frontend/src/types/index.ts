@@ -27,8 +27,12 @@ export interface User {
   emailNotificationsEnabled: boolean
   // Opt-in (V113): mail as soon as the team answers in the chat; counts only while the above is on
   chatReplyMail: boolean
-  // Opt-out: everyone is on the public recent-ascents list unless they switch this off
+  // On the public recent-ascents list, by name. Off until they choose it
   ascentsPublic: boolean
+  // Whether they have chosen it either way; while false, saving a new ascent asks first
+  ascentsVisibilityChosen: boolean
+  // Stated they are at least 16, without which the server refuses to put them on that list
+  ascentsAgeConfirmed: boolean
   preferredLanguage: string
   newsletterSubscribed: boolean
   newsletterChoiceMade: boolean

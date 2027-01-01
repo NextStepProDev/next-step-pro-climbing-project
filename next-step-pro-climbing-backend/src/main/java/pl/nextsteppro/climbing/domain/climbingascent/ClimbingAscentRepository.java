@@ -76,7 +76,7 @@ public interface ClimbingAscentRepository extends JpaRepository<ClimbingAscent, 
     List<AreaUsageRow> findPlaceUsage(@Param("athleteId") UUID athleteId);
 
     /**
-     * The public feed: newest ascents across every climber who has not opted out.
+     * The public feed: newest ascents across every climber who chose to be listed.
      *
      * <p>Ordered by {@code climbedOn}, NOT by {@code createdAt} — the list is "what was climbed
      * lately", so somebody backfilling a season from 2019 must not push this week's sends off it.
@@ -88,7 +88,8 @@ public interface ClimbingAscentRepository extends JpaRepository<ClimbingAscent, 
      * {@code LIMIT}, because JPQL has no limit.
      *
      * <p>They are two different exclusions and both are needed. {@code u.ascentsPublic} is the
-     * author's own wish about their whole logbook; {@code a.hiddenFromPublicAt} is the site
+     * author's own wish about their whole logbook, and counts only once they have actually been
+     * asked (same pair as {@code User.isAscentsPublic}); {@code a.hiddenFromPublicAt} is the site
      * owner's takedown of one row. Either one alone is enough to keep an entry off the list.
      */
     @Query("""
@@ -96,7 +97,8 @@ public interface ClimbingAscentRepository extends JpaRepository<ClimbingAscent, 
             a.id, u.firstName, u.lastName, a.climbedOn, a.terrain, a.discipline, a.grade, a.style,
             a.area, a.crag, a.routeName)
         FROM ClimbingAscent a JOIN a.athlete u
-        WHERE u.ascentsPublic = true AND a.hiddenFromPublicAt IS NULL
+        WHERE u.ascentsPublic = true AND u.ascentsVisibilityChosen = true
+          AND a.hiddenFromPublicAt IS NULL
         ORDER BY a.climbedOn DESC, a.createdAt DESC
         """)
     List<PublicAscentRow> findRecentPublic(Pageable pageable);

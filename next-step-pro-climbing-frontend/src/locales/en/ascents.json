@@ -40,6 +40,15 @@
     "settingLabel": "Share my ascents",
     "settingHint": "On: your ascents appear on the “Recent ascents” list in News — showing your full name, route, grade, style, area and date — and your coach can see your logbook in the admin panel. Turning it off removes them from both at once. Comments, attempt counts and ratings are never published. If your coach runs your training calendar, they see your logbook regardless of this setting."
   },
+  "visibilityPrompt": {
+    "title": "Show your ascents publicly?",
+    "where": "They will appear on the “Recent ascents” list in News, which anyone can see, even without an account.",
+    "what": "It shows your full name, route, grade, style, area and date.",
+    "accept": "Yes, I am at least 16",
+    "decline": "No, save to my logbook only",
+    "keepHidden": "No, keep them hidden",
+    "changeLater": "You can change this at any time in Settings."
+  },
   "title": "Climbing logbook",
   "add": "Log an ascent",
   "edit": "Edit",
