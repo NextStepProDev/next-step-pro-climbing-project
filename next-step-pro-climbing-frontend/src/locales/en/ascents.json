@@ -44,6 +44,8 @@
     "title": "Show your ascents publicly?",
     "where": "They will appear on the “Recent ascents” list in News, which anyone can see, even without an account.",
     "what": "It shows your full name, route, grade, style, area and date.",
+    "coach": "If you agree, the coach will see your whole logbook, including your comments.",
+    "coachAthlete": "Your coach sees your logbook whatever you choose here.",
     "accept": "Yes, I am at least 16",
     "decline": "No, save to my logbook only",
     "keepHidden": "No, keep them hidden",

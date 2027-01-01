@@ -44,6 +44,8 @@
     "title": "¿Mostrar tus ascensiones públicamente?",
     "where": "Aparecerán en la lista “Ascensiones recientes” de Novedades, que puede ver cualquiera, incluso sin cuenta.",
     "what": "Se ven tu nombre y apellidos, la vía, el grado, el estilo, la zona y la fecha.",
+    "coach": "Si aceptas, el entrenador verá todo tu cuaderno, incluidos los comentarios.",
+    "coachAthlete": "Tu entrenador ve tu cuaderno independientemente de lo que elijas aquí.",
     "accept": "Sí, tengo al menos 16 años",
     "decline": "No, guardar solo en mi cuaderno",
     "keepHidden": "No, dejarlas ocultas",

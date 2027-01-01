@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../context/AuthContext'
 import { Button } from '../ui/Button'
 import { Modal } from '../ui/Modal'
 
@@ -21,12 +22,18 @@ export function AscentVisibilityPrompt({
   isOpen, onClose, onAccept, onDecline, context,
 }: AscentVisibilityPromptProps) {
   const { t } = useTranslation('ascents')
+  const { user } = useAuth()
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={t('visibilityPrompt.title')}>
       <div className="space-y-4">
         <p className="text-sm text-surface-300">{t('visibilityPrompt.where')}</p>
         <p className="text-sm text-surface-300">{t('visibilityPrompt.what')}</p>
+        {/* The same yes opens the whole logbook to the coach, unless they read it anyway: see
+            `User.isLogbookVisibleToCoach` on the server */}
+        <p className="text-sm text-surface-300">
+          {t(user?.isAthlete ? 'visibilityPrompt.coachAthlete' : 'visibilityPrompt.coach')}
+        </p>
         <div className="flex flex-col gap-2">
           <Button onClick={onAccept}>{t('visibilityPrompt.accept')}</Button>
           <Button variant="secondary" onClick={onDecline}>
